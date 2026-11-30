@@ -500,8 +500,9 @@ header .pt-header-controls > #theme-toggle:hover {
 .pt-install-dismiss:hover { background: var(--pt-soft); color: var(--pt-ink); }
 .pt-offline-status {
   position: fixed; z-index: 60; top: calc(var(--header-height, 60px) + .5rem); left: 50%; transform: translateX(-50%);
-  max-width: calc(100vw - 1.5rem); padding: .4rem .85rem; border-radius: 999px; text-align: center;
-  background: var(--pt-soft); color: var(--pt-ink); border: 1px solid var(--pt-border); font-size: .78rem; font-weight: 600;
+  max-width: calc(100vw - 1.5rem); padding: .3rem .8rem; border-radius: 999px; text-align: center; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--pt-soft); color: var(--pt-ink); border: 1px solid var(--pt-border); font-size: .75rem; font-weight: 600;
   box-shadow: var(--pt-shadow);
 }
 .pt-offline-status[hidden] { display: none; }

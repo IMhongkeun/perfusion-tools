@@ -262,7 +262,7 @@
   function formatSyncTime(isoString) {
     const time = Date.parse(isoString || '');
     if (!Number.isFinite(time)) return '';
-    return new Date(time).toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return new Date(time).toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   }
 
   async function readOfflineMeta() {
@@ -283,12 +283,16 @@
       offlineNotice = document.createElement('p');
       offlineNotice.className = 'pt-offline-status';
       offlineNotice.setAttribute('role', 'status');
+      // Tapping hides the notice until the connection changes again, so it never blocks a calculator field.
+      offlineNotice.addEventListener('click', () => { offlineNotice.hidden = true; });
       document.body.appendChild(offlineNotice);
     }
     const meta = await readOfflineMeta();
-    const syncedText = meta && meta.lastSyncedAt ? ` (last updated ${formatSyncTime(meta.lastSyncedAt)})` : '';
-    const versionText = meta && meta.version ? ` · build ${String(meta.version).slice(0, 7)}` : '';
-    offlineNotice.textContent = `Offline · using the copy saved on this device${syncedText}${versionText}`;
+    const syncedText = meta && meta.lastSyncedAt ? `, updated ${formatSyncTime(meta.lastSyncedAt)}` : '';
+    const versionText = meta && meta.version ? ` (build ${String(meta.version).slice(0, 7)})` : '';
+    // Kept to one short line on phones; the build id stays available on long-press/hover.
+    offlineNotice.textContent = `Offline · saved copy${syncedText}`;
+    offlineNotice.title = `Using the copy saved on this device${syncedText}${versionText}. Tap to hide.`;
     offlineNotice.hidden = false;
   }
 
