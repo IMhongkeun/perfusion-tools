@@ -69,6 +69,39 @@ assert(!/google-analytics|googletagmanager|clarity|googlesyndication|doubleclick
 assert(swSource.includes('return matchOffline(request);') && swSource.includes('const response = await fetch(request);'),
   'Same-origin requests must stay network-first so online users always get the deployed formulas.');
 
+// The release precache is immutable at runtime so offline HTML/JS/data always come from one deploy.
+assert(swSource.includes("!precachedKeys.has(key)"), 'Runtime responses must not overwrite precached release files.');
+assert(!/cache\.put\(cacheKeyFor\(request\)/.test(swSource), 'Network responses must not be written over the release cache unconditionally.');
+
+// Offline redirect aliases mirror every local 301 in _redirects that changes the page (not just a trailing slash).
+const redirects = read(repoRoot, '_redirects');
+const rewritesToHome = new Set(Array.from(redirects.matchAll(/^(\/\S*)\s+\/\s+200$/gm), match => match[1]));
+const swSandbox = {
+  self: { location: { origin: 'https://perfusiontools.com' }, addEventListener() {} },
+  URL, Headers, Response, Promise, Set, Object, JSON, Date
+};
+vm.createContext(swSandbox);
+vm.runInContext(swSource, swSandbox);
+// Top-level const bindings are not context properties; read them through the context.
+const aliases = vm.runInContext('offlineRedirectAliases', swSandbox);
+for (const match of redirects.matchAll(/^(\/[^\s*]*)\s+(\/\S*)\s+301$/gm)) {
+  const source = match[1].replace(/\/+$/, '');
+  let target = match[2];
+  if (target === `${source}/` || source.startsWith('/research/')) continue;
+  if (rewritesToHome.has(target)) target = '/';
+  assert.strictEqual(aliases[source], target, `Offline alias for ${source} must resolve to ${target} like _redirects.`);
+}
+
+// Offline lookups: exact page, redirect alias, missing slash, rewrite to home; marked as the saved copy.
+const cachedPages = new Map(['/', '/gdp/', '/z-score/', '/bsa/'].map(route => [`https://perfusiontools.com${route}`, route]));
+const fakeCache = { match: async key => (cachedPages.has(key) ? new Response(cachedPages.get(key)) : undefined) };
+swSandbox.caches = { open: async () => fakeCache };
+async function offlineBody(pathname, mode) {
+  const response = await swSandbox.matchOffline({ url: `https://perfusiontools.com${pathname}`, mode });
+  assert.strictEqual(response.headers.get('X-PerfusionTools-Offline-Copy'), '1', `${pathname} must be marked as an offline copy.`);
+  return response.text();
+}
+
 // pwa.js runtime logic, loaded without a DOM.
 const pwaSource = read(repoRoot, 'pwa.js');
 assert.strictEqual(read(distRoot, 'pwa.js'), pwaSource, 'dist/pwa.js must match source.');
@@ -127,4 +160,17 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(sentEvents)), [
   ['event', 'pwa_launch', {}]
 ]);
 
-console.log(`PWA tests passed: ${precacheUrls.length} precached URLs, build ${versionMatch[1]}, ${pageFiles.length} pages wired.`);
+(async () => {
+  assert.strictEqual(await offlineBody('/gdp/', 'navigate'), '/gdp/');
+  assert.strictEqual(await offlineBody('/do2i/', 'navigate'), '/gdp/', 'Legacy /do2i bookmark must open the GDP calculator offline.');
+  assert.strictEqual(await offlineBody('/phn-echo', 'navigate'), '/z-score/', 'Legacy /phn-echo must open the Z-score calculator offline.');
+  assert.strictEqual(await offlineBody('/bsa', 'navigate'), '/bsa/', 'Missing trailing slash must still match.');
+  assert.strictEqual(await offlineBody('/privacy/', 'navigate'), '/', 'Rewritten routes fall back to the home document.');
+  assert.strictEqual(await offlineBody('/gdp/?from=bookmark', 'navigate'), '/gdp/', 'Query strings must not break offline lookup.');
+  const missingAsset = await swSandbox.matchOffline({ url: 'https://perfusiontools.com/missing.js', mode: 'no-cors' });
+  assert.strictEqual(missingAsset.type, 'error', 'Uncached assets must fail rather than return the home page.');
+  console.log(`PWA tests passed: ${precacheUrls.length} precached URLs, build ${versionMatch[1]}, ${pageFiles.length} pages wired.`);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

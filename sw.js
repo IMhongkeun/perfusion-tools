@@ -4,9 +4,14 @@
  * Caching policy (chosen so calculators never silently run stale formulas):
  * - Same-origin pages and assets are NETWORK-FIRST. Online users always get the
  *   deployed files; the cache is only used when the network request fails.
- * - Every successful network response refreshes the copy kept for offline use.
  * - All calculator pages and shared assets are precached on install so the
- *   tools work offline after the first visit.
+ *   tools work offline after the first visit. That release copy is never
+ *   overwritten at runtime: a newer deploy fetched while this worker is still
+ *   active must not end up paired with this release's HTML/JS offline.
+ *   Pages outside the precache list (e.g. research issues) are added on first view.
+ * - Responses served from the offline copy carry an X-PerfusionTools-Offline-Copy
+ *   header so pwa.js can show the saved-copy notice even when the browser still
+ *   reports navigator.onLine === true (connected Wi-Fi without internet).
  * - Each deploy gets a new build version (a content hash injected by
  *   scripts/build.js). A new version replaces this worker immediately and
  *   deletes the previous version's cache, so offline copies never mix releases.
@@ -53,9 +58,22 @@ const precacheUrls = [
 const externalPrecacheUrls = ['https://cdn.tailwindcss.com'];
 const cacheableExternalHosts = new Set(['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 const bypassPathPrefixes = ['/api/', '/admin/'];
+const offlineCopyHeader = 'X-PerfusionTools-Offline-Copy';
 
-function writeMeta(cache, lastSyncedAt) {
-  const body = JSON.stringify({ version: buildVersion, lastSyncedAt });
+// Offline equivalents of the 301 aliases in _redirects (server redirects cannot run offline).
+// Keys have no trailing slash; tests/pwa.test.js keeps this in sync with _redirects.
+const offlineRedirectAliases = Object.freeze({
+  '/do2i': '/gdp/',
+  '/home': '/',
+  '/faq': '/',
+  '/info': '/',
+  '/time': '/timecalc/',
+  '/phn-echo': '/z-score/',
+  '/ph-echo': '/z-score/'
+});
+
+function writeMeta(cache, savedAt) {
+  const body = JSON.stringify({ version: buildVersion, savedAt });
   return cache.put(metaPath, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
 }
 
@@ -100,36 +118,48 @@ function cacheKeyFor(request) {
   return url.href;
 }
 
-async function matchOffline(request) {
-  const cache = await caches.open(versionCacheName);
+const precachedKeys = new Set(precacheUrls.map(url => new URL(url, self.location.origin).href));
+
+function markAsOfflineCopy(response) {
+  const headers = new Headers(response.headers);
+  headers.set(offlineCopyHeader, '1');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function findOffline(cache, request) {
   const key = cacheKeyFor(request);
   const exact = await cache.match(key);
-  if (exact) return exact;
+  if (exact || request.mode !== 'navigate') return exact;
 
-  if (request.mode === 'navigate') {
-    const url = new URL(key);
-    // /bsa and /bsa/ are the same page (see _redirects).
-    if (!url.pathname.endsWith('/')) {
-      const withSlash = await cache.match(`${url.origin}${url.pathname}/`);
-      if (withSlash) return withSlash;
-    }
-    // /info/, /privacy/, /terms/, /contact/ are rewritten to the home document.
-    const home = await cache.match(`${url.origin}/`);
-    if (home) return home;
-  }
-  return Response.error();
+  const url = new URL(key);
+  const pathWithoutSlash = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+  const alias = offlineRedirectAliases[pathWithoutSlash];
+  if (alias) return cache.match(`${url.origin}${alias}`);
+
+  // /bsa and /bsa/ are the same page (see _redirects).
+  const withSlash = await cache.match(`${url.origin}${pathWithoutSlash}/`);
+  if (withSlash) return withSlash;
+  // /privacy/, /terms/, /contact/ and other rewrites are served by the home document.
+  return cache.match(`${url.origin}/`);
+}
+
+async function matchOffline(request) {
+  const cache = await caches.open(versionCacheName);
+  const cached = await findOffline(cache, request);
+  return cached ? markAsOfflineCopy(cached) : Response.error();
 }
 
 async function networkFirst(event) {
   const request = event.request;
   try {
     const response = await fetch(request);
-    if (response.ok && response.type === 'basic') {
+    const key = cacheKeyFor(request);
+    // Only pages outside this release's precache are added; precached files stay as installed.
+    if (response.ok && response.type === 'basic' && !precachedKeys.has(key)) {
       const copy = response.clone();
       event.waitUntil((async () => {
         const cache = await caches.open(versionCacheName);
-        await cache.put(cacheKeyFor(request), copy);
-        if (request.mode === 'navigate') await writeMeta(cache, new Date().toISOString());
+        if (!(await cache.match(key))) await cache.put(key, copy);
       })());
     }
     return response;
@@ -156,7 +186,7 @@ async function staleWhileRevalidate(event) {
 async function serveMeta() {
   const cache = await caches.open(versionCacheName);
   const cached = await cache.match(metaPath);
-  return cached || new Response(JSON.stringify({ version: buildVersion, lastSyncedAt: null }),
+  return cached || new Response(JSON.stringify({ version: buildVersion, savedAt: null }),
     { headers: { 'Content-Type': 'application/json' } });
 }
 

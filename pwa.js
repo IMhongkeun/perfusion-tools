@@ -274,8 +274,21 @@
     }
   }
 
+  // navigator.onLine stays true on Wi-Fi without internet, so also ask the service worker
+  // whether a tiny same-origin request had to be answered from the offline copy.
+  async function isUsingOfflineCopy() {
+    if (navigator.onLine === false) return true;
+    try {
+      const response = await fetch('/favicon.svg', { cache: 'no-store' });
+      return response.headers.get('X-PerfusionTools-Offline-Copy') === '1';
+    } catch (_) {
+      return true;
+    }
+  }
+
   async function updateOfflineNotice() {
-    if (navigator.onLine !== false || !navigator.serviceWorker || !navigator.serviceWorker.controller) {
+    const controlled = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+    if (!controlled || !(await isUsingOfflineCopy())) {
       if (offlineNotice) offlineNotice.hidden = true;
       return;
     }
@@ -288,7 +301,7 @@
       document.body.appendChild(offlineNotice);
     }
     const meta = await readOfflineMeta();
-    const syncedText = meta && meta.lastSyncedAt ? `, updated ${formatSyncTime(meta.lastSyncedAt)}` : '';
+    const syncedText = meta && meta.savedAt ? ` from ${formatSyncTime(meta.savedAt)}` : '';
     const versionText = meta && meta.version ? ` (build ${String(meta.version).slice(0, 7)})` : '';
     // Kept to one short line on phones; the build id stays available on long-press/hover.
     offlineNotice.textContent = `Offline · saved copy${syncedText}`;
