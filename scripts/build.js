@@ -2,6 +2,7 @@
 
 // Same static copy pipeline as before, using Node's standard library so the
 // established npm build also works on Windows without a POSIX shell.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { generateSitemap } = require('../generate-sitemap');
@@ -15,9 +16,11 @@ if (path.dirname(output) !== root || path.basename(output) !== 'dist') {
 fs.rmSync(output, { recursive: true, force: true });
 const pages = ['bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc',
   'z-score', 'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter', 'admin/feedback'];
-for (const directory of ['', 'data', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
-for (const file of ['index.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'mobile.css', '_redirects',
-  'favicon.svg', 'ads.txt', 'data/cannula-pressure-drop.json', ...pages.map(page => `${page}/index.html`)]) {
+const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
+for (const file of ['index.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',
+  'favicon.svg', 'manifest.webmanifest', 'ads.txt', 'data/cannula-pressure-drop.json', ...appIcons,
+  ...pages.map(page => `${page}/index.html`)]) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));
 }
 for (const route of researchPages.keys()) {
@@ -29,4 +32,33 @@ fs.writeFileSync(path.join(output, 'robots.txt'), 'User-agent: *\nAllow: /\nSite
 const sitemap = generateSitemap(root);
 fs.writeFileSync(path.join(root, 'sitemap.xml'), sitemap);
 fs.writeFileSync(path.join(output, 'sitemap.xml'), sitemap);
+writeServiceWorker();
 console.log('Static build complete.');
+
+// The service worker version is a hash of everything it can serve, so any change to
+// a page, script, or data file produces a new version automatically (no manual bumps),
+// and an unchanged site keeps the same version across rebuilds.
+function writeServiceWorker() {
+  const versionPlaceholder = '__PERFUSIONTOOLS_BUILD_VERSION__';
+  const template = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  if (template.split(versionPlaceholder).length !== 2) {
+    throw new Error('sw.js must contain the build version placeholder exactly once.');
+  }
+  const hash = crypto.createHash('sha256');
+  for (const file of listFiles(output).sort()) {
+    hash.update(file);
+    hash.update(fs.readFileSync(path.join(output, file)));
+  }
+  const buildVersion = hash.digest('hex').slice(0, 12);
+  fs.writeFileSync(path.join(output, 'sw.js'), template.replace(versionPlaceholder, buildVersion));
+}
+
+function listFiles(directory, prefix = '') {
+  const files = [];
+  for (const entry of fs.readdirSync(path.join(directory, prefix), { withFileTypes: true })) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) files.push(...listFiles(directory, relative));
+    else if (relative !== 'sw.js') files.push(relative);
+  }
+  return files;
+}

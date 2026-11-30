@@ -26,7 +26,7 @@
 ## Features
 - **Mobile-friendly** — Fully optimized for use on smartphones and tablets in the OR and ICU
 - **Transparent formulas** — Every calculator displays the exact equations and clinical references
-- **Fully offline capable** — Static site that works without internet connection
+- **Installable & offline capable** — Can be installed to the home screen (PWA). A service worker caches every calculator page after the first visit; online requests are always network-first so deployed formula changes apply immediately, and each deploy gets an automatic content-hash version (`npm run build` writes it into `dist/sw.js`).
 - **Privacy by design** — No accounts and no intentional collection of patient inputs, calculator inputs, calculated results, hospital names, or IP addresses through the feedback form
 
 
