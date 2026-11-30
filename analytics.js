@@ -100,3 +100,24 @@ window.perfusionCalculatorAnalytics = Object.freeze({
     return sendCalculatorEvent('result_copy', calculatorSlug, calculatorMode);
   }
 });
+
+// App-install events carry only a fixed event name and platform label so install
+// adoption and home-screen launches can be measured without any page or form state.
+const pwaAnalyticsEvents = new Set([
+  'pwa_install_prompt_shown', 'pwa_install_accepted', 'pwa_install_dismissed', 'pwa_installed', 'pwa_launch'
+]);
+const pwaAnalyticsPlatforms = new Set(['android', 'ios', 'desktop']);
+
+window.perfusionPwaAnalytics = Object.freeze({
+  track(eventName, platform) {
+    if (!pwaAnalyticsEvents.has(eventName) || typeof window.gtag !== 'function') return false;
+    const parameters = {};
+    if (pwaAnalyticsPlatforms.has(platform)) parameters.pwa_platform = platform;
+    try {
+      window.gtag('event', eventName, parameters);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+});
