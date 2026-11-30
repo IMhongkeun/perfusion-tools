@@ -94,12 +94,22 @@ for (const match of redirects.matchAll(/^(\/[^\s*]*)\s+(\/\S*)\s+301$/gm)) {
 
 // Offline lookups: exact page, redirect alias, missing slash, rewrite to home; marked as the saved copy.
 const cachedPages = new Map(['/', '/gdp/', '/z-score/', '/bsa/'].map(route => [`https://perfusiontools.com${route}`, route]));
-const fakeCache = { match: async key => (cachedPages.has(key) ? new Response(cachedPages.get(key)) : undefined) };
+const cachedDocument = route => `<!doctype html><html><head>\n<title>${route}</title></head><body><header>${route}</header></body></html>`;
+const fakeCache = { match: async key => {
+  if (cachedPages.has(key)) return new Response(cachedDocument(cachedPages.get(key)));
+  if (key === 'https://perfusiontools.com/main.js') return new Response('// main');
+  return undefined;
+} };
 swSandbox.caches = { open: async () => fakeCache };
 async function offlineBody(pathname, mode) {
   const response = await swSandbox.matchOffline({ url: `https://perfusiontools.com${pathname}`, mode });
   assert.strictEqual(response.headers.get('X-PerfusionTools-Offline-Copy'), '1', `${pathname} must be marked as an offline copy.`);
-  return response.text();
+  const html = await response.text();
+  const marker = '<meta name="perfusiontools-offline-copy" content="1" />';
+  assert.strictEqual(html.split(marker).length - 1, 1, `${pathname} document must carry exactly one offline-copy marker.`);
+  assert(html.indexOf(marker) > html.indexOf('<head>') && html.indexOf(marker) < html.indexOf('<title>'),
+    'The marker belongs inside <head>, not inside <header>.');
+  return html.match(/<title>(.*?)<\/title>/)[1];
 }
 
 // pwa.js runtime logic, loaded without a DOM.
@@ -167,6 +177,10 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(sentEvents)), [
   assert.strictEqual(await offlineBody('/bsa', 'navigate'), '/bsa/', 'Missing trailing slash must still match.');
   assert.strictEqual(await offlineBody('/privacy/', 'navigate'), '/', 'Rewritten routes fall back to the home document.');
   assert.strictEqual(await offlineBody('/gdp/?from=bookmark', 'navigate'), '/gdp/', 'Query strings must not break offline lookup.');
+  const cachedScript = await swSandbox.matchOffline({ url: 'https://perfusiontools.com/main.js', mode: 'no-cors' });
+  assert.strictEqual(await cachedScript.text(), '// main', 'Scripts must be served unmodified from the offline copy.');
+  assert.strictEqual(cachedScript.headers.get('X-PerfusionTools-Offline-Copy'), '1');
+  assert(pwaSource.includes('meta[name="perfusiontools-offline-copy"]'), 'pwa.js must read the offline-copy marker.');
   const missingAsset = await swSandbox.matchOffline({ url: 'https://perfusiontools.com/missing.js', mode: 'no-cors' });
   assert.strictEqual(missingAsset.type, 'error', 'Uncached assets must fail rather than return the home page.');
   console.log(`PWA tests passed: ${precacheUrls.length} precached URLs, build ${versionMatch[1]}, ${pageFiles.length} pages wired.`);

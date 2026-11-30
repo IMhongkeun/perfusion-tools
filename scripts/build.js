@@ -45,6 +45,8 @@ function writeServiceWorker() {
     throw new Error('sw.js must contain the build version placeholder exactly once.');
   }
   const hash = crypto.createHash('sha256');
+  // Include the worker's own logic so a caching-policy change also gets a new version.
+  hash.update(template);
   for (const file of listFiles(output).sort()) {
     hash.update(file);
     hash.update(fs.readFileSync(path.join(output, file)));
