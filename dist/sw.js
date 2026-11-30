@@ -10,8 +10,10 @@
  *   active must not end up paired with this release's HTML/JS offline.
  *   Pages outside the precache list (e.g. research issues) are added on first view.
  * - Responses served from the offline copy carry an X-PerfusionTools-Offline-Copy
- *   header so pwa.js can show the saved-copy notice even when the browser still
- *   reports navigator.onLine === true (connected Wi-Fi without internet).
+ *   header, and offline page documents also get a <meta name="perfusiontools-offline-copy">
+ *   marker. pwa.js reads the marker, so the saved-copy notice appears whenever the page
+ *   itself came from the cache, even if the browser reports navigator.onLine === true
+ *   or the connection returns before the page finishes loading.
  * - Each deploy gets a new build version (a content hash injected by
  *   scripts/build.js). A new version replaces this worker immediately and
  *   deletes the previous version's cache, so offline copies never mix releases.
@@ -22,7 +24,7 @@
 'use strict';
 
 // Replaced with a content hash in dist/sw.js by `npm run build`.
-const buildVersion = '60982663232d';
+const buildVersion = 'a422d1b7a0a3';
 const versionCacheName = `perfusiontools-${buildVersion}`;
 // Third-party style/font assets do not change with our deploys.
 const externalCacheName = 'perfusiontools-external-v1';
@@ -59,6 +61,7 @@ const externalPrecacheUrls = ['https://cdn.tailwindcss.com'];
 const cacheableExternalHosts = new Set(['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 const bypassPathPrefixes = ['/api/', '/admin/'];
 const offlineCopyHeader = 'X-PerfusionTools-Offline-Copy';
+const offlineCopyMarker = '<meta name="perfusiontools-offline-copy" content="1" />';
 
 // Offline equivalents of the 301 aliases in _redirects (server redirects cannot run offline).
 // Keys have no trailing slash; tests/pwa.test.js keeps this in sync with _redirects.
@@ -120,10 +123,21 @@ function cacheKeyFor(request) {
 
 const precachedKeys = new Set(precacheUrls.map(url => new URL(url, self.location.origin).href));
 
-function markAsOfflineCopy(response) {
+async function markAsOfflineCopy(response, isPageDocument) {
   const headers = new Headers(response.headers);
   headers.set(offlineCopyHeader, '1');
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  const init = { status: response.status, statusText: response.statusText, headers };
+  if (!isPageDocument) return new Response(response.body, init);
+
+  // Stamp the document itself so the page knows it is the saved copy, independent of later network checks.
+  const html = await response.text();
+  // Every page declares its <title> inside the document head, so the marker goes right before it.
+  const titleIndex = html.search(/<title[\s>]/i);
+  const marked = titleIndex >= 0
+    ? `${html.slice(0, titleIndex)}${offlineCopyMarker}\n  ${html.slice(titleIndex)}`
+    : `${offlineCopyMarker}\n${html}`;
+  headers.delete('Content-Length');
+  return new Response(marked, init);
 }
 
 async function findOffline(cache, request) {
@@ -146,7 +160,7 @@ async function findOffline(cache, request) {
 async function matchOffline(request) {
   const cache = await caches.open(versionCacheName);
   const cached = await findOffline(cache, request);
-  return cached ? markAsOfflineCopy(cached) : Response.error();
+  return cached ? markAsOfflineCopy(cached, request.mode === 'navigate') : Response.error();
 }
 
 async function networkFirst(event) {

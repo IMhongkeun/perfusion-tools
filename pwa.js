@@ -276,7 +276,14 @@
 
   // navigator.onLine stays true on Wi-Fi without internet, so also ask the service worker
   // whether a tiny same-origin request had to be answered from the offline copy.
+  function pageCameFromOfflineCopy() {
+    return Boolean(document.querySelector('meta[name="perfusiontools-offline-copy"]'));
+  }
+
   async function isUsingOfflineCopy() {
+    // The service worker stamps documents it served from the saved copy; that answer stays true
+    // for this page even if the connection comes back before this check runs.
+    if (pageCameFromOfflineCopy()) return true;
     if (navigator.onLine === false) return true;
     try {
       const response = await fetch('/favicon.svg', { cache: 'no-store' });
