@@ -61,10 +61,31 @@ const page = {
     return { '[data-cp-circuit-toggle]': toggles, '[data-cp-panel]': panels, '[data-cp-scenario]': scenarioEls, '[data-cp-card]': cardEls }[selector];
   }
 };
-const start = main.indexOf('function initCircuitPressurePage()');
-const end = main.indexOf('\n}\n', start) + 3;
-const context = { el: (id) => (id === 'circuit-pressure-page' ? page : null) };
-vm.runInNewContext(main.slice(start, end) + '\ninitCircuitPressurePage();', context);
+const start = main.indexOf('function getCircuitPressureReferenceTarget()');
+const initStart = main.indexOf('function initCircuitPressurePage()');
+assert(start !== -1 && start < initStart, 'Reference helpers must precede initCircuitPressurePage');
+const end = main.indexOf('\n}\n', initStart) + 3;
+const pageSource = main.slice(start, end);
+
+// Reference target inside the collapsed <details>.
+const details = { open: false };
+let scrolledTo = null;
+const referenceTarget = {
+  closest: (selector) => (selector === 'details' ? details : null),
+  scrollIntoView: () => { scrolledTo = 'cp-ref-3'; }
+};
+const windowListeners = {};
+const fakeWindow = {
+  location: { hash: '' },
+  addEventListener: (type, fn) => { windowListeners[type] = fn; }
+};
+const context = {
+  el: (id) => (id === 'circuit-pressure-page' ? page : null),
+  window: fakeWindow,
+  document: { getElementById: (id) => (id === 'cp-ref-3' ? referenceTarget : null) },
+  requestAnimationFrame: (fn) => fn()
+};
+vm.runInNewContext(pageSource + '\ninitCircuitPressurePage();', context);
 
 const shownCards = () => cardEls.filter(c => !c.classList.contains('hidden')).map(c => c.getAttribute('data-cp-card'));
 assert.deepStrictEqual(shownCards(), ['cpb-arterial-pressure'], 'CPB first card shown by default');
@@ -76,6 +97,18 @@ assert.deepStrictEqual(shownCards(), ['ecmo-drainage'], 'ECMO toggle shows ECMO 
 assert(panels[0].classList.contains('hidden') && !panels[1].classList.contains('hidden'));
 assert(scenarioEls.filter(b => !b.classList.contains('hidden')).every(b => b.getAttribute('data-cp-circuit') === 'ecmo'));
 assert.strictEqual(toggles[1].getAttribute('aria-pressed'), 'true');
+
+// Source links open the folded section and keep the cited reference in view.
+assert.strictEqual(details.open, false, 'Sources stay folded without a reference hash');
+fakeWindow.location.hash = '#cp-ref-3';
+windowListeners.hashchange();
+assert.strictEqual(details.open, true, 'Following a source link opens the folded section');
+assert.strictEqual(scrolledTo, 'cp-ref-3', 'Cited reference is scrolled into view');
+fakeWindow.location.hash = '#cp-ref-x';
+assert.strictEqual(vm.runInNewContext('getCircuitPressureReferenceTarget()', context), null, 'Only #cp-ref-N fragments are handled');
+const resetStart = main.indexOf('function resetScrollToTop()');
+const resetBody = main.slice(resetStart, main.indexOf('\n}\n', resetStart));
+assert(resetBody.includes('if (getCircuitPressureReferenceTarget()) return;'), 'Shared scroll reset must keep #cp-ref-* fragments');
 
 // Built output stays in sync.
 const distFile = path.join(root, 'dist/circuit-pressure/index.html');

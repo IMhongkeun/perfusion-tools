@@ -9452,6 +9452,21 @@ function navigateTo(path, options = {}) {
 }
 
 
+// Source links (#cp-ref-N) on the Circuit Pressure page point into a collapsed <details>.
+function getCircuitPressureReferenceTarget() {
+  const hash = window.location.hash || '';
+  if (!/^#cp-ref-\d+$/.test(hash)) return null;
+  return document.getElementById(hash.slice(1));
+}
+
+function revealCircuitPressureReference() {
+  const target = getCircuitPressureReferenceTarget();
+  if (!target) return;
+  const details = target.closest('details');
+  if (details) details.open = true;
+  requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
+}
+
 // Circuit Pressure & Drainage prototype: CPB/ECMO toggle and one scenario card at a time.
 function initCircuitPressurePage() {
   const page = el('circuit-pressure-page');
@@ -9477,6 +9492,8 @@ function initCircuitPressurePage() {
   toggles.forEach(button => button.addEventListener('click', () => selectCircuit(button.getAttribute('data-cp-circuit-toggle'))));
   scenarios.forEach(button => button.addEventListener('click', () => selectScenario(button.getAttribute('data-cp-scenario'))));
   selectCircuit('cpb');
+  window.addEventListener('hashchange', revealCircuitPressureReference);
+  revealCircuitPressureReference();
 }
 
 function route() {
@@ -9618,6 +9635,7 @@ function resetScrollToTop() {
     return;
   }
   if (shouldPreserveQuickReferenceHashScroll()) return;
+  if (getCircuitPressureReferenceTarget()) return;
   if (['#all-calculators-heading', '#featured-tools-heading'].includes(window.location.hash) && isHomeCalculatorDirectoryContext()) return;
 
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
