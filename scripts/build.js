@@ -15,7 +15,7 @@ if (path.dirname(output) !== root || path.basename(output) !== 'dist') {
 }
 fs.rmSync(output, { recursive: true, force: true });
 const pages = ['bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc',
-  'z-score', 'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter', 'admin/feedback'];
+  'z-score', 'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter', 'circuit-pressure', 'admin/feedback'];
 const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
 for (const file of ['index.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',

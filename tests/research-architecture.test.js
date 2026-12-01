@@ -255,6 +255,7 @@ function scrollHarness(pathname, hash, { hasTarget = true, quickReference = fals
     el: id => elements.get(id) || null,
     getActivePath: () => pathname,
     shouldPreserveQuickReferenceHashScroll: () => quickReference,
+    getCircuitPressureReferenceTarget: () => null,
     isHomeCalculatorDirectoryContext: () => homeDirectory,
     removeLegacyBsaPatientPayload() {},
     renderInitialHomeDiscovery() {},
