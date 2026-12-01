@@ -8,11 +8,33 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const html = read('circuit-pressure/index.html');
 const main = read('main.js');
 
-// Prototype stays out of search and site navigation until reviewed.
-assert(html.includes('<meta name="robots" content="noindex,nofollow" />'), 'Prototype must be noindex');
-assert(html.includes("robots: 'noindex,nofollow'"), 'Route meta must keep noindex');
-assert(!read('sitemap-paths.js').includes('circuit-pressure'), 'Prototype must not be in the sitemap');
-assert(!/path: '\/circuit-pressure\/'/.test(main), 'Prototype must not be in calculator registries');
+// Public page: indexable, listed, and reachable from every page's navigation.
+assert(!/name="robots"/.test(html) && !/robots:/.test(html), 'Public page must not carry a robots restriction');
+assert(!/Prototype/i.test(html), 'Prototype labels must be removed');
+assert(html.includes('<link rel="canonical" href="https://perfusiontools.com/circuit-pressure/" />'));
+assert(require('../sitemap-paths').includes('/circuit-pressure/'), 'Page must be in the sitemap');
+assert(read('sw.js').includes("  '/circuit-pressure/',\n"), 'Page must be precached for offline use');
+assert(main.includes("{ path: '/circuit-pressure/', category: 'circuit'"), 'Page must be in the calculator directory');
+assert(main.includes("{ path: '/circuit-pressure/', label: 'Circuit Pressure' }"), 'Page must be in the standalone top nav');
+assert(main.includes("'circuit-pressure': ['nav-circuit-pressure', 'side-circuit-pressure', 'mob-circuit-pressure']"));
+// data-route links outside standaloneRoutes are intercepted for in-page routing and would never load the page.
+const standaloneBlock = main.slice(main.indexOf('const standaloneRoutes = new Set(['), main.indexOf(']);', main.indexOf('const standaloneRoutes = new Set([')));
+assert(standaloneBlock.includes("'/circuit-pressure/'") && standaloneBlock.includes("'/circuit-pressure',"), 'Nav links must load the standalone page');
+const navPages = require('child_process').execSync('git ls-files "*.html"', { cwd: root, encoding: 'utf8' }).split('\n')
+  .filter(file => file && !file.startsWith('dist/') && read(file).includes('id="side-cannula-pressure-drop"'));
+assert(navPages.length >= 20, 'Expected the shared navigation on every public page');
+for (const file of navPages) {
+  const page = read(file);
+  assert.strictEqual((page.match(/id="side-circuit-pressure"/g) || []).length, 1, `${file} sidebar must link the page once`);
+  assert.strictEqual((page.match(/id="mob-circuit-pressure"/g) || []).length, 1, `${file} mobile nav must link the page once`);
+  assert(page.indexOf('id="side-circuit-pressure"') > page.indexOf('id="side-cannula-pressure-drop"'), `${file} lists it after Cannula Pressure Drop`);
+}
+assert(/id="side-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own sidebar link is active');
+assert(/id="mob-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own mobile link is active');
+const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+const medicalPage = JSON.parse(ldMatch[1])['@graph'].find(node => node['@type'] === 'MedicalWebPage');
+assert.strictEqual(medicalPage.url, 'https://perfusiontools.com/circuit-pressure/');
+assert(/^\d{4}-\d{2}-\d{2}$/.test(medicalPage.dateModified), 'dateModified drives the sitemap lastmod');
 
 // Every scenario button has exactly one matching card for the same circuit.
 const buttons = [...html.matchAll(/data-cp-scenario="([^"]+)" data-cp-circuit="([^"]+)"/g)].map(m => [m[1], m[2]]);
@@ -30,6 +52,7 @@ assert(html.includes('<span class="cp-evidence">Expert perspective</span>[4]'), 
 
 // Content rules from the draft: no thresholds or normal ranges on screen.
 const visible = html.slice(html.indexOf('<section id="circuit-pressure-page"'), html.indexOf('</main>'));
+assert(!/not yet clinically reviewed/i.test(visible));
 const text = visible.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ');
 assert(!/normal range/i.test(text), 'No normal-range wording');
 assert(!/mmHg/i.test(text), 'No pressure thresholds');

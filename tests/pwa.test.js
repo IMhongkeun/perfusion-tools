@@ -27,7 +27,7 @@ assert(fs.existsSync(path.join(distRoot, 'icons', 'apple-touch-icon.png')), 'iOS
 
 // Every public page links the manifest and loads pwa.js once, after the shared scripts.
 const pageFiles = ['index.html', 'bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc', 'z-score',
-  'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter']
+  'quick-reference', 'research', 'cannula-pressure-drop', 'circuit-pressure', 'priming-volume', 'unit-converter']
   .map(entry => (entry.endsWith('.html') ? entry : `${entry}/index.html`))
   .concat(['research/template.html']);
 for (const file of pageFiles) {

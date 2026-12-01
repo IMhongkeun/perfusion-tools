@@ -16,6 +16,7 @@ const standaloneRoutes = [
   '/heparin/',
   '/z-score/',
   '/cannula-pressure-drop/',
+  '/circuit-pressure/',
   '/lbm/',
   '/unit-converter/',
   '/timecalc/',

@@ -42,6 +42,7 @@ const precacheUrls = [
   '/quick-reference/',
   '/research/',
   '/cannula-pressure-drop/',
+  '/circuit-pressure/',
   '/priming-volume/',
   '/unit-converter/',
   '/main.js',

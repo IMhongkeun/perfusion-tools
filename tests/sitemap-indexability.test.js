@@ -33,6 +33,7 @@ const expectedIndexablePaths = [
   '/quick-reference/',
   '/research/',
   '/cannula-pressure-drop/',
+  '/circuit-pressure/',
   ...researchIssues.map(issuePath)
 ];
 
