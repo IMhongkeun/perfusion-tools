@@ -42,8 +42,12 @@ const initStart = main.indexOf('function initQuickReference()');
 const init = main.slice(initStart, main.indexOf('\n}\n', initStart));
 assert(!init.includes("role', 'tab"), 'No tab roles remain');
 assert(init.includes("window.addEventListener('hashchange'"), 'Hash changes switch between index and topic');
-assert(init.includes('if (hashTab) showTopic(hashTab, true);') && init.includes("else if (!getQuickReferenceHashId()) showTopic('');"),
+assert(init.includes('showTopic(hashTab, true);') && init.includes("} else if (!getQuickReferenceHashId()) {"),
   'Only topic hashes or an empty hash change the view');
+// "All topics" may only step back in history onto the clean index entry.
+assert(init.includes('openingFromCleanIndex = !getQuickReferenceHashId();'), 'Index origin is recorded only from the clean index URL');
+assert(init.includes("history.replaceState({ quickReferenceFromIndex: true }, '', window.location.href);"), 'Topic entry opened from the index is marked');
+assert(init.includes('if (state && state.quickReferenceFromIndex && getQuickReferenceHashTabId()) {'), 'Back steps in history only from a marked topic entry');
 
 // Built output stays in sync.
 if (fs.existsSync(path.join(root, 'dist'))) {

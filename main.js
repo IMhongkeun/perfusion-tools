@@ -8084,7 +8084,8 @@ function initQuickReference() {
     const title = label ? label.textContent.replace('→', '').trim() : card.textContent.trim();
     return [card.dataset.quickRefTopic, title];
   }));
-  let openedFromIndex = false;
+  // Set when a card is clicked from the index at the plain /quick-reference/ URL (no hash).
+  let openingFromCleanIndex = false;
 
   // Index view lists every topic; an in-page topic opens its panel in the detail view (hash #<topic id>).
   const showTopic = (tabId, scrollIntoView = false) => {
@@ -8148,13 +8149,15 @@ function initQuickReference() {
 
   topicIndex.addEventListener('click', (event) => {
     const card = event.target.closest('[data-quick-ref-topic]');
-    if (card) openedFromIndex = true;
+    if (card) openingFromCleanIndex = !getQuickReferenceHashId();
   });
 
+  // "All topics" steps back only when the previous history entry is the clean index;
+  // after other anchors (e.g. #quick-reference-evidence) it restores the index in place.
   if (backButton) {
     backButton.addEventListener('click', () => {
-      if (openedFromIndex) {
-        openedFromIndex = false;
+      const state = history.state;
+      if (state && state.quickReferenceFromIndex && getQuickReferenceHashTabId()) {
         history.back();
         return;
       }
@@ -8167,8 +8170,13 @@ function initQuickReference() {
   // Only topic hashes (or no hash) switch views; other anchors such as #quick-reference-evidence keep the current view.
   window.addEventListener('hashchange', () => {
     const hashTab = getQuickReferenceHashTabId();
-    if (hashTab) showTopic(hashTab, true);
-    else if (!getQuickReferenceHashId()) showTopic('');
+    if (hashTab) {
+      if (openingFromCleanIndex) history.replaceState({ quickReferenceFromIndex: true }, '', window.location.href);
+      openingFromCleanIndex = false;
+      showTopic(hashTab, true);
+    } else if (!getQuickReferenceHashId()) {
+      showTopic('');
+    }
   });
 
   document.addEventListener('click', (event) => {
