@@ -5826,7 +5826,33 @@ window.quickReferenceData = {
           info: 'No optimal temperature for separation from CPB is recommended (STS/SCA/AmSECT 2015).',
           lastReviewed: '2026-12-01'
         }
-      ]
+      ],
+      siteComparison: {
+        title: 'Monitoring sites compared',
+        intro: 'Each site compared with jugular bulb (brain) temperature during adult CPB. Body sites read warmer than the brain during cooling and cooler during rewarming; individual variation is large.',
+        rows: [
+          { site: 'Oxygenator arterial outlet', reading: 'Closest to brain temperature (smallest average discrepancy). Jugular bulb temperature matched it after about 3 min of cooling and about 17 min of rewarming.', refs: [25] },
+          { site: 'Pulmonary artery', reading: 'Tracked brain temperature closely in deep hypothermic CPB (mean difference 0.3–0.5°C), but was unreliable during and for several minutes after cold cardioplegia.', refs: [26] },
+          { site: 'Nasopharynx', reading: '1.6 ± 1.2°C below brain temperature about 15 min into rewarming; about 0.5°C below at the end of rewarming.', refs: [25] },
+          { site: 'Esophagus', reading: '1.3 ± 1.2°C below brain temperature about 15 min into rewarming; about 0.5°C below at the end of rewarming. Against CPB venous blood: mean difference 0.36°C, limits of agreement ±2.46°C.', refs: [25, 27] },
+          { site: 'Bladder', reading: 'Lags most: 3.0 ± 1.1°C above brain temperature early in cooling, 2.8–3.2°C below during rewarming, and still about 1.5–2.5°C below near the end.', refs: [25] },
+          { site: 'Rectum', reading: '3.9 ± 0.9°C above brain temperature early in cooling, 2.2–3.0°C below during rewarming, and about 1.5–2.5°C below near the end.', refs: [25] }
+        ],
+        footnote: 'If bladder or rectal temperature is brought to 37°C, brain temperature is likely to be 2–4°C higher. Nasopharynx, esophagus, bladder and rectum data: adult CABG at about 30°C. Pulmonary artery data: deep hypothermic aortic surgery.'
+      },
+      tips: {
+        title: 'Practical tips',
+        subtitle: 'Bedside interpretation of the sources above, not guideline values.',
+        items: [
+          { text: 'The ≤4°C and ≤10°C gradient limits are defined between the oxygenator arterial outlet and venous inflow blood. A patient-site temperature is a stand-in, not the same measurement.', refs: [2] },
+          { text: 'If venous inflow is not measured and you use a patient site (for example, the esophagus), keep the arterial outlet-to-patient gradient about 2–3°C tighter than the guideline limit. Esophageal and CPB venous blood temperature agreed on average but differed by up to about ±2.5°C in individual patients.', refs: [27] },
+          { text: 'A slow-rewarming trial kept the nasopharyngeal-to-perfusate difference at ≤2°C (vs 4–6°C conventionally) and found better cognitive scores at 6 weeks.', refs: [28] },
+          { text: 'The 37°C arterial outlet cap and the ≤0.5°C/min rewarming rate do not depend on venous inflow temperature and still apply.', refs: [1, 2] },
+          { text: 'Do not use bladder or rectal temperature reaching 37°C as the rewarming endpoint; the brain is likely already 2–4°C warmer.', refs: [25] },
+          { text: 'Pulmonary artery temperature was unreliable during and for several minutes after cold cardioplegia. Read other sites close to the heart, such as the esophagus, with the same caution.', refs: [26] },
+          { text: 'Check whether your oxygenator has a venous inlet temperature port (see its instructions for use).', refs: [] }
+        ]
+      }
     }
   ]
 };
@@ -6129,6 +6155,100 @@ function renderAcpProfile(panel, cards, activeProfile, onChangeProfile) {
     grid.appendChild(createQuickReferenceCard(card));
   });
   panel.appendChild(grid);
+}
+
+function appendQuickReferenceRefs(parent, refs) {
+  (refs || []).forEach(number => {
+    parent.appendChild(document.createTextNode(' '));
+    const link = document.createElement('a');
+    link.href = `#qr-ref-${number}`;
+    link.className = 'text-accent-600 dark:text-accent-400 underline';
+    link.textContent = `[${number}]`;
+    parent.appendChild(link);
+  });
+}
+
+// Optional extra sections of a card-based topic: a site comparison table and practical tips.
+function renderQuickReferenceSiteComparison(panel, comparison) {
+  const section = document.createElement('section');
+  section.className = 'space-y-2';
+  const title = document.createElement('h4');
+  title.className = 'text-sm font-semibold text-primary-900 dark:text-white';
+  title.textContent = comparison.title;
+  section.appendChild(title);
+  if (comparison.intro) {
+    const intro = document.createElement('p');
+    intro.className = 'text-xs text-slate-600 dark:text-slate-300';
+    intro.textContent = comparison.intro;
+    section.appendChild(intro);
+  }
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'overflow-x-auto';
+  const table = document.createElement('table');
+  table.className = 'w-full text-xs border border-slate-200 dark:border-primary-800 rounded-xl overflow-hidden';
+  const thead = document.createElement('thead');
+  thead.className = 'bg-slate-50 dark:bg-primary-900/70 text-slate-600 dark:text-slate-300';
+  const headRow = document.createElement('tr');
+  ['Site', 'Reading compared with brain temperature'].forEach(label => {
+    const th = document.createElement('th');
+    th.className = 'text-left px-3 py-2';
+    th.scope = 'col';
+    th.textContent = label;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  (comparison.rows || []).forEach(row => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-t border-slate-100 dark:border-primary-800 align-top';
+    const siteCell = document.createElement('th');
+    siteCell.scope = 'row';
+    siteCell.className = 'w-1/3 px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-200';
+    siteCell.textContent = row.site;
+    const readingCell = document.createElement('td');
+    readingCell.className = 'px-3 py-2 text-slate-700 dark:text-slate-200';
+    readingCell.textContent = row.reading;
+    appendQuickReferenceRefs(readingCell, row.refs);
+    tr.append(siteCell, readingCell);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+  section.appendChild(tableWrap);
+  if (comparison.footnote) {
+    const footnote = document.createElement('p');
+    footnote.className = 'text-xs text-slate-500 dark:text-slate-400';
+    footnote.textContent = comparison.footnote;
+    appendQuickReferenceRefs(footnote, [25, 26]);
+    section.appendChild(footnote);
+  }
+  panel.appendChild(section);
+}
+
+function renderQuickReferenceTips(panel, tips) {
+  const section = document.createElement('section');
+  section.className = 'rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2 dark:border-amber-500/30 dark:bg-amber-500/10';
+  const title = document.createElement('h4');
+  title.className = 'text-sm font-semibold text-primary-900 dark:text-white';
+  title.textContent = tips.title;
+  section.appendChild(title);
+  if (tips.subtitle) {
+    const subtitle = document.createElement('p');
+    subtitle.className = 'text-xs text-slate-600 dark:text-slate-300';
+    subtitle.textContent = tips.subtitle;
+    section.appendChild(subtitle);
+  }
+  const list = document.createElement('ul');
+  list.className = 'list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-200';
+  (tips.items || []).forEach(item => {
+    const li = document.createElement('li');
+    li.textContent = item.text;
+    appendQuickReferenceRefs(li, item.refs);
+    list.appendChild(li);
+  });
+  section.appendChild(list);
+  panel.appendChild(section);
 }
 
 function renderHcaTable(panel, tab) {
@@ -8213,6 +8333,8 @@ function initQuickReference() {
     });
 
     panel.appendChild(grid);
+    if (tab.siteComparison) renderQuickReferenceSiteComparison(panel, tab.siteComparison);
+    if (tab.tips) renderQuickReferenceTips(panel, tab.tips);
     panelContainer.appendChild(panel);
   });
 

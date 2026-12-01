@@ -51,7 +51,20 @@ temperature.cards.forEach(card => {
   assert.strictEqual(card.lastReviewed, '2026-12-01');
 });
 const tempEvidence = html.slice(html.indexOf('<summary>Temperature management (adult CPB)</summary>'), html.indexOf('</details>', html.indexOf('<summary>Temperature management (adult CPB)</summary>')));
-assert((tempEvidence.match(/<li>/g) || []).length === 6, 'Each temperature card has an evidence entry');
+assert((tempEvidence.match(/<li>/g) || []).length === 8, 'Each temperature card, the site comparison and the patient-site tip have evidence entries');
+
+// Site comparison and tips: every cited number resolves to a listed reference.
+const referenceIds = new Set([...html.matchAll(/<li id="qr-ref-(\d+)"/g)].map(match => Number(match[1])));
+const comparison = temperature.siteComparison;
+assert.deepStrictEqual(Array.from(comparison.rows, row => row.site), ['Oxygenator arterial outlet', 'Pulmonary artery', 'Nasopharynx', 'Esophagus', 'Bladder', 'Rectum']);
+const cited = [...comparison.rows.flatMap(row => row.refs), ...temperature.tips.items.flatMap(item => item.refs)];
+cited.forEach(number => assert(referenceIds.has(number), `[${number}] is cited but not listed`));
+[25, 26, 27, 28].forEach(number => assert(cited.includes(number), `[${number}] should be cited by the temperature topic`));
+assert(/not guideline values/.test(temperature.tips.subtitle), 'Tips are labeled as interpretation, not guideline values');
+assert(temperature.tips.items.some(item => /2–3°C tighter/.test(item.text)), 'Patient-site margin tip is present');
+const initSource = main.slice(main.indexOf('function initQuickReference()'));
+assert(initSource.includes('if (tab.siteComparison) renderQuickReferenceSiteComparison(panel, tab.siteComparison);'));
+assert(initSource.includes('if (tab.tips) renderQuickReferenceTips(panel, tab.tips);'));
 assert(tempEvidence.includes('href="#qr-ref-1"') && tempEvidence.includes('href="#qr-ref-2"'), 'Temperature evidence cites [1] and [2]');
 
 // Detail view exists, starts hidden, and the old tab strip is gone.
