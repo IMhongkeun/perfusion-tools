@@ -1,0 +1,53 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const html = read('quick-reference/index.html');
+const main = read('main.js');
+
+// Load the Quick Reference data block the page renders from.
+const dataStart = main.indexOf('window.quickReferenceData = {');
+const dataEnd = main.indexOf('\n};\n', dataStart) + 3;
+const context = { window: {} };
+vm.runInNewContext(main.slice(dataStart, dataEnd), context);
+const tabIds = context.window.quickReferenceData.tabs.map(tab => tab.id);
+
+const navStart = html.indexOf('<nav id="quick-reference-index"');
+const nav = html.slice(navStart, html.indexOf('</nav>', navStart));
+assert(navStart !== -1, 'Quick Reference opens with the topic index');
+
+// Every in-page topic has exactly one card that opens it through its hash.
+const topicCards = [...nav.matchAll(/<a href="#([a-z]+)" data-quick-ref-topic="([a-z]+)"/g)].map(match => [match[1], match[2]]);
+assert.deepStrictEqual(topicCards.map(card => card[1]).sort(), [...tabIds].sort(), 'Each data topic has one index card');
+topicCards.forEach(([hash, topic]) => assert.strictEqual(hash, topic, `Card for ${topic} must link #${topic}`));
+
+// Topic pages sit in the same index with the same card style.
+const pageCards = [...nav.matchAll(/<a href="(\/[a-z-]+\/)" class="([^"]+)"/g)];
+assert.deepStrictEqual(pageCards.map(match => match[1]), ['/circuit-pressure/', '/cannula-pressure-drop/']);
+const topicClass = nav.match(/data-quick-ref-topic="acp" class="([^"]+)"/)[1];
+pageCards.forEach(match => assert.strictEqual(match[2], topicClass, `${match[1]} card matches the topic card style`));
+
+// Groups, in reading order.
+const groups = [...nav.matchAll(/<h3 id="quick-ref-group-[a-z]+"[^>]*>([^<]+)<\/h3>/g)].map(match => match[1]);
+assert.deepStrictEqual(groups, ['Cerebral protection &amp; circulatory arrest', 'Blood management', 'Circuit &amp; cannulas']);
+
+// Detail view exists, starts hidden, and the old tab strip is gone.
+assert(/<section id="quick-reference-detail"[^>]*hidden>/.test(html), 'Detail view starts hidden');
+assert(html.includes('id="quick-reference-back"') && html.includes('id="quick-reference-panels"'));
+assert(!html.includes('quick-reference-tabs') && !html.includes('quick-reference-topics') && !html.includes('quick-reference-pressure-drop-cta'));
+const initStart = main.indexOf('function initQuickReference()');
+const init = main.slice(initStart, main.indexOf('\n}\n', initStart));
+assert(!init.includes("role', 'tab"), 'No tab roles remain');
+assert(init.includes("window.addEventListener('hashchange'"), 'Hash changes switch between index and topic');
+assert(init.includes('if (hashTab) showTopic(hashTab, true);') && init.includes("else if (!getQuickReferenceHashId()) showTopic('');"),
+  'Only topic hashes or an empty hash change the view');
+
+// Built output stays in sync.
+if (fs.existsSync(path.join(root, 'dist'))) {
+  assert.strictEqual(read('dist/quick-reference/index.html'), html, 'dist/quick-reference out of sync');
+}
+
+console.log('quick-reference-topics tests passed');

@@ -448,24 +448,55 @@
             <p class="text-xs text-slate-500 dark:text-slate-400">Evidence last reviewed: <span id="quick-reference-last-reviewed">2026-11-27</span> · <a href="#quick-reference-evidence" class="text-accent-600 dark:text-accent-400 underline">Sources &amp; evidence levels</a></p>
           </div>
 
-          <section id="quick-reference-topics" aria-labelledby="quick-reference-topics-title" class="space-y-2">
-            <h3 id="quick-reference-topics-title" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Reference topics</h3>
-            <div class="grid gap-2 sm:grid-cols-2">
-              <a href="/circuit-pressure/" class="group flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
-                <span class="text-sm font-semibold text-primary-900 dark:text-white">Circuit Pressure &amp; Drainage <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
-                <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">CPB and ECMO: what to check first when pressures or drainage change.</span>
-              </a>
-              <a href="/cannula-pressure-drop/" class="group flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
-                <span class="text-sm font-semibold text-primary-900 dark:text-white">Cannula Pressure Drop <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
-                <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Manufacturer pressure-flow data for arterial and venous cannulas.</span>
-              </a>
-            </div>
-          </section>
+          <nav id="quick-reference-index" aria-label="Quick reference topics" class="space-y-5 scroll-mt-24">
+            <section aria-labelledby="quick-ref-group-cerebral" class="space-y-2">
+              <h3 id="quick-ref-group-cerebral" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cerebral protection &amp; circulatory arrest</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#acp" data-quick-ref-topic="acp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">ACP · Antegrade cerebral perfusion <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Flow, pressure, temperature, and monitoring for adult and pediatric ACP.</span>
+                </a>
+                <a href="#rcp" data-quick-ref-topic="rcp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">RCP · Retrograde cerebral perfusion <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">SVC pressure, flow, and monitoring.</span>
+                </a>
+                <a href="#tca" data-quick-ref-topic="tca" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">HCA · Hypothermic circulatory arrest <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Temperature classes and model-estimated arrest time.</span>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="quick-ref-group-blood" class="space-y-2">
+              <h3 id="quick-ref-group-blood" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Blood management</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#muf" data-quick-ref-topic="muf" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">MUF · Modified ultrafiltration <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Indications, filter flow, duration, and reported Hct targets.</span>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="quick-ref-group-circuit" class="space-y-2">
+              <h3 id="quick-ref-group-circuit" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Circuit &amp; cannulas</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="/circuit-pressure/" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Circuit Pressure &amp; Drainage <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">CPB and ECMO: what to check first when pressures or drainage change.</span>
+                </a>
+                <a href="/cannula-pressure-drop/" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Cannula Pressure Drop <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Manufacturer pressure-flow data for arterial and venous cannulas.</span>
+                </a>
+              </div>
+            </section>
+          </nav>
 
-          <div class="space-y-4">
-            <div id="quick-reference-tabs" role="tablist" aria-label="Quick reference tabs" class="flex flex-wrap gap-2"></div>
+          <section id="quick-reference-detail" aria-labelledby="quick-reference-detail-title" class="space-y-4 scroll-mt-24" hidden>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="quick-reference-detail-title" class="text-lg font-semibold text-primary-900 dark:text-white"></h3>
+              <button type="button" id="quick-reference-back" class="inline-flex min-h-10 items-center rounded-full border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:border-accent-500 hover:text-accent-600 dark:border-primary-700 dark:text-slate-300 dark:hover:text-accent-400">← All topics</button>
+            </div>
             <div id="quick-reference-panels"></div>
-          </div>
+          </section>
 
           <section class="calculator-lower-section">
             <h2 class="calculator-lower-title">Quick reference notes</h2>
