@@ -5758,6 +5758,101 @@ window.quickReferenceData = {
       ],
       checklist: 'Pre-MUF checklist: Unslave pump, warm exchanger, confirm air-free circuit, maintain positive arterial pressure.',
       cards: []
+    },
+    {
+      id: 'temp',
+      label: 'Temp',
+      cards: [
+        {
+          id: 'temp-outlet-max',
+          title: 'Arterial outlet max',
+          value: '37',
+          unit: '°C',
+          notes: 'Do not exceed (avoid hyperthermia)',
+          info: 'EACTS 2024: limit the oxygenator arterial outlet temperature to a maximum of 37°C (Class I, Level A). STS/SCA/AmSECT 2015: keep it below 37°C (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-cooling-gradient',
+          title: 'Cooling gradient',
+          value: '≤10',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'Do not exceed 10°C during cooling, to avoid generating gaseous emboli (STS/SCA/AmSECT 2015, Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-gradient-warm',
+          title: 'Rewarming gradient, outlet ≥30°C',
+          value: '≤4',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'Reasonable once the arterial outlet is ≥30°C (Class IIa, Level B). Never exceed 10°C during rewarming (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-gradient-cold',
+          title: 'Rewarming gradient, outlet <30°C',
+          value: '≤10',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'A maximal 10°C gradient is reasonable while the arterial outlet is <30°C (Class IIa, Level C). 10°C is the upper limit throughout rewarming (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-rate',
+          title: 'Rewarming rate',
+          value: '≤0.5',
+          unit: '°C/min',
+          notes: 'When arterial outlet ≥30°C',
+          info: 'STS/SCA/AmSECT 2015, Class IIa, Level B. EACTS 2024 notes that slower rewarming was associated with less postoperative cognitive dysfunction in four RCTs, without giving a numeric rate.',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-sites',
+          title: 'Measurement sites',
+          value: 'Outlet + NP/PA',
+          unit: '',
+          notes: 'Measure at several sites',
+          info: 'Arterial outlet temperature is the cerebral surrogate during CPB and underestimates cerebral perfusate temperature during rewarming (Class I, Level C). NP or PA temperature is reasonable for weaning and just after CPB (Class IIa, Level C). EACTS 2024: continuous arterial outlet monitoring and simultaneous multi-site measurement (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-weaning',
+          title: 'Weaning temperature',
+          value: 'No set target',
+          unit: '',
+          notes: 'Published evidence inconsistent',
+          info: 'No optimal temperature for separation from CPB is recommended (STS/SCA/AmSECT 2015).',
+          lastReviewed: '2026-12-01'
+        }
+      ],
+      siteComparison: {
+        title: 'Monitoring sites compared',
+        intro: 'Each site compared with jugular bulb (brain) temperature during adult CPB. Body sites read warmer than the brain during cooling and cooler during rewarming; individual variation is large.',
+        rows: [
+          { site: 'Oxygenator arterial outlet', reading: 'Closest to brain temperature (smallest average discrepancy). Jugular bulb temperature matched it after about 3 min of cooling and about 17 min of rewarming.', refs: [25] },
+          { site: 'Pulmonary artery', reading: 'Tracked brain temperature closely in deep hypothermic CPB (mean difference 0.3–0.5°C), but was unreliable during and for several minutes after cold cardioplegia.', refs: [26] },
+          { site: 'Nasopharynx', reading: '1.6 ± 1.2°C below brain temperature about 15 min into rewarming; about 0.5°C below at the end of rewarming.', refs: [25] },
+          { site: 'Esophagus', reading: '1.3 ± 1.2°C below brain temperature about 15 min into rewarming; about 0.5°C below at the end of rewarming. Against CPB venous blood: mean difference 0.36°C, limits of agreement ±2.46°C.', refs: [25, 27] },
+          { site: 'Bladder', reading: 'Lags most: 3.0 ± 1.1°C above brain temperature early in cooling, 2.8–3.2°C below during rewarming, and still about 1.5–2.5°C below near the end.', refs: [25] },
+          { site: 'Rectum', reading: '3.9 ± 0.9°C above brain temperature early in cooling, 2.2–3.0°C below during rewarming, and about 1.5–2.5°C below near the end.', refs: [25] }
+        ],
+        footnote: 'If bladder or rectal temperature is brought to 37°C, brain temperature is likely to be 2–4°C higher. Nasopharynx, esophagus, bladder and rectum data: adult CABG at about 30°C. Pulmonary artery data: deep hypothermic aortic surgery.'
+      },
+      tips: {
+        title: 'Practical tips',
+        subtitle: 'Bedside interpretation of the sources above, not guideline values.',
+        items: [
+          { text: 'The ≤4°C and ≤10°C gradient limits are defined between the oxygenator arterial outlet and venous inflow blood. A patient-site temperature is a stand-in, not the same measurement.', refs: [2] },
+          { text: 'If venous inflow is not measured and you use a patient site (for example, the esophagus), keep the arterial outlet-to-patient gradient about 2–3°C tighter than the guideline limit. Esophageal and CPB venous blood temperature agreed on average but differed by up to about ±2.5°C in individual patients.', refs: [27] },
+          { text: 'A slow-rewarming trial kept the nasopharyngeal-to-perfusate difference at ≤2°C (vs 4–6°C conventionally) and found better cognitive scores at 6 weeks.', refs: [28] },
+          { text: 'The 37°C arterial outlet cap and the ≤0.5°C/min rewarming rate do not depend on venous inflow temperature and still apply.', refs: [1, 2] },
+          { text: 'Do not use bladder or rectal temperature reaching 37°C as the rewarming endpoint; the brain is likely already 2–4°C warmer.', refs: [25] },
+          { text: 'Pulmonary artery temperature was unreliable during and for several minutes after cold cardioplegia. Read other sites close to the heart, such as the esophagus, with the same caution.', refs: [26] },
+          { text: 'Check whether your oxygenator has a venous inlet temperature port (see its instructions for use).', refs: [] }
+        ]
+      }
     }
   ]
 };
@@ -6060,6 +6155,100 @@ function renderAcpProfile(panel, cards, activeProfile, onChangeProfile) {
     grid.appendChild(createQuickReferenceCard(card));
   });
   panel.appendChild(grid);
+}
+
+function appendQuickReferenceRefs(parent, refs) {
+  (refs || []).forEach(number => {
+    parent.appendChild(document.createTextNode(' '));
+    const link = document.createElement('a');
+    link.href = `#qr-ref-${number}`;
+    link.className = 'text-accent-600 dark:text-accent-400 underline';
+    link.textContent = `[${number}]`;
+    parent.appendChild(link);
+  });
+}
+
+// Optional extra sections of a card-based topic: a site comparison table and practical tips.
+function renderQuickReferenceSiteComparison(panel, comparison) {
+  const section = document.createElement('section');
+  section.className = 'space-y-2';
+  const title = document.createElement('h4');
+  title.className = 'text-sm font-semibold text-primary-900 dark:text-white';
+  title.textContent = comparison.title;
+  section.appendChild(title);
+  if (comparison.intro) {
+    const intro = document.createElement('p');
+    intro.className = 'text-xs text-slate-600 dark:text-slate-300';
+    intro.textContent = comparison.intro;
+    section.appendChild(intro);
+  }
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'overflow-x-auto';
+  const table = document.createElement('table');
+  table.className = 'w-full text-xs border border-slate-200 dark:border-primary-800 rounded-xl overflow-hidden';
+  const thead = document.createElement('thead');
+  thead.className = 'bg-slate-50 dark:bg-primary-900/70 text-slate-600 dark:text-slate-300';
+  const headRow = document.createElement('tr');
+  ['Site', 'Reading compared with brain temperature'].forEach(label => {
+    const th = document.createElement('th');
+    th.className = 'text-left px-3 py-2';
+    th.scope = 'col';
+    th.textContent = label;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  (comparison.rows || []).forEach(row => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-t border-slate-100 dark:border-primary-800 align-top';
+    const siteCell = document.createElement('th');
+    siteCell.scope = 'row';
+    siteCell.className = 'w-1/3 px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-200';
+    siteCell.textContent = row.site;
+    const readingCell = document.createElement('td');
+    readingCell.className = 'px-3 py-2 text-slate-700 dark:text-slate-200';
+    readingCell.textContent = row.reading;
+    appendQuickReferenceRefs(readingCell, row.refs);
+    tr.append(siteCell, readingCell);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+  section.appendChild(tableWrap);
+  if (comparison.footnote) {
+    const footnote = document.createElement('p');
+    footnote.className = 'text-xs text-slate-500 dark:text-slate-400';
+    footnote.textContent = comparison.footnote;
+    appendQuickReferenceRefs(footnote, [25, 26]);
+    section.appendChild(footnote);
+  }
+  panel.appendChild(section);
+}
+
+function renderQuickReferenceTips(panel, tips) {
+  const section = document.createElement('section');
+  section.className = 'rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2 dark:border-amber-500/30 dark:bg-amber-500/10';
+  const title = document.createElement('h4');
+  title.className = 'text-sm font-semibold text-primary-900 dark:text-white';
+  title.textContent = tips.title;
+  section.appendChild(title);
+  if (tips.subtitle) {
+    const subtitle = document.createElement('p');
+    subtitle.className = 'text-xs text-slate-600 dark:text-slate-300';
+    subtitle.textContent = tips.subtitle;
+    section.appendChild(subtitle);
+  }
+  const list = document.createElement('ul');
+  list.className = 'list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-200';
+  (tips.items || []).forEach(item => {
+    const li = document.createElement('li');
+    li.textContent = item.text;
+    appendQuickReferenceRefs(li, item.refs);
+    list.appendChild(li);
+  });
+  section.appendChild(list);
+  panel.appendChild(section);
 }
 
 function renderHcaTable(panel, tab) {
@@ -8067,63 +8256,50 @@ function initQuickReference() {
 
   const data = getQuickReferenceData();
   const tabs = data.tabs || [];
-  const tabList = el('quick-reference-tabs');
+  const topicIndex = el('quick-reference-index');
+  const detail = el('quick-reference-detail');
+  const detailTitle = el('quick-reference-detail-title');
+  const backButton = el('quick-reference-back');
   const panelContainer = el('quick-reference-panels');
   const lastReviewedEl = el('quick-reference-last-reviewed');
 
-  if (!tabList || !panelContainer || !tabs.length) return;
+  if (!topicIndex || !detail || !panelContainer || !tabs.length) return;
 
-  tabList.innerHTML = '';
   panelContainer.innerHTML = '';
 
-  const activeClasses = ['bg-primary-900', 'text-white', 'border-primary-900', 'dark:bg-accent-500', 'dark:text-slate-900', 'dark:border-accent-500'];
-  const inactiveClasses = ['bg-white', 'text-slate-600', 'border-slate-200', 'dark:bg-primary-900', 'dark:text-slate-300', 'dark:border-primary-700'];
+  // Topic cards in the index carry the full topic name shown as the detail heading.
+  const topicTitles = new Map(Array.from(topicIndex.querySelectorAll('[data-quick-ref-topic]')).map(card => {
+    const label = card.querySelector('span');
+    const title = label ? label.textContent.replace('→', '').trim() : card.textContent.trim();
+    return [card.dataset.quickRefTopic, title];
+  }));
+  // Set when a card is clicked from the index at the plain /quick-reference/ URL (no hash).
+  let openingFromCleanIndex = false;
 
-  const setActiveTab = (tabId, focusTab = false, updateHash = false) => {
-    const buttons = tabList.querySelectorAll('[role=\"tab\"]');
-    const panels = panelContainer.querySelectorAll('[role=\"tabpanel\"]');
-    buttons.forEach(button => {
-      const isActive = button.dataset.tabId === tabId;
-      button.setAttribute('aria-selected', isActive ? 'true' : 'false');
-      button.setAttribute('tabindex', isActive ? '0' : '-1');
-      button.classList.remove(...activeClasses, ...inactiveClasses);
-      button.classList.add(...(isActive ? activeClasses : inactiveClasses));
-      if (isActive && focusTab) button.focus();
-    });
-    panels.forEach(panel => {
-      if (panel.dataset.tabId === tabId) {
-        panel.removeAttribute('hidden');
-      } else {
-        panel.setAttribute('hidden', '');
-      }
-    });
-    if (updateHash && window.location.hash !== `#${tabId}`) {
-      history.replaceState(null, '', `#${tabId}`);
+  // Index view lists every topic; an in-page topic opens its panel in the detail view (hash #<topic id>).
+  const showTopic = (tabId, scrollIntoView = false) => {
+    const tab = tabs.find(item => item.id === tabId);
+    if (!tab) {
+      detail.setAttribute('hidden', '');
+      topicIndex.removeAttribute('hidden');
+      return;
     }
+    panelContainer.querySelectorAll('[data-tab-id]').forEach(panel => {
+      if (panel.dataset.tabId === tabId) panel.removeAttribute('hidden');
+      else panel.setAttribute('hidden', '');
+    });
+    if (detailTitle) detailTitle.textContent = topicTitles.get(tabId) || tab.label;
+    topicIndex.setAttribute('hidden', '');
+    detail.removeAttribute('hidden');
+    if (scrollIntoView) detail.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
 
-  tabs.forEach((tab, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = `quick-tab-${tab.id}`;
-    button.dataset.tabId = tab.id;
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', `quick-panel-${tab.id}`);
-    button.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
-    button.setAttribute('tabindex', index === 0 ? '0' : '-1');
-    button.className = 'px-4 py-2 rounded-full text-sm font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-primary-900';
-    button.classList.add(...(index === 0 ? activeClasses : inactiveClasses));
-    button.textContent = tab.label;
-
-    tabList.appendChild(button);
-
+  tabs.forEach(tab => {
     const panel = document.createElement('div');
     panel.id = `quick-panel-${tab.id}`;
     panel.dataset.tabId = tab.id;
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', button.id);
     panel.className = 'space-y-4';
-    if (index !== 0) panel.setAttribute('hidden', '');
+    panel.setAttribute('hidden', '');
 
     if (tab.id === 'acp') {
       const profiles = tab.profiles || {};
@@ -8157,28 +8333,41 @@ function initQuickReference() {
     });
 
     panel.appendChild(grid);
+    if (tab.siteComparison) renderQuickReferenceSiteComparison(panel, tab.siteComparison);
+    if (tab.tips) renderQuickReferenceTips(panel, tab.tips);
     panelContainer.appendChild(panel);
   });
 
-  tabList.addEventListener('click', (event) => {
-    const button = event.target.closest('[role=\"tab\"]');
-    if (!button) return;
-    setActiveTab(button.dataset.tabId, false, true);
+  topicIndex.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-quick-ref-topic]');
+    if (card) openingFromCleanIndex = !getQuickReferenceHashId();
   });
 
-  tabList.addEventListener('keydown', (event) => {
-    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    const buttons = Array.from(tabList.querySelectorAll('[role=\"tab\"]'));
-    const currentIndex = buttons.findIndex(button => button.getAttribute('aria-selected') === 'true');
-    let nextIndex = currentIndex;
-    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % buttons.length;
-    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
-    if (event.key === 'Home') nextIndex = 0;
-    if (event.key === 'End') nextIndex = buttons.length - 1;
-    event.preventDefault();
-    const nextButton = buttons[nextIndex];
-    if (nextButton) setActiveTab(nextButton.dataset.tabId, true, true);
+  // "All topics" steps back only when the previous history entry is the clean index;
+  // after other anchors (e.g. #quick-reference-evidence) it restores the index in place.
+  if (backButton) {
+    backButton.addEventListener('click', () => {
+      const state = history.state;
+      if (state && state.quickReferenceFromIndex && getQuickReferenceHashTabId()) {
+        history.back();
+        return;
+      }
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      showTopic('');
+      topicIndex.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  }
+
+  // Only topic hashes (or no hash) switch views; other anchors such as #quick-reference-evidence keep the current view.
+  window.addEventListener('hashchange', () => {
+    const hashTab = getQuickReferenceHashTabId();
+    if (hashTab) {
+      if (openingFromCleanIndex) history.replaceState({ quickReferenceFromIndex: true }, '', window.location.href);
+      openingFromCleanIndex = false;
+      showTopic(hashTab, true);
+    } else if (!getQuickReferenceHashId()) {
+      showTopic('');
+    }
   });
 
   document.addEventListener('click', (event) => {
@@ -8198,13 +8387,8 @@ function initQuickReference() {
 
   const hashTab = getQuickReferenceHashTabId();
   if (hashTab) {
-    setActiveTab(hashTab);
-    const scrollHashPanelIntoView = () => {
-      const activeButton = tabList.querySelector(`[data-tab-id="${hashTab}"]`);
-      if (activeButton) activeButton.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      const panel = panelContainer.querySelector(`[data-tab-id="${hashTab}"]`);
-      if (panel) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    };
+    showTopic(hashTab);
+    const scrollHashPanelIntoView = () => detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
     requestAnimationFrame(scrollHashPanelIntoView);
     setTimeout(scrollHashPanelIntoView, 80);
   }

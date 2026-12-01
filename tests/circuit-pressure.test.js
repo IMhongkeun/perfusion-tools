@@ -29,6 +29,11 @@ for (const file of navPages) {
   assert.strictEqual((page.match(/id="mob-circuit-pressure"/g) || []).length, 1, `${file} mobile nav must link the page once`);
   assert(page.indexOf('id="side-circuit-pressure"') > page.indexOf('id="side-cannula-pressure-drop"'), `${file} lists it after Cannula Pressure Drop`);
 }
+// Quick Reference lists the circuit page as a topic; Cannula Pressure Drop links back to measured circuit pressure.
+const quickReferenceIndex = read('quick-reference/index.html');
+const indexNav = quickReferenceIndex.slice(quickReferenceIndex.indexOf('<nav id="quick-reference-index"'), quickReferenceIndex.indexOf('</nav>', quickReferenceIndex.indexOf('<nav id="quick-reference-index"')));
+assert(indexNav.includes('href="/circuit-pressure/"'), 'Quick Reference topic index links the circuit page');
+assert(read('cannula-pressure-drop/index.html').includes('<p id="pressure-drop-circuit-link" class="text-sm"><a href="/circuit-pressure/"'), 'Cannula Pressure Drop links to the circuit page');
 assert(/id="side-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own sidebar link is active');
 assert(/id="mob-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own mobile link is active');
 const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);

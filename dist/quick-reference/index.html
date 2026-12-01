@@ -445,20 +445,66 @@
             <h2 class="text-xl font-semibold tracking-tight text-primary-900 dark:text-white">Quick Reference</h2>
             <p class="text-sm text-slate-600 dark:text-slate-300">Fast intraoperative lookup (reference only)</p>
             <p class="text-xs text-slate-500 dark:text-slate-400">Follow institutional protocols and patient monitoring; educational use only.</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Evidence last reviewed: <span id="quick-reference-last-reviewed">2026-11-27</span> · <a href="#quick-reference-evidence" class="text-accent-600 dark:text-accent-400 underline">Sources &amp; evidence levels</a></p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Evidence last reviewed: <span id="quick-reference-last-reviewed">2026-12-01</span> · <a href="#quick-reference-evidence" class="text-accent-600 dark:text-accent-400 underline">Sources &amp; evidence levels</a></p>
           </div>
 
-          <div class="space-y-4">
-            <div id="quick-reference-tabs" role="tablist" aria-label="Quick reference tabs" class="flex flex-wrap gap-2"></div>
-            <div id="quick-reference-panels"></div>
-          </div>
+          <nav id="quick-reference-index" aria-label="Quick reference topics" class="space-y-5 scroll-mt-24">
+            <section aria-labelledby="quick-ref-group-bypass" class="space-y-2">
+              <h3 id="quick-ref-group-bypass" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Bypass management</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#temp" data-quick-ref-topic="temp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Temperature management <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Adult CPB: arterial outlet limit, cooling and rewarming gradients, rewarming rate, measurement sites.</span>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="quick-ref-group-cerebral" class="space-y-2">
+              <h3 id="quick-ref-group-cerebral" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cerebral protection &amp; circulatory arrest</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#acp" data-quick-ref-topic="acp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">ACP · Antegrade cerebral perfusion <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Flow, pressure, temperature, and monitoring for adult and pediatric ACP.</span>
+                </a>
+                <a href="#rcp" data-quick-ref-topic="rcp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">RCP · Retrograde cerebral perfusion <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">SVC pressure, flow, and monitoring.</span>
+                </a>
+                <a href="#tca" data-quick-ref-topic="tca" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">HCA · Hypothermic circulatory arrest <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Temperature classes and model-estimated arrest time.</span>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="quick-ref-group-blood" class="space-y-2">
+              <h3 id="quick-ref-group-blood" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Blood management</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#muf" data-quick-ref-topic="muf" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">MUF · Modified ultrafiltration <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Indications, filter flow, duration, and reported Hct targets.</span>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="quick-ref-group-circuit" class="space-y-2">
+              <h3 id="quick-ref-group-circuit" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Circuit &amp; cannulas</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="/circuit-pressure/" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Circuit Pressure &amp; Drainage <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">CPB and ECMO: what to check first when pressures or drainage change.</span>
+                </a>
+                <a href="/cannula-pressure-drop/" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Cannula Pressure Drop <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Manufacturer pressure-flow data for arterial and venous cannulas.</span>
+                </a>
+              </div>
+            </section>
+          </nav>
 
-          <section id="quick-reference-pressure-drop-cta" class="rounded-xl border border-accent-500/25 bg-accent-500/10 dark:bg-accent-500/15 p-4 space-y-3">
-            <div>
-              <h2 class="text-sm font-semibold text-primary-900 dark:text-white">Cannula pressure drop data</h2>
-              <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Full manufacturer-based arterial and venous cannula pressure drop references are now available on a dedicated page.</p>
+          <section id="quick-reference-detail" aria-labelledby="quick-reference-detail-title" class="space-y-4 scroll-mt-24" hidden>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="quick-reference-detail-title" class="text-lg font-semibold text-primary-900 dark:text-white"></h3>
+              <button type="button" id="quick-reference-back" class="inline-flex min-h-10 items-center rounded-full border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:border-accent-500 hover:text-accent-600 dark:border-primary-700 dark:text-slate-300 dark:hover:text-accent-400">← All topics</button>
             </div>
-            <a href="/cannula-pressure-drop/" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-primary-950 dark:focus-visible:ring-offset-primary-900">View pressure drop reference</a>
+            <div id="quick-reference-panels"></div>
           </section>
 
           <section class="calculator-lower-section">
@@ -559,6 +605,20 @@
               </ul>
 
               <details class="qr-evidence-group">
+                <summary>Temperature management (adult CPB)</summary>
+                <ul class="qr-evidence-list mt-2">
+                  <li><strong>Arterial outlet maximum 37°C</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Limit the oxygenator arterial outlet temperature to a maximum of 37°C to avoid systemic hyperthermia (Class I, Level A) <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>. Keep it below 37°C to avoid cerebral hyperthermia (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Cooling gradient ≤10°C</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Arterial outlet to venous inflow gradient during cooling should not exceed 10°C, to avoid gaseous emboli (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Rewarming gradient ≤4°C (outlet ≥30°C), ≤10°C (outlet &lt;30°C)</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>≤4°C is reasonable once the arterial outlet is ≥30°C (Class IIa, Level B); a maximal 10°C gradient is reasonable below 30°C (Class IIa, Level C); the gradient should never exceed 10°C during rewarming, to avoid outgassing (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Rewarming rate ≤0.5°C/min</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Reasonable when the arterial outlet is ≥30°C (Class IIa, Level B) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>. The 2024 EACTS/EACTAIC/EBCP text reports that slow rewarming was associated with less postoperative cognitive dysfunction in four RCTs, without a numeric rate <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>.</li>
+                  <li><strong>Measurement sites</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Arterial outlet temperature is the recommended cerebral surrogate during CPB and should be assumed to underestimate cerebral perfusate temperature during rewarming (both Class I, Level C); pulmonary artery or nasopharyngeal temperature is reasonable for weaning and immediately after bypass (Class IIa, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>. Continuous arterial outlet monitoring and simultaneous measurement at multiple sites to avoid regional hyperthermia are recommended (Class I, Level C) <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>.</li>
+                  <li><strong>Monitoring sites compared</strong> <span class="qr-evidence qr-evidence-published">Published</span><br>Against jugular bulb temperature in adult CABG at about 30°C, body sites overestimated brain temperature during cooling and underestimated it during rewarming; arterial outlet temperature was closest. About 15 min into rewarming, esophageal and nasopharyngeal temperatures were 1.3 ± 1.2°C and 1.6 ± 1.2°C lower, bladder 2.8–3.2°C and rectal 2.2–3.0°C lower; with bladder or rectal temperature at 37°C, brain temperature is likely 2–4°C higher <a href="#qr-ref-25" class="text-accent-600 dark:text-accent-400 underline">[25]</a>. In deep hypothermic aortic surgery, pulmonary artery temperature was closest (0.3–0.5°C) except during and shortly after cold cardioplegia <a href="#qr-ref-26" class="text-accent-600 dark:text-accent-400 underline">[26]</a>.</li>
+                  <li><strong>Patient temperature in place of venous inflow</strong> <span class="qr-evidence qr-evidence-published">Published</span> <span class="qr-evidence qr-evidence-practice">Practice range</span><br>Esophageal versus CPB venous blood temperature during mild hypothermic CPB (n = 30): r = 0.91, mean difference 0.36°C, limits of agreement ±2.46°C <a href="#qr-ref-27" class="text-accent-600 dark:text-accent-400 underline">[27]</a>. A slow-rewarming group kept the nasopharyngeal-to-perfusate difference ≤2°C (vs 4–6°C) <a href="#qr-ref-28" class="text-accent-600 dark:text-accent-400 underline">[28]</a>. The 2–3°C tighter margin shown in the tips is a practice suggestion derived from these data, not a guideline value.</li>
+                  <li><strong>Weaning temperature</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>No optimal temperature for separation from CPB is recommended because published evidence is inconsistent <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                </ul>
+              </details>
+
+              <details class="qr-evidence-group">
                 <summary>ACP — adult</summary>
                 <ul class="qr-evidence-list mt-2">
                   <li><strong>Flow 8–12 mL/kg/min (≈0.6 mL/min/g brain)</strong> <span class="qr-evidence qr-evidence-published">Published</span><br>Both underperfusion and overperfusion impaired neurologic function in experimental studies <a href="#qr-ref-7" class="text-accent-600 dark:text-accent-400 underline">[7]</a>. Misfeld 2013 <a href="#qr-ref-5" class="text-accent-600 dark:text-accent-400 underline">[5]</a>. Other reported ranges: 10 mL/kg/min (Kazui) <a href="#qr-ref-9" class="text-accent-600 dark:text-accent-400 underline">[9]</a>; 6–10 mL/kg/min <a href="#qr-ref-6" class="text-accent-600 dark:text-accent-400 underline">[6]</a>; 10–15 mL/kg/min in the 2024 EACTS/EACTAIC/EBCP guideline text <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>.</li>
@@ -649,6 +709,10 @@
                   <li id="qr-ref-22" class="scroll-mt-24">Moderate hypothermia (30°C) for surgery of acute type A aortic dissection. Thorac Cardiovasc Surg. 2005;53(2):74-79. <a href="https://pubmed.ncbi.nlm.nih.gov/15786004/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a> · <a href="https://doi.org/10.1055/s-2004-830458" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
                   <li id="qr-ref-23" class="scroll-mt-24">Hughes GC, Chen EP, Browndyke JN, et al. Cognitive effects of body temperature during hypothermic circulatory arrest (GOT ICE trial): a randomized clinical trial comparing outcomes following aortic arch surgery. Circulation. 2024;149(9):658-668. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10922813/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PMC</a> · <a href="https://doi.org/10.1161/CIRCULATIONAHA.123.067022" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
                   <li id="qr-ref-24" class="scroll-mt-24">Tian DH, Wan B, Bannon PG, et al. A meta-analysis of deep hypothermic circulatory arrest versus moderate hypothermic circulatory arrest with selective antegrade cerebral perfusion. Ann Cardiothorac Surg. 2013;2(2):148-158. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3741839/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PMC</a> · <a href="https://doi.org/10.3978/j.issn.2225-319X.2013.03.13" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+                  <li id="qr-ref-25" class="scroll-mt-24">Nussmeier NA, Cheng W, Marino M, et al. Temperature during cardiopulmonary bypass: the discrepancies between monitored sites. Anesth Analg. 2006;103(6):1373-1379. <a href="https://pubmed.ncbi.nlm.nih.gov/17122206/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a></li>
+                  <li id="qr-ref-26" class="scroll-mt-24">Akata T, Setoguchi H, Shirozu K, Yoshino J. Reliability of temperatures measured at standard monitoring sites as an index of brain temperature during deep hypothermic cardiopulmonary bypass conducted for thoracic aortic reconstruction. J Thorac Cardiovasc Surg. 2007;133(6):1559-1565. <a href="https://pubmed.ncbi.nlm.nih.gov/17532957/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a></li>
+                  <li id="qr-ref-27" class="scroll-mt-24">Harasawa K, Kemmotsu O, Mayumi T, Kawano Y. Comparison of tympanic, esophageal and blood temperatures during mild hypothermic cardiopulmonary bypass: a study using an infrared emission detection tympanic thermometer. J Clin Monit. 1997;13(1):19-24. <a href="https://doi.org/10.1023/A:1007328005057" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+                  <li id="qr-ref-28" class="scroll-mt-24">Grigore AM, Grocott HP, Mathew JP, et al. The rewarming rate and increased peak temperature alter neurocognitive outcome after cardiac surgery. Anesth Analg. 2002;94(1):4-10. <a href="https://doi.org/10.1097/00000539-200201000-00002" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
                 </ol>
               </div>
             </div>
