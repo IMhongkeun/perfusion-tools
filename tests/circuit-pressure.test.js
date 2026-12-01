@@ -29,6 +29,14 @@ for (const file of navPages) {
   assert.strictEqual((page.match(/id="mob-circuit-pressure"/g) || []).length, 1, `${file} mobile nav must link the page once`);
   assert(page.indexOf('id="side-circuit-pressure"') > page.indexOf('id="side-cannula-pressure-drop"'), `${file} lists it after Cannula Pressure Drop`);
 }
+// Quick Reference is the hub for reference topics; Cannula Pressure Drop links back to measured circuit pressure.
+const quickReference = read('quick-reference/index.html');
+const topicsStart = quickReference.indexOf('<section id="quick-reference-topics"');
+const topics = quickReference.slice(topicsStart, quickReference.indexOf('</section>', topicsStart));
+assert(topicsStart !== -1 && topicsStart < quickReference.indexOf('id="quick-reference-tabs"'), 'Reference topics sit above the Quick Reference tabs');
+assert(topics.includes('href="/circuit-pressure/"') && topics.includes('href="/cannula-pressure-drop/"'), 'Hub links both reference topics');
+assert(!quickReference.includes('quick-reference-pressure-drop-cta'), 'The single pressure-drop CTA is replaced by the hub');
+assert(read('cannula-pressure-drop/index.html').includes('<p id="pressure-drop-circuit-link" class="text-sm"><a href="/circuit-pressure/"'), 'Cannula Pressure Drop links to the circuit page');
 assert(/id="side-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own sidebar link is active');
 assert(/id="mob-circuit-pressure" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own mobile link is active');
 const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
