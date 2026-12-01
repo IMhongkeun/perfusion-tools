@@ -32,7 +32,27 @@ pageCards.forEach(match => assert.strictEqual(match[2], topicClass, `${match[1]}
 
 // Groups, in reading order.
 const groups = [...nav.matchAll(/<h3 id="quick-ref-group-[a-z]+"[^>]*>([^<]+)<\/h3>/g)].map(match => match[1]);
-assert.deepStrictEqual(groups, ['Cerebral protection &amp; circulatory arrest', 'Blood management', 'Circuit &amp; cannulas']);
+assert.deepStrictEqual(groups, ['Bypass management', 'Cerebral protection &amp; circulatory arrest', 'Blood management', 'Circuit &amp; cannulas']);
+
+// Temperature management values follow STS/SCA/AmSECT 2015 [2] and EACTS 2024 [1] (reviewed 2026-12-01).
+const temperature = context.window.quickReferenceData.tabs.find(tab => tab.id === 'temp');
+const tempValues = Object.fromEntries(temperature.cards.map(card => [card.id, `${card.value} ${card.unit}`.trim()]));
+assert.deepStrictEqual(tempValues, {
+  'temp-outlet-max': '37 °C',
+  'temp-cooling-gradient': '≤10 °C',
+  'temp-rewarm-gradient-warm': '≤4 °C',
+  'temp-rewarm-gradient-cold': '≤10 °C',
+  'temp-rewarm-rate': '≤0.5 °C/min',
+  'temp-sites': 'Outlet + NP/PA',
+  'temp-weaning': 'No set target'
+});
+temperature.cards.forEach(card => {
+  assert(/Class I|STS\/SCA\/AmSECT|EACTS/.test(card.info), `${card.id} states its source`);
+  assert.strictEqual(card.lastReviewed, '2026-12-01');
+});
+const tempEvidence = html.slice(html.indexOf('<summary>Temperature management (adult CPB)</summary>'), html.indexOf('</details>', html.indexOf('<summary>Temperature management (adult CPB)</summary>')));
+assert((tempEvidence.match(/<li>/g) || []).length === 6, 'Each temperature card has an evidence entry');
+assert(tempEvidence.includes('href="#qr-ref-1"') && tempEvidence.includes('href="#qr-ref-2"'), 'Temperature evidence cites [1] and [2]');
 
 // Detail view exists, starts hidden, and the old tab strip is gone.
 assert(/<section id="quick-reference-detail"[^>]*hidden>/.test(html), 'Detail view starts hidden');

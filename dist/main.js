@@ -5758,6 +5758,75 @@ window.quickReferenceData = {
       ],
       checklist: 'Pre-MUF checklist: Unslave pump, warm exchanger, confirm air-free circuit, maintain positive arterial pressure.',
       cards: []
+    },
+    {
+      id: 'temp',
+      label: 'Temp',
+      cards: [
+        {
+          id: 'temp-outlet-max',
+          title: 'Arterial outlet max',
+          value: '37',
+          unit: '°C',
+          notes: 'Do not exceed (avoid hyperthermia)',
+          info: 'EACTS 2024: limit the oxygenator arterial outlet temperature to a maximum of 37°C (Class I, Level A). STS/SCA/AmSECT 2015: keep it below 37°C (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-cooling-gradient',
+          title: 'Cooling gradient',
+          value: '≤10',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'Do not exceed 10°C during cooling, to avoid generating gaseous emboli (STS/SCA/AmSECT 2015, Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-gradient-warm',
+          title: 'Rewarming gradient, outlet ≥30°C',
+          value: '≤4',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'Reasonable once the arterial outlet is ≥30°C (Class IIa, Level B). Never exceed 10°C during rewarming (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-gradient-cold',
+          title: 'Rewarming gradient, outlet <30°C',
+          value: '≤10',
+          unit: '°C',
+          notes: 'Arterial outlet vs venous inflow',
+          info: 'A maximal 10°C gradient is reasonable while the arterial outlet is <30°C (Class IIa, Level C). 10°C is the upper limit throughout rewarming (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-rewarm-rate',
+          title: 'Rewarming rate',
+          value: '≤0.5',
+          unit: '°C/min',
+          notes: 'When arterial outlet ≥30°C',
+          info: 'STS/SCA/AmSECT 2015, Class IIa, Level B. EACTS 2024 notes that slower rewarming was associated with less postoperative cognitive dysfunction in four RCTs, without giving a numeric rate.',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-sites',
+          title: 'Measurement sites',
+          value: 'Outlet + NP/PA',
+          unit: '',
+          notes: 'Measure at several sites',
+          info: 'Arterial outlet temperature is the cerebral surrogate during CPB and underestimates cerebral perfusate temperature during rewarming (Class I, Level C). NP or PA temperature is reasonable for weaning and just after CPB (Class IIa, Level C). EACTS 2024: continuous arterial outlet monitoring and simultaneous multi-site measurement (Class I, Level C).',
+          lastReviewed: '2026-12-01'
+        },
+        {
+          id: 'temp-weaning',
+          title: 'Weaning temperature',
+          value: 'No set target',
+          unit: '',
+          notes: 'Published evidence inconsistent',
+          info: 'No optimal temperature for separation from CPB is recommended (STS/SCA/AmSECT 2015).',
+          lastReviewed: '2026-12-01'
+        }
+      ]
     }
   ]
 };

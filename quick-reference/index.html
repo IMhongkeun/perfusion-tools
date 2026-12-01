@@ -445,10 +445,19 @@
             <h2 class="text-xl font-semibold tracking-tight text-primary-900 dark:text-white">Quick Reference</h2>
             <p class="text-sm text-slate-600 dark:text-slate-300">Fast intraoperative lookup (reference only)</p>
             <p class="text-xs text-slate-500 dark:text-slate-400">Follow institutional protocols and patient monitoring; educational use only.</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Evidence last reviewed: <span id="quick-reference-last-reviewed">2026-11-27</span> · <a href="#quick-reference-evidence" class="text-accent-600 dark:text-accent-400 underline">Sources &amp; evidence levels</a></p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Evidence last reviewed: <span id="quick-reference-last-reviewed">2026-12-01</span> · <a href="#quick-reference-evidence" class="text-accent-600 dark:text-accent-400 underline">Sources &amp; evidence levels</a></p>
           </div>
 
           <nav id="quick-reference-index" aria-label="Quick reference topics" class="space-y-5 scroll-mt-24">
+            <section aria-labelledby="quick-ref-group-bypass" class="space-y-2">
+              <h3 id="quick-ref-group-bypass" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Bypass management</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <a href="#temp" data-quick-ref-topic="temp" class="quick-ref-topic flex min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:border-primary-700 dark:bg-primary-900 dark:hover:border-accent-400">
+                  <span class="text-sm font-semibold text-primary-900 dark:text-white">Temperature management <span aria-hidden="true" class="text-accent-600 dark:text-accent-400">→</span></span>
+                  <span class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">Adult CPB: arterial outlet limit, cooling and rewarming gradients, rewarming rate, measurement sites.</span>
+                </a>
+              </div>
+            </section>
             <section aria-labelledby="quick-ref-group-cerebral" class="space-y-2">
               <h3 id="quick-ref-group-cerebral" class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cerebral protection &amp; circulatory arrest</h3>
               <div class="grid gap-2 sm:grid-cols-2">
@@ -594,6 +603,18 @@
                 <li><span class="qr-evidence qr-evidence-published">Published</span> Reported in a peer-reviewed study, review, or expert consensus.</li>
                 <li><span class="qr-evidence qr-evidence-practice">Practice range</span> No primary source was identified in the latest review. Treat as a practice convention and confirm against institutional protocol.</li>
               </ul>
+
+              <details class="qr-evidence-group">
+                <summary>Temperature management (adult CPB)</summary>
+                <ul class="qr-evidence-list mt-2">
+                  <li><strong>Arterial outlet maximum 37°C</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Limit the oxygenator arterial outlet temperature to a maximum of 37°C to avoid systemic hyperthermia (Class I, Level A) <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>. Keep it below 37°C to avoid cerebral hyperthermia (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Cooling gradient ≤10°C</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Arterial outlet to venous inflow gradient during cooling should not exceed 10°C, to avoid gaseous emboli (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Rewarming gradient ≤4°C (outlet ≥30°C), ≤10°C (outlet &lt;30°C)</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>≤4°C is reasonable once the arterial outlet is ≥30°C (Class IIa, Level B); a maximal 10°C gradient is reasonable below 30°C (Class IIa, Level C); the gradient should never exceed 10°C during rewarming, to avoid outgassing (Class I, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                  <li><strong>Rewarming rate ≤0.5°C/min</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Reasonable when the arterial outlet is ≥30°C (Class IIa, Level B) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>. The 2024 EACTS/EACTAIC/EBCP text reports that slow rewarming was associated with less postoperative cognitive dysfunction in four RCTs, without a numeric rate <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>.</li>
+                  <li><strong>Measurement sites</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>Arterial outlet temperature is the recommended cerebral surrogate during CPB and should be assumed to underestimate cerebral perfusate temperature during rewarming (both Class I, Level C); pulmonary artery or nasopharyngeal temperature is reasonable for weaning and immediately after bypass (Class IIa, Level C) <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>. Continuous arterial outlet monitoring and simultaneous measurement at multiple sites to avoid regional hyperthermia are recommended (Class I, Level C) <a href="#qr-ref-1" class="text-accent-600 dark:text-accent-400 underline">[1]</a>.</li>
+                  <li><strong>Weaning temperature</strong> <span class="qr-evidence qr-evidence-guideline">Guideline</span><br>No optimal temperature for separation from CPB is recommended because published evidence is inconsistent <a href="#qr-ref-2" class="text-accent-600 dark:text-accent-400 underline">[2]</a>.</li>
+                </ul>
+              </details>
 
               <details class="qr-evidence-group">
                 <summary>ACP — adult</summary>
