@@ -11,7 +11,8 @@ const sitemapPaths = [
   '/unit-converter/',
   '/quick-reference/',
   '/research/',
-  '/cannula-pressure-drop/'
+  '/cannula-pressure-drop/',
+  '/circuit-pressure/'
 ];
 
 const { loadIssues, issuePath } = require('./scripts/research-content');

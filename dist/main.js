@@ -156,6 +156,7 @@ const CALCULATOR_REGISTRY = [
   { path: '/priming-volume/', category: 'blood', icon: 'mL', title: 'Priming Volume Calculator', description: 'Tubing prime volume from inner diameter and length.' },
   { path: '/heparin/', category: 'anticoagulation', icon: 'ACT', title: 'Heparin Calculator', description: 'Adult CPB heparin and protamine planning support.' },
   { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.' },
+  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.' },
   { path: '/quick-reference/', category: 'circuit', icon: 'CPB', title: 'Quick Reference', description: 'Concise CPB and ECMO clinical reference tables.' },
   { path: '/timecalc/', category: 'time', icon: 'min', title: 'Time Calculator', description: 'Track bypass, aortic cross clamp, and case intervals.' },
   { path: '/unit-converter/', category: 'time', icon: '↔', title: 'Unit Converter', description: 'Convert perfusion pressure, flow, and blood gas units.' },
@@ -344,6 +345,7 @@ const TOP_NAV_ITEMS = [
   { path: '/timecalc/', label: 'Time' },
   { path: '/quick-reference/', label: 'Quick Reference' },
   { path: '/cannula-pressure-drop/', label: 'Cannula Pressure Drop' },
+  { path: '/circuit-pressure/', label: 'Circuit Pressure' },
   { path: '/unit-converter/', label: 'Unit Converter' },
   { path: '/info/', label: 'Info' },
 ];
@@ -9548,6 +9550,7 @@ function route() {
     'unit-converter': ['nav-unit-converter', 'side-unit-converter', 'mob-unit-converter'],
     'quick-reference': ['nav-quick-reference', 'side-quick-reference', 'mob-quick-reference'],
     'cannula-pressure-drop': ['nav-cannula-pressure-drop', 'side-cannula-pressure-drop', 'mob-cannula-pressure-drop'],
+    'circuit-pressure': ['nav-circuit-pressure', 'side-circuit-pressure', 'mob-circuit-pressure'],
     'info': ['nav-info', 'side-info', 'mob-info']
   };
 
@@ -10027,6 +10030,7 @@ window.addEventListener('DOMContentLoaded', () => {
           '/z-score/',
           '/quick-reference/',
           '/cannula-pressure-drop/',
+          '/circuit-pressure/',
           '/priming-volume/',
           '/unit-converter/',
           '/bsa',
@@ -10038,6 +10042,7 @@ window.addEventListener('DOMContentLoaded', () => {
           '/z-score',
           '/quick-reference',
           '/cannula-pressure-drop',
+          '/circuit-pressure',
           '/priming-volume',
           '/unit-converter'
         ]);

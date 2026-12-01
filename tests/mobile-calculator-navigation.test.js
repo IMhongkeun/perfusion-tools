@@ -19,6 +19,7 @@ const sourcePages = [
   'timecalc/index.html',
   'quick-reference/index.html',
   'cannula-pressure-drop/index.html',
+  'circuit-pressure/index.html',
   'unit-converter/index.html'
 ];
 
