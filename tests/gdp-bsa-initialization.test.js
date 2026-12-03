@@ -46,7 +46,10 @@ const optionalGdpIds = [
   'bsa-hint', 'cao2', 'gdp-temp-c', 'gdp-temp-slider', 'gdp-temp-display',
   'gdp-vo2-fraction', 'corrected-flow-label', 'temp-reference-flow',
   'normothermia-flow', 'normothermia-do2-floor', 'corrected-row-label',
-  'corrected-flow-table', 'corrected-do2-floor', 'gdp-adequacy-bar'
+  'corrected-flow-table', 'corrected-do2-floor', 'gdp-adequacy-bar',
+  'gdp-selected-target', 'gdp-target-difference', 'gdp-target-band',
+  'target-260', 'target-280', 'target-300', 'target-360',
+  'target-custom', 'target-custom-pill', 'do2i-reset', 'temp-preset-28', 'temp-preset-37'
 ];
 
 function loadRuntime(initialElements = {}) {
@@ -54,7 +57,8 @@ function loadRuntime(initialElements = {}) {
   const document = {
     activeElement: null,
     getElementById: (id) => elements[id] || null,
-    querySelectorAll: () => []
+    querySelectorAll: (selector) => selector === '[data-gdp-temp-preset]'
+      ? Object.values(elements).filter(element => element.dataset.gdpTempPreset) : []
   };
   const context = { console, document };
   vm.createContext(context);
@@ -68,6 +72,10 @@ ${sliceBetween('function calcCaO2', 'const UNIT_LABELS')}`;
     setLastChangedId(value) { lastChangedId = value; },
     bindGdpInputs() {
       ${sliceBetween('    // GDP event listeners', "    ['target-260', 'target-280', 'target-300', 'target-360'].forEach")}
+    },
+    bindGdpControls() {
+      if (true) {
+        ${sliceBetween('    // GDP event listeners', '  if (hasStandaloneBsaCalculator) {')}
     }
   };`, context);
   return { api: context.api, elements };
@@ -84,6 +92,8 @@ function makeValidGdpElements() {
   elements.pao2.value = '100';
   elements.flow.value = '4.5';
   elements['gdp-temp-c'].value = '37';
+  for (const target of [260, 280, 300, 360]) elements[`target-${target}`].dataset.value = String(target);
+  for (const temperature of [28, 37]) elements[`temp-preset-${temperature}`].dataset.gdpTempPreset = String(temperature);
   return elements;
 }
 
@@ -196,6 +206,93 @@ for (const [name, fixture] of [
   const { api } = loadRuntime(idsFromHtml('gdp/index.html'));
   assert.strictEqual(api.hasGdpCalculatorDom(), true, 'GDP page must follow the GDP initialization path');
   assert.doesNotThrow(() => { if (api.hasGdpCalculatorDom()) api.updateGDP(); });
+}
+
+// Exercise the ambiguous 28°C scenario through the production controls. Temperature
+// must change only the disclosed reference, never the selected-target comparison.
+{
+  const elements = makeValidGdpElements();
+  const { api } = loadRuntime(elements);
+  api.bindGdpControls();
+  elements.bsa.value = '1.80'; elements.bsa.dispatch('input');
+  elements.hb.value = '8'; elements.hb.dispatch('input');
+  elements.pao2.value = '200'; elements.pao2.dispatch('input');
+  elements.flow.value = String(261 * 1.8 / (11.34 * 10)); elements.flow.dispatch('input');
+  const widthAt37 = elements['gdp-adequacy-bar'].style.width;
+  assert(elements['current-do2i'].innerHTML.startsWith('261 '));
+  assert(elements['gdp-selected-target'].innerHTML.startsWith('280 '));
+  assert(elements['gdp-target-difference'].innerHTML.startsWith('-19 '));
+  assert.strictEqual(elements['gdp-status-text'].textContent, 'Within target band');
+  assert(elements['gdp-status-detail'].textContent.includes('Below selected target.'));
+  assert(elements['gdp-target-band'].innerHTML.includes('252–308'));
+
+  elements['temp-preset-28'].dispatch('click');
+  assert.strictEqual(elements['gdp-temp-c'].value, '28.0');
+  assert(elements['current-do2i'].innerHTML.startsWith('261 '));
+  assert(elements['gdp-target-difference'].innerHTML.startsWith('-19 '));
+  assert.strictEqual(elements['gdp-adequacy-bar'].style.width, widthAt37);
+  assert.strictEqual(elements['required-flow'].innerHTML.split(' ')[0], '4.44');
+  assert.strictEqual(elements['temp-reference-flow'].innerHTML.split(' ')[0], '2.19');
+  assert.strictEqual(elements['corrected-do2-floor'].innerHTML, '138 mL/min/m²');
+  assert(!/reference|temperature|28/.test(elements['gdp-status-detail'].textContent));
+
+  // Each preset and a fractional custom target retain the existing numeric model.
+  for (const target of [260, 280, 300, 360, 287.5]) {
+    if (Number.isInteger(target)) elements[`target-${target}`].dispatch('click');
+    else {
+      elements['target-custom'].value = String(target);
+      elements['target-custom'].dispatch('input');
+    }
+    for (const temperature of [37, 35, 32, 28, 20]) {
+      elements['gdp-temp-c'].value = String(temperature);
+      elements['gdp-temp-c'].dispatch('change');
+      const referenceFraction = Math.pow(2.2, (temperature - 37) / 10);
+      const flowTarget = (Math.round(target * 0.9) + Math.round(target * 1.1)) / 2;
+      const expectedFlow = flowTarget * 1.8 / 113.4;
+      assert.strictEqual(elements['required-flow'].innerHTML.split(' ')[0], expectedFlow.toFixed(2));
+      assert.strictEqual(elements['temp-reference-flow'].innerHTML.split(' ')[0], (expectedFlow * referenceFraction).toFixed(2));
+      assert.strictEqual(elements['gdp-selected-target'].innerHTML.split(' ')[0], String(Math.round(target)));
+      const difference = 261 - Math.round(target);
+      assert.strictEqual(elements['gdp-target-difference'].innerHTML.split(' ')[0], `${difference > 0 ? '+' : ''}${difference}`);
+    }
+  }
+
+  elements['target-280'].dispatch('click');
+  for (const [current, band, comparison] of [
+    [240, 'Below target band', 'Below selected target'],
+    [261, 'Within target band', 'Below selected target'],
+    [280, 'Within target band', 'At selected target (rounded)'],
+    [295, 'Within target band', 'Above selected target'],
+    [320, 'Above target band', 'Above selected target'],
+    [279.6, 'Within target band', 'At selected target (rounded)']
+  ]) {
+    elements.flow.value = String(current * 1.8 / 113.4); elements.flow.dispatch('input');
+    assert.strictEqual(elements['gdp-status-text'].textContent, band);
+    assert(elements['gdp-status-detail'].textContent.startsWith(comparison));
+    assert(elements['gdp-adequacy-bar'].style.width !== '0%');
+  }
+
+  elements.flow.value = ''; elements.flow.dispatch('input');
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—');
+  assert.strictEqual(elements['gdp-target-difference'].innerHTML, '—');
+  assert(elements['gdp-selected-target'].innerHTML.startsWith('280 '));
+  assert(elements['required-flow'].innerHTML.startsWith('4.44 '), 'No current flow still permits target-flow calculation.');
+  assert.strictEqual(elements['gdp-adequacy-bar'].style.width, '0%');
+
+  elements.flow.value = '4.5'; elements.flow.dispatch('input');
+  elements.hb.value = ''; elements.hb.dispatch('input');
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—');
+  assert.strictEqual(elements['gdp-target-difference'].innerHTML, '—');
+  assert.strictEqual(elements['temp-reference-flow'].innerHTML, '—');
+  assert.strictEqual(elements['gdp-status-text'].textContent, 'No data');
+
+  elements['target-custom'].value = ''; elements['target-custom'].dispatch('input');
+  assert.strictEqual(elements['gdp-selected-target'].innerHTML, '—');
+  elements['do2i-reset'].dispatch('click');
+  assert(elements['gdp-selected-target'].innerHTML.startsWith('280 '));
+  assert.strictEqual(elements['gdp-target-difference'].innerHTML, '—');
+  assert.strictEqual(elements['gdp-temp-c'].value, '37.0');
+  assert.strictEqual(elements.sao2.value, '100');
 }
 
 const updateBsaSource = sliceBetween('function updateBSA()', 'function calcRequiredFlowLmin');
