@@ -2765,8 +2765,8 @@ function updateGdpTemperatureDisplay(temperatureC, vo2Fraction) {
   if (input && document.activeElement !== input) input.value = safeTemperature.toFixed(1);
   setText('gdp-temp-display', temperatureLabel);
   setText('gdp-vo2-fraction', `${Math.round(fraction * 100)}%`);
-  setText('corrected-flow-label', `Corrected flow (${temperatureLabel})`);
-  setText('corrected-row-label', `${temperatureLabel} corrected`);
+  setText('corrected-flow-label', `Q10 reference flow (${temperatureLabel})`);
+  setText('corrected-row-label', `${temperatureLabel} Q10 reference`);
 
   document.querySelectorAll('[data-gdp-temp-preset]').forEach((button) => {
     const preset = Number(button.dataset.gdpTempPreset);
@@ -2795,6 +2795,9 @@ function updateGDP() {
 
   const statusText = el('gdp-status-text');
   const statusDetail = el('gdp-status-detail');
+  setText('gdp-selected-target', targetDO2i ? `${Math.round(targetDO2i)} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>` : '—');
+  setText('gdp-target-difference', '—');
+  setText('gdp-target-band', targetDO2i ? `${results.normothermicMin}–${results.normothermicMax} mL/min/m² (selected target ±10%)` : 'Select a target to display the ±10% band.');
   const cao2Hidden = el('cao2');
   if (cao2Hidden) cao2Hidden.value = results.cao2 ? results.cao2.toFixed(2) : '';
 
@@ -2843,27 +2846,25 @@ function updateGDP() {
   const upperTarget = results.recommendedMax;
 
   if (results.currentDO2i > 0) {
-    const temperatureLabel = formatGdpTemperature(results.temperatureC);
-    const flowDelta = results.flow - results.tempAdjustedReferenceFlow;
-    const referencePhrase = flowDelta >= 0
-      ? `flow is ${Math.abs(flowDelta).toFixed(2)} L/min above the ${temperatureLabel} reference floor.`
-      : `flow is ${Math.abs(flowDelta).toFixed(2)} L/min below the ${temperatureLabel} reference floor.`;
+    // Compare the displayed integers so the difference agrees with the visible values.
+    const displayedDifference = Math.round(results.currentDO2i) - Math.round(results.baseTarget);
+    const comparisonLabel = displayedDifference < 0 ? 'Below selected target'
+      : displayedDifference > 0 ? 'Above selected target' : 'At selected target (rounded)';
+    setText('gdp-target-difference', `${displayedDifference > 0 ? '+' : ''}${displayedDifference} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>`);
     const adequacyDenominator = upperTarget > 0 ? upperTarget * 1.1 : targetDO2i || 1;
     adequacyWidth = `${clamp((results.currentDO2i / adequacyDenominator) * 100, 0, 100)}%`;
 
     if (results.currentDO2i < lowerTarget) {
-      statusLabel = 'Below target';
-      detail = `Below the selected normothermic target; ${referencePhrase}`;
+      statusLabel = 'Below target band';
       adequacyColor = 'bg-gradient-to-r from-amber-500 to-red-500';
     } else if (results.currentDO2i > upperTarget) {
-      statusLabel = 'Above target';
-      detail = `Above the selected normothermic target; ${referencePhrase}`;
+      statusLabel = 'Above target band';
       adequacyColor = 'bg-gradient-to-r from-sky-500 to-blue-500';
     } else {
-      statusLabel = 'Borderline';
-      detail = `Within ±10% of the selected target; ${referencePhrase}`;
+      statusLabel = 'Within target band';
       adequacyColor = 'bg-gradient-to-r from-emerald-500 to-emerald-400';
     }
+    detail = `${comparisonLabel}. Display band: ${lowerTarget}–${upperTarget} mL/min/m² (selected target ±10%).`;
   }
 
   const adequacyBar = el('gdp-adequacy-bar');
