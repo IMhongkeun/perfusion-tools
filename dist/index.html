@@ -976,14 +976,19 @@
       const results = document.getElementById('pt-tool-search-results');
       if (!input || !results) return;
       const calculators = window.PerfusionToolsCalculatorRegistry || [];
+      function normalizeSearchText(value) {
+        return value.normalize('NFKC').toLocaleLowerCase('en').trim().replace(/\s+/g, ' ');
+      }
       function renderSearch() {
-        const query = input.value.trim().toLocaleLowerCase('en');
+        const query = normalizeSearchText(input.value);
         results.replaceChildren();
         results.hidden = !query;
         if (!query) return;
-        const matches = calculators.filter(item =>
-          [item.title, item.description, item.path].join(' ').toLocaleLowerCase('en').includes(query)
-        ).slice(0, 11);
+        const terms = query.split(' ');
+        const matches = calculators.filter(item => {
+          const searchText = normalizeSearchText([item.title, item.description, item.path, ...(item.searchAliases || [])].join(' '));
+          return terms.every(term => searchText.includes(term));
+        }).slice(0, 11);
         if (!matches.length) {
           const message = document.createElement('p');
           message.className = 'pt-description';
