@@ -47,6 +47,7 @@ function createElement(id, value = '') {
 
 const elementIds = [
   'hct_mode', 'hct-pre-mode', 'hct-onpump-mode', 'hct-left-label', 'hct-right-label', 'onpump-extra-results', 'hct-primary-results', 'hct-mode-help',
+  'hct-pre-result-status', 'hct-onpump-result-status',
   'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct',
   'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
@@ -630,6 +631,117 @@ function runParityTests() {
   assert.strictEqual(fs.readFileSync(path.join(repoRoot, 'predicted-hct', 'index.html'), 'utf8'), fs.readFileSync(path.join(repoRoot, 'dist', 'predicted-hct', 'index.html'), 'utf8'), 'predicted-hct source and dist HTML must match');
 }
 
+function runResultStateDisplayTests() {
+  const runtime = loadRuntime();
+  const elements = runtime.elements;
+  setValues(runtime, { wt_hct: '', pre_hct: '', prime: '', ebv_coef: '', onpump_weight: '', current_hct: '', onpump_prime: '', onpump_ebv_coef: '' });
+  runtime.setHctMode('pre');
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required');
+  assert(elements['hct-mode-help'].textContent.includes('Enter required fields: Weight, Pre-CPB Hct.'));
+  for (const id of ['ebv', 'total_vol', 'pred_hct']) assert.strictEqual(elements[id].innerHTML, '—');
+
+  setValues(runtime, { wt_hct: 70, pre_hct: 40, prime: 1200 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result');
+  assert.strictEqual(elements.pred_hct.innerHTML, '32.1%');
+  for (const id of ['wt_hct', 'pre_hct']) {
+    const value = elements[id].value;
+    elements[id].value = '';
+    runtime.updateHct();
+    assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required');
+    assert.strictEqual(elements.pred_hct.innerHTML, '—', 'Clearing required inputs removes stale results immediately.');
+    elements[id].value = value;
+    runtime.updateHct();
+    assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result');
+    assert.strictEqual(elements.pred_hct.innerHTML, '32.1%');
+  }
+  for (const invalid of [{ wt_hct: 0 }, { wt_hct: -1 }, { wt_hct: 70, pre_hct: 101 }, { pre_hct: 40, ebv_coef: 0 }]) {
+    setValues(runtime, invalid);
+    runtime.updateHct();
+    assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Check inputs');
+    assert.strictEqual(elements.pred_hct.innerHTML, '—');
+  }
+  setValues(runtime, { ebv_coef: '', rbc_units: 1, rbc_unit_vol: '' });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required');
+  assert(elements['hct-mode-help'].textContent.includes('RBC unit volume'));
+  assert.strictEqual(elements.pred_hct.innerHTML, '—');
+  setValues(runtime, { rbc_units: 0, rbc_hct: '', prime: 0 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result', 'Unused Pre-CPB RBC fields remain optional.');
+  assert.strictEqual(elements.pred_hct.innerHTML, '40.0%', 'Explicit zero prime remains valid.');
+  setValues(runtime, { pre_hct: 0.001 });
+  runtime.updateHct();
+  assert.strictEqual(elements.pred_hct.innerHTML, '0.0%', 'A legitimate rounded zero is distinct from missing input.');
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result');
+
+  runtime.setHctMode('onpump');
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Input required');
+  assert(elements.onpump_result_message.textContent.includes('Enter required fields: Weight, Current Hct.'));
+  assert(elements.onpump_result_values.classList.contains('hidden'));
+  assert(elements['hct-primary-results'].classList.contains('hidden'));
+  for (const id of ['onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary', 'pred_hct_result']) {
+    assert.strictEqual(elements[id].innerHTML, '—');
+  }
+  setValues(runtime, { onpump_weight: 70, current_hct: 25, onpump_prime: 1200, onpump_net_io_change: 0, target_hct: 25 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
+  assert.strictEqual(elements.pred_hct_result.innerHTML, '25.0%');
+  assert.strictEqual(elements.hct_change.innerHTML, '(+0.0 pt)', 'Valid zero-change results must remain visible.');
+  assert(!elements.onpump_result_values.classList.contains('hidden'));
+  assert(elements['target-dilution-card'].innerHTML.includes('No adjustment needed'));
+
+  for (const id of ['onpump_weight', 'current_hct', 'onpump_rbc_unit_vol', 'onpump_rbc_hct']) {
+    const value = elements[id].value;
+    elements[id].value = '';
+    runtime.updateHct();
+    assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Input required');
+    assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
+    assert.strictEqual(elements.hct_change.innerHTML, '');
+    assert(elements.onpump_result_values.classList.contains('hidden'));
+    assert(elements['target-dilution-card'].classList.contains('hidden'));
+    assert.strictEqual(elements['target-dilution-card'].innerHTML, '');
+    elements[id].value = value;
+    runtime.updateHct();
+    assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
+    assert.strictEqual(elements.pred_hct_result.innerHTML, '25.0%');
+  }
+  setValues(runtime, { onpump_removed: 6100 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
+  assert(elements.onpump_result_message.textContent.includes('Final volume must be greater than 0'));
+  assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
+  setValues(runtime, { onpump_removed: 0 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
+  runtime.setHctMode('pre');
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result');
+  assert(!elements['hct-primary-results'].classList.contains('hidden'));
+  setValues(runtime, { pre_hct: '' });
+  runtime.updateHct();
+  runtime.setHctMode('onpump');
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
+  runtime.setHctMode('pre');
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required');
+  assert.strictEqual(elements.pred_hct.innerHTML, '—');
+  assertNoInvalidTokens(runtime);
+
+  const html = fs.readFileSync(path.join(repoRoot, 'predicted-hct/index.html'), 'utf8');
+  for (const id of ['ebv', 'total_vol', 'pred_hct', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary', 'current_hct_result', 'pred_hct_result', 'current_volume_result', 'final_volume_result']) {
+    const content = html.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1];
+    assert.strictEqual(content, '—', `${id} must not flash a fabricated zero before JavaScript initializes.`);
+  }
+  for (const [id, value, descriptionId] of [
+    ['rbc_unit_vol', 300, 'hct-pre-rbc-assumptions'], ['rbc_hct', 60, 'hct-pre-rbc-assumptions'],
+    ['onpump_rbc_unit_vol', 300, 'hct-onpump-rbc-assumptions'], ['onpump_rbc_hct', 60, 'hct-onpump-rbc-assumptions']
+  ]) {
+    const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))[0];
+    assert(tag.includes(`value="${value}"`), 'RBC product defaults must remain unchanged.');
+    assert(tag.includes(`aria-describedby="${descriptionId}"`), 'Product assumptions should be associated with their inputs.');
+    assert(html.match(new RegExp(`id="${descriptionId}"[^>]*>([^<]+)`))[1].includes('actual RBC product'));
+  }
+}
+
 function run() {
   runGlobalValidatorCollisionTests();
   const exports = loadRuntime();
@@ -640,6 +752,7 @@ function run() {
   runBrowserCollisionAcceptanceTests(exports);
   runBoundaryTests(exports);
   runStateTransitionTests(exports);
+  runResultStateDisplayTests();
   runParityTests();
   console.log('All predicted Hct runtime regression tests passed.');
 }

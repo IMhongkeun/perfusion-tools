@@ -149,14 +149,14 @@ let calculatorDiscoveryPageshowInitialized = false;
 
 // Shared source of truth for the home directory and recent-route validation.
 const CALCULATOR_REGISTRY = [
-  { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.' },
+  { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.', searchAliases: ['DO2', 'oxygen delivery', '산소전달', '산소 전달', '목표지향적 관류'] },
   { path: '/bsa/', category: 'flow', icon: 'BSA', title: 'BSA Calculator', description: 'Body surface area for indexed perfusion planning.' },
   { path: '/lbm/', category: 'flow', icon: 'LBM', title: 'Lean Body Mass Calculator', description: 'Lean body mass and dosing weight references.' },
-  { path: '/predicted-hct/', category: 'blood', icon: 'Hct', title: 'Predicted Hematocrit', description: 'Estimated hematocrit after CPB priming.' },
+  { path: '/predicted-hct/', category: 'blood', icon: 'Hct', title: 'Predicted Hematocrit', description: 'Estimated hematocrit after CPB priming.', searchAliases: ['Hct', 'hemodilution', 'haemodilution', 'haematocrit', '혈액희석', '혈액 희석', '헤마토크릿'] },
   { path: '/priming-volume/', category: 'blood', icon: 'mL', title: 'Priming Volume Calculator', description: 'Tubing prime volume from inner diameter and length.' },
   { path: '/heparin/', category: 'anticoagulation', icon: 'ACT', title: 'Heparin Calculator', description: 'Adult CPB heparin and protamine planning support.' },
-  { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.' },
-  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.' },
+  { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.', searchAliases: ['cannulae', 'delta P', 'ΔP', 'Avalon', '캐뉼라', '캐눌라', '압력강하', '압력 강하'] },
+  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.', searchAliases: ['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', '회로압력'] },
   { path: '/quick-reference/', category: 'circuit', icon: 'CPB', title: 'Quick Reference', description: 'Concise CPB and ECMO clinical reference tables.' },
   { path: '/timecalc/', category: 'time', icon: 'min', title: 'Time Calculator', description: 'Track bypass, aortic cross clamp, and case intervals.' },
   { path: '/unit-converter/', category: 'time', icon: '↔', title: 'Unit Converter', description: 'Convert perfusion pressure, flow, and blood gas units.' },
@@ -2797,8 +2797,8 @@ function updateGdpTemperatureDisplay(temperatureC, vo2Fraction) {
   if (input && document.activeElement !== input) input.value = safeTemperature.toFixed(1);
   setText('gdp-temp-display', temperatureLabel);
   setText('gdp-vo2-fraction', `${Math.round(fraction * 100)}%`);
-  setText('corrected-flow-label', `Corrected flow (${temperatureLabel})`);
-  setText('corrected-row-label', `${temperatureLabel} corrected`);
+  setText('corrected-flow-label', `Q10 reference flow (${temperatureLabel})`);
+  setText('corrected-row-label', `${temperatureLabel} Q10 reference`);
 
   document.querySelectorAll('[data-gdp-temp-preset]').forEach((button) => {
     const preset = Number(button.dataset.gdpTempPreset);
@@ -2827,6 +2827,9 @@ function updateGDP() {
 
   const statusText = el('gdp-status-text');
   const statusDetail = el('gdp-status-detail');
+  setText('gdp-selected-target', targetDO2i ? `${Math.round(targetDO2i)} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>` : '—');
+  setText('gdp-target-difference', '—');
+  setText('gdp-target-band', targetDO2i ? `${results.normothermicMin}–${results.normothermicMax} mL/min/m² (selected target ±10%)` : 'Select a target to display the ±10% band.');
   const cao2Hidden = el('cao2');
   if (cao2Hidden) cao2Hidden.value = results.cao2 ? results.cao2.toFixed(2) : '';
 
@@ -2875,27 +2878,25 @@ function updateGDP() {
   const upperTarget = results.recommendedMax;
 
   if (results.currentDO2i > 0) {
-    const temperatureLabel = formatGdpTemperature(results.temperatureC);
-    const flowDelta = results.flow - results.tempAdjustedReferenceFlow;
-    const referencePhrase = flowDelta >= 0
-      ? `flow is ${Math.abs(flowDelta).toFixed(2)} L/min above the ${temperatureLabel} reference floor.`
-      : `flow is ${Math.abs(flowDelta).toFixed(2)} L/min below the ${temperatureLabel} reference floor.`;
+    // Compare the displayed integers so the difference agrees with the visible values.
+    const displayedDifference = Math.round(results.currentDO2i) - Math.round(results.baseTarget);
+    const comparisonLabel = displayedDifference < 0 ? 'Below selected target'
+      : displayedDifference > 0 ? 'Above selected target' : 'At selected target (rounded)';
+    setText('gdp-target-difference', `${displayedDifference > 0 ? '+' : ''}${displayedDifference} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>`);
     const adequacyDenominator = upperTarget > 0 ? upperTarget * 1.1 : targetDO2i || 1;
     adequacyWidth = `${clamp((results.currentDO2i / adequacyDenominator) * 100, 0, 100)}%`;
 
     if (results.currentDO2i < lowerTarget) {
-      statusLabel = 'Below target';
-      detail = `Below the selected normothermic target; ${referencePhrase}`;
+      statusLabel = 'Below target band';
       adequacyColor = 'bg-gradient-to-r from-amber-500 to-red-500';
     } else if (results.currentDO2i > upperTarget) {
-      statusLabel = 'Above target';
-      detail = `Above the selected normothermic target; ${referencePhrase}`;
+      statusLabel = 'Above target band';
       adequacyColor = 'bg-gradient-to-r from-sky-500 to-blue-500';
     } else {
-      statusLabel = 'Borderline';
-      detail = `Within ±10% of the selected target; ${referencePhrase}`;
+      statusLabel = 'Within target band';
       adequacyColor = 'bg-gradient-to-r from-emerald-500 to-emerald-400';
     }
+    detail = `${comparisonLabel}. Display band: ${lowerTarget}–${upperTarget} mL/min/m² (selected target ±10%).`;
   }
 
   const adequacyBar = el('gdp-adequacy-bar');
@@ -3019,6 +3020,23 @@ function formatFiniteHct(value) {
   return Number.isFinite(value) ? `${value.toFixed(1)}%` : '—';
 }
 
+function getHctResultStatus(isOnPumpMode, validationMessage) {
+  if (!validationMessage) return { label: 'Estimated result', message: '' };
+  const requiredInputs = isOnPumpMode
+    ? [['onpump_weight', 'Weight'], ['current_hct', 'Current Hct'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
+    : [['wt_hct', 'Weight'], ['pre_hct', 'Pre-CPB Hct']];
+  if (!isOnPumpMode && num('rbc_units') > 0) {
+    requiredInputs.push(['rbc_unit_vol', 'RBC unit volume'], ['rbc_hct', 'RBC product Hct']);
+  }
+  const missingInputs = requiredInputs.filter(([id]) => {
+    const input = el(id);
+    return input && !String(input.value ?? '').trim() && !input.validity?.badInput;
+  }).map(([, label]) => label);
+  return missingInputs.length
+    ? { label: 'Input required', message: `Enter required fields: ${missingInputs.join(', ')}.` }
+    : { label: 'Check inputs', message: validationMessage };
+}
+
 function updateHct() {
   const mode = el('hct_mode')?.value || 'pre';
   const isOnPumpMode = mode === 'onpump';
@@ -3056,6 +3074,9 @@ function updateHct() {
     if (leftLabelEl) leftLabelEl.textContent = 'Current Vol';
     if (rightLabelEl) rightLabelEl.textContent = 'Final Vol';
     const hasOnPumpValidation = !!r.validationMessage;
+    const resultStatus = getHctResultStatus(true, r.validationMessage);
+    const onPumpStatusEl = el('hct-onpump-result-status');
+    if (onPumpStatusEl) onPumpStatusEl.textContent = resultStatus.label;
     setText('ebv', hasOnPumpValidation ? '—' : formatFiniteMl(r.currentTotalVolume));
     setText('total_vol', hasOnPumpValidation ? '—' : formatFiniteMl(r.finalTotalVolume));
     setText('pred_hct', hasOnPumpValidation ? '—' : formatFiniteHct(r.predictedHct));
@@ -3070,7 +3091,7 @@ function updateHct() {
     const resultMessageEl = el('onpump_result_message');
     const resultValuesEl = el('onpump_result_values');
     if (resultMessageEl) {
-      resultMessageEl.textContent = r.validationMessage || '';
+      resultMessageEl.textContent = resultStatus.message;
       resultMessageEl.classList.toggle('hidden', !r.validationMessage);
     }
     if (resultValuesEl) resultValuesEl.classList.toggle('hidden', !!r.validationMessage);
@@ -3097,11 +3118,14 @@ function updateHct() {
     ebvCoefValue: readOptionalNumericInputValue('ebv_coef')
   };
   const r = computePredictedHct(payload);
+  const resultStatus = getHctResultStatus(false, r.validationMessage);
+  const preStatusEl = el('hct-pre-result-status');
+  if (preStatusEl) preStatusEl.textContent = resultStatus.label;
   if (leftLabelEl) leftLabelEl.textContent = 'EBV';
   if (rightLabelEl) rightLabelEl.textContent = 'Total Vol';
   if (r.validationMessage) {
-    clearPredictedHctPrimaryOutputs(r.validationMessage);
-    if (modeHelpEl) modeHelpEl.textContent = r.validationMessage;
+    clearPredictedHctPrimaryOutputs(resultStatus.message);
+    if (modeHelpEl) modeHelpEl.textContent = resultStatus.message;
     return;
   }
   if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';

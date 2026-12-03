@@ -45,4 +45,28 @@ assert(
   'GDP VO2 temperature correction logic should remain unchanged.'
 );
 
+const disclosure = gdpHtml.match(/<details\b([^>]*\bid="gdp-temperature-reference"[^>]*)>([\s\S]*?)<\/details>/);
+assert(disclosure, 'Q10 controls and results must have a native, keyboard-accessible disclosure.');
+assert(!/\bopen(?:\s|=|$)/.test(disclosure[1]), 'Q10 reference should be collapsed initially.');
+assert(disclosure[2].includes('<summary') && disclosure[2].includes('excluded from the target comparison above'),
+  'Collapsed reference must identify its separate interpretation basis.');
+for (const id of ['gdp-temp-c', 'gdp-temp-slider', 'temp-reference-flow', 'corrected-do2-floor']) {
+  assert(disclosure[2].includes(`id="${id}"`), `${id} belongs inside the Q10 reference.`);
+}
+const primary = gdpHtml.slice(gdpHtml.indexOf('id="gdp-primary-results"'), gdpHtml.indexOf('<details id="gdp-temperature-reference"'));
+for (const id of ['current-do2i', 'gdp-selected-target', 'gdp-target-difference', 'gdp-adequacy-bar', 'required-flow']) {
+  assert(primary.includes(`id="${id}"`), `${id} must remain visible above the Q10 disclosure.`);
+}
+assert(!primary.includes('temp-reference-flow') && !primary.includes('corrected-do2-floor'),
+  'Q10 result values must not be mixed into primary selected-target results.');
+assert(primary.includes('not a validated clinical safety range') && primary.includes('selected target ±10%'),
+  'Preserved display band must expose its numeric basis and limitations.');
+for (const label of ['standard', 'high-normal', '(min)', '(pediatric)']) {
+  assert(!gdpHtml.match(/id="target-pill-row"([\s\S]*?)<\/section>/)[1].includes(label),
+    'Preset buttons must not suggest universal clinical standards.');
+}
+assert(gdpHtml.includes('adult 260 / 280 / 300; pediatric 360'), 'Preset context must remain adjacent to the controls.');
+const ids = Array.from(gdpHtml.matchAll(/\bid="([^"]+)"/g), match => match[1]);
+assert.strictEqual(ids.length, new Set(ids).size, 'Rearranged result and temperature sections must preserve unique IDs.');
+
 console.log('All GDP temperature context UI tests passed.');
