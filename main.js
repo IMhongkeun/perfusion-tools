@@ -872,13 +872,35 @@ async function loadCannulaPressureDropData() {
 }
 
 
+// Hamilton Needle Gauge Chart: nominal needle outer diameters, checked 2026-12-03.
+// https://www.hamiltoncompany.com/knowledge-base/article/needle-gauge-chart
+// Standard numeric gauges only; not a universal or IV catheter diameter table.
 const CANNULA_GAUGE_LOOKUP = [
-  { gauge: 14, diameterMm: 2.10 },
-  { gauge: 16, diameterMm: 1.65 },
-  { gauge: 18, diameterMm: 1.27 },
-  { gauge: 20, diameterMm: 0.90 },
-  { gauge: 22, diameterMm: 0.70 },
-  { gauge: 24, diameterMm: 0.55 }
+  { gauge: 10, diameterMm: 3.404 },
+  { gauge: 11, diameterMm: 3.048 },
+  { gauge: 12, diameterMm: 2.769 },
+  { gauge: 13, diameterMm: 2.413 },
+  { gauge: 14, diameterMm: 2.109 },
+  { gauge: 15, diameterMm: 1.829 },
+  { gauge: 16, diameterMm: 1.651 },
+  { gauge: 17, diameterMm: 1.473 },
+  { gauge: 18, diameterMm: 1.270 },
+  { gauge: 19, diameterMm: 1.067 },
+  { gauge: 20, diameterMm: 0.908 },
+  { gauge: 21, diameterMm: 0.819 },
+  { gauge: 22, diameterMm: 0.718 },
+  { gauge: 23, diameterMm: 0.642 },
+  { gauge: 24, diameterMm: 0.566 },
+  { gauge: 25, diameterMm: 0.515 },
+  { gauge: 26, diameterMm: 0.464 },
+  { gauge: 27, diameterMm: 0.413 },
+  { gauge: 28, diameterMm: 0.362 },
+  { gauge: 29, diameterMm: 0.337 },
+  { gauge: 30, diameterMm: 0.312 },
+  { gauge: 31, diameterMm: 0.261 },
+  { gauge: 32, diameterMm: 0.235 },
+  { gauge: 33, diameterMm: 0.210 },
+  { gauge: 34, diameterMm: 0.159 }
 ];
 
 function initUnitConverterLabels() {
@@ -1076,7 +1098,7 @@ function getClosestGaugeReferenceByMm(diameterMm) {
   const referenceDiameters = CANNULA_GAUGE_LOOKUP.map(entry => entry.diameterMm);
   const minDiameterMm = Math.min(...referenceDiameters);
   const maxDiameterMm = Math.max(...referenceDiameters);
-  // Allow only floating-point roundoff at the endpoints (e.g. 1.65 Fr / 3).
+  // Allow only floating-point roundoff at the lookup endpoints after Fr / 3.
   const roundoffTolerance = Number.EPSILON * Math.max(1, diameterMm, maxDiameterMm);
   if (diameterMm < minDiameterMm - roundoffTolerance || diameterMm > maxDiameterMm + roundoffTolerance) return null;
 
@@ -1133,7 +1155,7 @@ function updateCannulaConverter() {
       diameterMm = gaugeEntry.diameterMm;
       // French formula: Fr = outer diameter(mm) × 3.
       frenchSize = gaugeEntry.diameterMm * 3;
-      gaugeReferenceText = `~${gaugeEntry.gauge}G (approximate reference)`;
+      gaugeReferenceText = `${gaugeEntry.gauge}G (Hamilton needle reference)`;
       clinicalNote = 'Gauge to mm and Gauge to Fr values are approximate and depend on device and manufacturer.';
     }
   } else {
@@ -1151,16 +1173,16 @@ function updateCannulaConverter() {
 
       const closestGauge = getClosestGaugeReferenceByMm(diameterMm);
       if (closestGauge) {
-        gaugeReferenceText = `Closest ~${closestGauge.gauge}G (approximate, OD ${closestGauge.diameterMm.toFixed(2)} mm)`;
+        gaugeReferenceText = `Closest ~${closestGauge.gauge}G (Hamilton needle OD ${closestGauge.diameterMm.toFixed(3)} mm)`;
         clinicalNote = 'Fr to mm conversion is exact by definition; Gauge reference shown here is approximate.';
       } else if (Number.isFinite(diameterMm)) {
-        gaugeReferenceText = 'Outside available Gauge reference';
+        gaugeReferenceText = 'Outside available needle Gauge reference';
         clinicalNote = 'Fr to mm conversion is exact by definition. No Gauge match is shown outside the available lookup diameter range; check the manufacturer’s specification.';
       }
     }
   }
 
-  mmOutput.textContent = Number.isFinite(diameterMm) ? `${diameterMm.toFixed(2)} mm` : '—';
+  mmOutput.textContent = Number.isFinite(diameterMm) ? `${diameterMm.toFixed(sizeType === 'gauge' ? 3 : 2)} mm` : '—';
   frOutput.textContent = Number.isFinite(frenchSize) ? `${frenchSize.toFixed(1)} Fr` : '—';
   gaugeOutput.textContent = gaugeReferenceText;
   noteOutput.textContent = clinicalNote;

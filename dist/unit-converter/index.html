@@ -547,7 +547,7 @@
                     <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Size type</span>
                     <select id="cannula-size-type" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white">
                       <option value="fr">French (Fr)</option>
-                      <option value="gauge">Gauge (G)</option>
+                      <option value="gauge">Needle Gauge (G)</option>
                       <option value="mm">Diameter (mm)</option>
                     </select>
                   </label>
@@ -558,14 +558,33 @@
                   </label>
 
                   <label id="cannula-gauge-wrap" class="block space-y-1 hidden">
-                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Gauge (G)</span>
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Needle Gauge (G)</span>
                     <select id="cannula-gauge-value" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white">
+                      <option value="10">10G</option>
+                      <option value="11">11G</option>
+                      <option value="12">12G</option>
+                      <option value="13">13G</option>
                       <option value="14">14G</option>
+                      <option value="15">15G</option>
                       <option value="16">16G</option>
+                      <option value="17">17G</option>
                       <option value="18" selected>18G</option>
+                      <option value="19">19G</option>
                       <option value="20">20G</option>
+                      <option value="21">21G</option>
                       <option value="22">22G</option>
+                      <option value="23">23G</option>
                       <option value="24">24G</option>
+                      <option value="25">25G</option>
+                      <option value="26">26G</option>
+                      <option value="27">27G</option>
+                      <option value="28">28G</option>
+                      <option value="29">29G</option>
+                      <option value="30">30G</option>
+                      <option value="31">31G</option>
+                      <option value="32">32G</option>
+                      <option value="33">33G</option>
+                      <option value="34">34G</option>
                     </select>
                   </label>
                 </div>
@@ -582,8 +601,9 @@
                       <div id="cannula-output-fr" class="text-lg font-semibold text-primary-900 dark:text-white">—</div>
                     </div>
                     <div>
-                      <div class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Approximate Gauge reference</div>
+                      <div class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Approximate needle Gauge reference</div>
                       <div id="cannula-output-gauge" class="text-sm font-medium text-slate-600 dark:text-slate-300">—</div>
+                      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400"><a href="https://www.hamiltoncompany.com/knowledge-base/article/needle-gauge-chart" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 hover:underline">Hamilton needle nominal OD: 10–34G</a>. Manufacturer-specific reference, not an IV catheter OD specification.</p>
                     </div>
                     <div class="rounded-lg border border-slate-200 dark:border-primary-700 bg-white/70 dark:bg-primary-900/40 p-2.5">
                       <p id="cannula-output-note" class="text-xs text-slate-600 dark:text-slate-300">Select a size type and enter a value to convert.</p>
@@ -673,6 +693,7 @@
                 <ul class="list-disc pl-4 space-y-1">
                   <li>French size uses the standard outer-diameter relationship: <strong>diameter(mm) = Fr ÷ 3</strong>.</li>
                   <li><strong>Gauge to mm</strong> and <strong>Gauge to French</strong> values are lookup-based approximate references, not exact formula conversions.</li>
+                  <li>Needle Gauge uses Hamilton nominal outer diameters for standard numeric sizes 10–34G. Other manufacturers and IV catheters may have different outer diameters for the same Gauge.</li>
                   <li>Fr or mm inputs outside the available Gauge lookup diameter range do not receive a Gauge reference; the Fr–mm conversion remains available.</li>
                   <li>Actual inner and outer diameters may vary by device type, material, wall thickness, and manufacturer.</li>
                 </ul>
