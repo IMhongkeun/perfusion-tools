@@ -2988,6 +2988,23 @@ function formatFiniteHct(value) {
   return Number.isFinite(value) ? `${value.toFixed(1)}%` : '—';
 }
 
+function getHctResultStatus(isOnPumpMode, validationMessage) {
+  if (!validationMessage) return { label: 'Estimated result', message: '' };
+  const requiredInputs = isOnPumpMode
+    ? [['onpump_weight', 'Weight'], ['current_hct', 'Current Hct'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
+    : [['wt_hct', 'Weight'], ['pre_hct', 'Pre-CPB Hct']];
+  if (!isOnPumpMode && num('rbc_units') > 0) {
+    requiredInputs.push(['rbc_unit_vol', 'RBC unit volume'], ['rbc_hct', 'RBC product Hct']);
+  }
+  const missingInputs = requiredInputs.filter(([id]) => {
+    const input = el(id);
+    return input && !String(input.value ?? '').trim() && !input.validity?.badInput;
+  }).map(([, label]) => label);
+  return missingInputs.length
+    ? { label: 'Input required', message: `Enter required fields: ${missingInputs.join(', ')}.` }
+    : { label: 'Check inputs', message: validationMessage };
+}
+
 function updateHct() {
   const mode = el('hct_mode')?.value || 'pre';
   const isOnPumpMode = mode === 'onpump';
@@ -3025,6 +3042,9 @@ function updateHct() {
     if (leftLabelEl) leftLabelEl.textContent = 'Current Vol';
     if (rightLabelEl) rightLabelEl.textContent = 'Final Vol';
     const hasOnPumpValidation = !!r.validationMessage;
+    const resultStatus = getHctResultStatus(true, r.validationMessage);
+    const onPumpStatusEl = el('hct-onpump-result-status');
+    if (onPumpStatusEl) onPumpStatusEl.textContent = resultStatus.label;
     setText('ebv', hasOnPumpValidation ? '—' : formatFiniteMl(r.currentTotalVolume));
     setText('total_vol', hasOnPumpValidation ? '—' : formatFiniteMl(r.finalTotalVolume));
     setText('pred_hct', hasOnPumpValidation ? '—' : formatFiniteHct(r.predictedHct));
@@ -3039,7 +3059,7 @@ function updateHct() {
     const resultMessageEl = el('onpump_result_message');
     const resultValuesEl = el('onpump_result_values');
     if (resultMessageEl) {
-      resultMessageEl.textContent = r.validationMessage || '';
+      resultMessageEl.textContent = resultStatus.message;
       resultMessageEl.classList.toggle('hidden', !r.validationMessage);
     }
     if (resultValuesEl) resultValuesEl.classList.toggle('hidden', !!r.validationMessage);
@@ -3066,11 +3086,14 @@ function updateHct() {
     ebvCoefValue: readOptionalNumericInputValue('ebv_coef')
   };
   const r = computePredictedHct(payload);
+  const resultStatus = getHctResultStatus(false, r.validationMessage);
+  const preStatusEl = el('hct-pre-result-status');
+  if (preStatusEl) preStatusEl.textContent = resultStatus.label;
   if (leftLabelEl) leftLabelEl.textContent = 'EBV';
   if (rightLabelEl) rightLabelEl.textContent = 'Total Vol';
   if (r.validationMessage) {
-    clearPredictedHctPrimaryOutputs(r.validationMessage);
-    if (modeHelpEl) modeHelpEl.textContent = r.validationMessage;
+    clearPredictedHctPrimaryOutputs(resultStatus.message);
+    if (modeHelpEl) modeHelpEl.textContent = resultStatus.message;
     return;
   }
   if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';

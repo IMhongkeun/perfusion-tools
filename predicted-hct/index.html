@@ -552,12 +552,13 @@
               </div>
               <div class="space-y-1">
                  <label class="text-xs text-slate-500 dark:text-slate-400">Vol/Unit (mL)</label>
-                 <input id="rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
+                 <input id="rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" aria-describedby="hct-pre-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
               </div>
               <div class="space-y-1">
                  <label class="text-xs text-slate-500 dark:text-slate-400">Unit Hct (%)</label>
-                 <input id="rbc_hct" type="number" inputmode="numeric" step="1" value="60" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
+                 <input id="rbc_hct" type="number" inputmode="numeric" step="1" value="60" aria-describedby="hct-pre-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
               </div>
+              <p id="hct-pre-rbc-assumptions" class="sm:col-span-3 text-xs text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
             </div>
             </div>
 
@@ -596,10 +597,10 @@
               <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-3">
                 <p class="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">Baseline CPB volume</p>
                 <div class="grid sm:grid-cols-2 gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <div>Patient blood volume: <span id="onpump_ebv_auto" class="font-mono">0 mL</span></div>
-                  <div>Base CPB volume: <span id="onpump_base_cpb_volume" class="font-mono">0 mL</span></div>
-                  <div>Current total volume: <span id="onpump_estimated_auto" class="font-mono">0 mL</span></div>
-                  <div>Current RBC volume: <span id="onpump_current_rbc_summary" class="font-mono">0 mL</span></div>
+                  <div>Patient blood volume: <span id="onpump_ebv_auto" class="font-mono">—</span></div>
+                  <div>Base CPB volume: <span id="onpump_base_cpb_volume" class="font-mono">—</span></div>
+                  <div>Current total volume: <span id="onpump_estimated_auto" class="font-mono">—</span></div>
+                  <div>Current RBC volume: <span id="onpump_current_rbc_summary" class="font-mono">—</span></div>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">Current Hct is treated as already reflecting prior dilution, transfusion, and UF/HF effects. Enter only the net volume change from the initial CPB base to estimate current total volume.</p>
               </div>
@@ -624,13 +625,14 @@
                         </div>
                         <div class="space-y-1.5">
                           <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Vol/unit (mL)</label>
-                          <input id="onpump_rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+                          <input id="onpump_rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
                         </div>
                         <div class="space-y-1.5">
                           <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Hct (%)</label>
-                          <input id="onpump_rbc_hct" type="number" inputmode="numeric" step="1" value="60" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+                          <input id="onpump_rbc_hct" type="number" inputmode="numeric" step="1" value="60" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
                         </div>
                       </div>
+                      <p id="hct-onpump-rbc-assumptions" class="text-xs text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
                     </div>
                   </div>
                   <div class="rounded-xl border border-slate-200 dark:border-primary-700 border-t-2 border-t-amber-500 bg-white dark:bg-primary-900/30 p-4 space-y-4">
@@ -643,10 +645,11 @@
                 </div>
                 <div id="onpump-extra-results" class="hidden onpump-result-summary">
                   <p class="onpump-result-summary__label">Planned adjustment result</p>
-                  <p id="onpump_result_message" class="hidden mt-2 text-sm font-semibold text-amber-200"></p>
-                  <div id="onpump_result_values" class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-                    <p class="onpump-result-summary__secondary">Hct <span id="current_hct_result" class="font-semibold text-slate-100">0.0%</span> → <span id="pred_hct_result" class="text-xl font-bold text-white">0.0%</span> <span id="hct_change" class="ml-1 font-bold text-accent-300">(+0.0 pt)</span></p>
-                    <p class="onpump-result-summary__secondary">Volume <span id="current_volume_result" class="text-slate-100">0 mL</span> → <span id="final_volume_result" class="font-semibold text-slate-100">0 mL</span></p>
+                  <p id="hct-onpump-result-status" role="status" class="mt-1 text-xs text-slate-300">Input required</p>
+                  <p id="onpump_result_message" class="mt-2 text-sm font-semibold text-amber-200">Enter required fields: Weight, Current Hct.</p>
+                  <div id="onpump_result_values" class="hidden mt-2 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                    <p class="onpump-result-summary__secondary">Hct <span id="current_hct_result" class="font-semibold text-slate-100">—</span> → <span id="pred_hct_result" class="text-xl font-bold text-white">—</span> <span id="hct_change" class="ml-1 font-bold text-accent-300"></span></p>
+                    <p class="onpump-result-summary__secondary">Volume <span id="current_volume_result" class="text-slate-100">—</span> → <span id="final_volume_result" class="font-semibold text-slate-100">—</span></p>
                   </div>
                 </div>
               </div>
@@ -694,20 +697,23 @@
             </div>
           </div>
 
-          <div id="hct-primary-results" class="bg-primary-900 dark:bg-black/20 p-6 text-white grid grid-cols-3 gap-4 divide-x divide-primary-800 dark:divide-white/10 text-center">
+          <div id="hct-primary-results" class="bg-primary-900 dark:bg-black/20 p-6 text-white space-y-3">
+            <p id="hct-pre-result-status" role="status" class="text-xs text-slate-300">Input required</p>
+            <div class="grid grid-cols-3 gap-4 divide-x divide-primary-800 dark:divide-white/10 text-center">
             <div>
               <div id="hct-left-label" class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">EBV</div>
-              <div id="ebv" class="text-lg font-mono font-medium">0</div>
+              <div id="ebv" class="text-lg font-mono font-medium">—</div>
               <div class="text-[10px] text-slate-500">ml</div>
             </div>
             <div>
               <div id="hct-right-label" class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Total Vol</div>
-              <div id="total_vol" class="text-lg font-mono font-medium">0</div>
+              <div id="total_vol" class="text-lg font-mono font-medium">—</div>
               <div class="text-[10px] text-slate-500">ml</div>
             </div>
             <div class="relative">
               <div class="text-[10px] uppercase tracking-wider text-accent-400 mb-1 font-bold">Result Hct</div>
-              <div id="pred_hct" class="text-2xl font-bold text-white">0%</div>
+              <div id="pred_hct" class="text-2xl font-bold text-white">—</div>
+            </div>
             </div>
           </div>
 
