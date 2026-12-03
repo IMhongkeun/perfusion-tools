@@ -2672,6 +2672,11 @@ assert(referenceRows[0].textContent.includes('13 Fr') && referenceRows[1].textCo
 assert(referenceRows.every(row => row.textContent.includes('Drainage') && row.textContent.includes('Return (Infusion)')));
 assert(referenceRows[0].textContent.includes('Drainage: 28.8 mmHg'));
 assert(referenceRows[0].textContent.includes('Return (Infusion): 93.5 mmHg'));
+assert(referenceRows[0].textContent.includes('Source curve: 0–1.25 L/min'));
+assert(referenceRows[0].textContent.includes('Source curve: 0–0.84 L/min'));
+assert(referenceRows[1].textContent.includes('Source curve: 0–2.06 L/min'));
+assert(referenceRows[1].textContent.includes('Source curve: 0–1.21 L/min'));
+assert(targetReference.textContent.includes('not manufacturer maximum flow ratings'));
 assert(referenceRows.every(row => row.textContent.includes('H2O at ambient temperature')));
 assert(referenceRows.every(row => row.textContent.includes('Avalon Elite manufacturer pressure-drop-vs-flow graph')));
 assert(referenceRows.every(row => row.textContent.includes('public PDF link has not been added yet')));

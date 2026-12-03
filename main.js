@@ -7793,7 +7793,10 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
       const status = document.createElement('span');
       status.className = 'block text-[11px]';
       status.textContent = result.statusText;
-      line.append(value, status);
+      const range = document.createElement('span');
+      range.className = 'block text-[11px]';
+      range.textContent = `Source curve: ${result.rangeText}`;
+      line.append(value, status, range);
       values.appendChild(line);
     });
     if (!paths.length) values.textContent = target.unavailableReason || 'Not comparable';
@@ -7818,7 +7821,7 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
   scroll.appendChild(table);
   const limits = document.createElement('p');
   limits.className = 'text-xs text-slate-500 dark:text-slate-400';
-  limits.textContent = 'Manufacturer curve |ΔP| magnitudes, not measured circuit pressures or a clinical suitability rating. Test conditions may differ.';
+  limits.textContent = 'Manufacturer curve |ΔP| magnitudes, not measured circuit pressures or a clinical suitability rating. Test conditions may differ. Source curve ranges describe digitized data coverage, not manufacturer maximum flow ratings. No extrapolation beyond the available curve.';
   if (entries.some(entry => classifyPressureDropComparisonEntry(entry).configuration === 'Dual-lumen VV ECMO')) {
     limits.textContent += ' Avalon drainage and return are separate lumen estimates at the same flow; they are not added. The chart below shows drainage for Avalon.';
   }
