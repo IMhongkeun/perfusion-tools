@@ -98,6 +98,10 @@ const pageSource = main.slice(start, end);
 // Reference target inside the collapsed <details>.
 const details = { open: false };
 let scrolledTo = null;
+const cannulaReference = {
+  closest: (selector) => (selector === 'details' ? details : null),
+  scrollIntoView: () => { scrolledTo = 'cp-cannula-reference'; }
+};
 const referenceTarget = {
   closest: (selector) => (selector === 'details' ? details : null),
   scrollIntoView: () => { scrolledTo = 'cp-ref-3'; }
@@ -110,7 +114,7 @@ const fakeWindow = {
 const context = {
   el: (id) => (id === 'circuit-pressure-page' ? page : null),
   window: fakeWindow,
-  document: { getElementById: (id) => (id === 'cp-ref-3' ? referenceTarget : null) },
+  document: { getElementById: (id) => (id === 'cp-ref-3' ? referenceTarget : id === 'cp-cannula-reference' ? cannulaReference : null) },
   requestAnimationFrame: (fn) => fn()
 };
 vm.runInNewContext(pageSource + '\ninitCircuitPressurePage();', context);
@@ -132,8 +136,14 @@ fakeWindow.location.hash = '#cp-ref-3';
 windowListeners.hashchange();
 assert.strictEqual(details.open, true, 'Following a source link opens the folded section');
 assert.strictEqual(scrolledTo, 'cp-ref-3', 'Cited reference is scrolled into view');
+details.open = false;
+fakeWindow.location.hash = '#cp-cannula-reference';
+windowListeners.hashchange();
+assert.strictEqual(details.open, true, 'The comparison link opens the manufacturer-vs-circuit explanation.');
+assert.strictEqual(scrolledTo, 'cp-cannula-reference');
+assert.strictEqual((html.match(/id="cp-cannula-reference"/g) || []).length, 1, 'The comparison destination is unique.');
 fakeWindow.location.hash = '#cp-ref-x';
-assert.strictEqual(vm.runInNewContext('getCircuitPressureReferenceTarget()', context), null, 'Only #cp-ref-N fragments are handled');
+assert.strictEqual(vm.runInNewContext('getCircuitPressureReferenceTarget()', context), null, 'Malformed reference fragments are not handled');
 const resetStart = main.indexOf('function resetScrollToTop()');
 const resetBody = main.slice(resetStart, main.indexOf('\n}\n', resetStart));
 assert(resetBody.includes('if (getCircuitPressureReferenceTarget()) return;'), 'Shared scroll reset must keep #cp-ref-* fragments');

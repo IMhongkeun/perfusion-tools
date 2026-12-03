@@ -1717,6 +1717,7 @@ const targetRuntime = vm.runInNewContext([
   `; ({ classifyPressureDropComparisonEntry, getPressureDropTargetFlowKey, getPressureDropTargetFlowMatches,
     parsePressureDropTargetFlow, getPressureDropTargetFlowResult, getPressureDropTargetFlowRows,
     getPressureDropComparisonFr, getPressureDropComparisonSizeLabel, updatePressureDropTargetFlowSelection, createPressureDropTargetFlowChart,
+    createPressureDropTargetReference,
     getPressureDropTargetFlowIdentity, getPressureDropTargetFlowSeries, getPressureDropTargetFlowModelOptions, createPressureDropTargetFlowTable,
     initPressureDropTargetFlowComparison, isPressureDropAnalyticsReady, drawPressureDropSeriesChart,
     searchPressureDropCatalog, getPressureDropExploredFlow, getPressureDropManufacturerFlowLimit,
@@ -2659,6 +2660,59 @@ assert(!avalonChart.textContent.includes('Dual-lumen VV ECMO'), 'Compact legend 
 assert(pressureDescendants(avalonChart, node => node.tagName === 'button' &&
   node.attributes['aria-label']?.includes('Avalon')).length, 'Avalon identity remains accessible.');
 assert(!pressureDescendants(avalonChart, node => node.tagName === 'svg')[0].innerHTML.includes('Infusion'));
+
+// The target reference is separate from the live explorer: lumen values and
+// source conditions stay at the entered flow until a new flow is committed.
+const avalon13 = avalonProducts.find(entry => entry.size === '13 Fr');
+const avalon16 = avalonProducts.find(entry => entry.size === '16 Fr');
+const targetReference = targetRuntime.createPressureDropTargetReference([avalon13, avalon16], 0.5, pressureDropData);
+const referenceRows = pressureDescendants(targetReference, node => node.tagName === 'tbody')[0].children;
+assert.strictEqual(referenceRows.length, 2);
+assert(referenceRows[0].textContent.includes('13 Fr') && referenceRows[1].textContent.includes('16 Fr'));
+assert(referenceRows.every(row => row.textContent.includes('Drainage') && row.textContent.includes('Return (Infusion)')));
+assert(referenceRows[0].textContent.includes('Drainage: 28.8 mmHg'));
+assert(referenceRows[0].textContent.includes('Return (Infusion): 93.5 mmHg'));
+assert(referenceRows.every(row => row.textContent.includes('H2O at ambient temperature')));
+assert(referenceRows.every(row => row.textContent.includes('Avalon Elite manufacturer pressure-drop-vs-flow graph')));
+assert(referenceRows.every(row => row.textContent.includes('public PDF link has not been added yet')));
+assert(targetReference.textContent.includes('At target flow: 0.5 L/min'));
+assert(targetReference.textContent.includes('not measured circuit pressures'));
+assert(targetReference.textContent.includes('they are not added'));
+const circuitLink = pressureDescendants(targetReference, node => node.tagName === 'a' && node.href.startsWith('/circuit-pressure/'))[0];
+assert.strictEqual(circuitLink.href, '/circuit-pressure/#cp-cannula-reference');
+const referenceScroll = pressureDescendants(targetReference, node => node.attributes.role === 'region')[0];
+assert.strictEqual(referenceScroll.tabIndex, 0, 'Narrow screens can scroll the table with keyboard focus.');
+assert(referenceScroll.className.includes('overflow-x-auto'));
+assert(pressureDescendants(targetReference, node => node.title === 'Signed source ΔP: -28.8 mmHg').length);
+const splitRange = targetRuntime.createPressureDropTargetReference([avalon13], 1, pressureDropData);
+assert(splitRange.textContent.includes('Return (Infusion): Out of source range'));
+assert(/Drainage: \d+\.\d mmHg/.test(splitRange.textContent), 'Drainage stays available when only return exceeds its source range.');
+const bothOutside = targetRuntime.createPressureDropTargetReference([avalon13], 100);
+assert(bothOutside.textContent.includes('Drainage: Out of source range') && bothOutside.textContent.includes('Return (Infusion): Out of source range'));
+assert(!/\d+\.\d mmHg/.test(bothOutside.textContent));
+const unknownPath = targetRuntime.createPressureDropTargetReference([ambiguousAvalon], 0.5);
+assert(unknownPath.textContent.includes('Drainage series not identified'));
+assert(!/\d+\.\d mmHg/.test(unknownPath.textContent), 'Ambiguous lumen metadata must not produce a numeric estimate.');
+const reorderedReference = targetRuntime.createPressureDropTargetReference([reorderedAvalon], 0.5);
+assert(reorderedReference.textContent.includes('Drainage: 28.8 mmHg') && reorderedReference.textContent.includes('Return (Infusion): 93.5 mmHg'),
+  'Lumen identity follows verified metadata, not series order.');
+for (const flow of [NaN, 0, -1]) {
+  const pending = targetRuntime.createPressureDropTargetReference([avalon13], flow);
+  assert(pending.textContent.includes('enter a positive flow'));
+  assert(!/\d+\.\d mmHg/.test(pending.textContent));
+}
+const unknownConditions = targetRuntime.createPressureDropTargetReference([
+  { ...avalon16, testMedium: '', sourceUrl: 'javascript:alert(1)' }
+], 0.5);
+assert(unknownConditions.textContent.includes('Test medium: Not specified'));
+assert(!pressureDescendants(unknownConditions, node => node.tagName === 'a' && /^javascript:/i.test(node.href)).length);
+const publicConditions = targetRuntime.createPressureDropTargetReference([
+  { ...avalon16, sourceUrl: ' https://example.com/source.pdf ' }
+], 0.5);
+const publicSource = pressureDescendants(publicConditions, node => node.tagName === 'a' && node.href === 'https://example.com/source.pdf')[0];
+assert.strictEqual(publicSource.rel, 'noopener noreferrer');
+assert.strictEqual(publicSource.target, '_blank');
+assert(!publicConditions.textContent.includes('public PDF link has not been added yet'));
 const modelOptions = targetRuntime.getPressureDropTargetFlowModelOptions(pressureDropData.filter(entry => entry.manufacturer === 'Getinge / Maquet'));
 assert(modelOptions.some(option => option.value === avalonModel && option.label === 'Avalon Elite · Dual-lumen ECMO'));
 const collisionOptions = targetRuntime.getPressureDropTargetFlowModelOptions([
@@ -2894,6 +2948,19 @@ for (const row of currentRows().slice(0, 4)) {
 targetTestDocument.activeElement = null;
 assert.strictEqual(currentRows().filter(row => rowCheckbox(row).checked).length, 4);
 assert(currentRows().filter(row => !rowCheckbox(row).checked).every(row => rowCheckbox(row).disabled));
+const selectedReference = () => pressureDescendants(targetNodes['pressure-drop-target-chart'],
+  node => node.attributes['aria-label'] === 'Selected cannulas at target flow')[0];
+assert(selectedReference(), 'Selection renders the target-flow reference before the chart.');
+assert.strictEqual(pressureDescendants(selectedReference(), node => node.tagName === 'tbody')[0].children.length, 4);
+assert(selectedReference().textContent.includes('At target flow: 4.5 L/min'));
+const fixedTargetText = selectedReference().textContent;
+const selectedExplorer = pressureDescendants(targetNodes['pressure-drop-target-chart'], node => node.type === 'range')[0];
+selectedExplorer.value = '3.0'; selectedExplorer.dispatch('input');
+assert.strictEqual(selectedReference().textContent, fixedTargetText, 'Exploring the chart must not overwrite target-flow reference values.');
+assert.strictEqual(targetFlowInput.value, '4.5');
+targetFlowInput.value = '4.0'; targetFlowInput.dispatch('input');
+assert(selectedReference().textContent.includes('At target flow: 4.0 L/min'), 'Changing the target refreshes the reference table.');
+targetFlowInput.value = '4.5'; targetFlowInput.dispatch('input');
 const chartReset = pressureDescendants(targetNodes['pressure-drop-target-chart'],
   node => node.tagName === 'button' && node.attributes['aria-label'] === 'Reset selected cannulas')[0];
 assert(chartReset, 'Selected curves expose a Reset button in the chart header.');
@@ -2901,6 +2968,7 @@ chartReset.dispatch('click');
 assert(currentRows().every(row => !rowCheckbox(row).checked && !rowCheckbox(row).disabled),
   'Reset clears all curve selections and makes every eligible cannula selectable again.');
 assert.strictEqual(pressureDescendants(targetNodes['pressure-drop-target-chart'], node => node.tagName === 'svg').length, 0);
+assert.strictEqual(selectedReference(), undefined, 'Reset removes stale target-flow reference values.');
 assert.strictEqual(targetFlowInput.value, '4.5', 'Reset preserves the target flow.');
 assert.strictEqual(locationInput.value, 'femoral', 'Reset preserves the active filters.');
 assert.strictEqual(targetNodes['pressure-drop-target-results'].scrollTop, 0);
@@ -3146,6 +3214,9 @@ const optiflowWarningEntry = pressureDropData.find(entry =>
   entry.model === 'Optiflow Aortic Arch Cannulae — Straight Tip, Wire-reinforced Tubing' &&
   entry.size === '24 Fr' && entry.cannulaOrderCode.includes('A292-80C'));
 assert(optiflowWarningEntry, 'The real Optiflow verified-flow-limit record must exist.');
+const limitedReference = targetRuntime.createPressureDropTargetReference([optiflowWarningEntry], 8.3);
+assert(limitedReference.textContent.includes('Above verified SKU max'));
+assert(limitedReference.textContent.includes('other variants unverified'));
 const warningChart = targetRuntime.createPressureDropTargetFlowChart([optiflowWarningEntry], 8.3, false,
   () => {}, () => {});
 const warningSlider = pressureDescendants(warningChart, node => node.type === 'range')[0];
