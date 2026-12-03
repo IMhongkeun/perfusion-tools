@@ -53,6 +53,7 @@ class FakeElement {
   replaceChildren(...children) { this.replaceChildrenCount = (this.replaceChildrenCount || 0) + 1; this.children = []; this.append(...children); }
   addEventListener(type, handler) { this.listeners.set(type, handler); }
   focus(options) { this.ownerDocument.activeElement = this; this.focusOptions = options; }
+  blur() { if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = null; }
   closest(selector) { return selector.includes('.hidden') && this.classList.contains('hidden') ? this : null; }
 }
 
@@ -146,7 +147,9 @@ const key = 'perfusiontools_recent_calculators';
   assert(/recently used feature stores only up to three calculator routes/i.test(html));
   assert(/does not store patient inputs, calculation results, patient identifiers/i.test(html));
   assert(/Clear recent/.test(html), 'English clear instructions exist');
-  assert(!/[가-힣]/.test(block) && !/[가-힣]/.test(html), 'no Korean localization data remains for this feature');
+  assert(!/[가-힣]/.test(html) && !/[가-힣]/.test(JSON.stringify(api.HOME_COPY)), 'visible Home copy remains English');
+  assert(api.CALCULATOR_REGISTRY.every(item => !/[가-힣]/.test(item.title + item.description)),
+    'Korean search aliases must not translate visible calculator titles or descriptions');
   assert(!block.includes('navigator.language') && !block.includes('document.documentElement.lang'), 'home discovery does not detect browser or document language');
 
   const desktopDirectoryStyles = html.match(/@media \(min-width: 768px\) \{([\s\S]*?)\n    \}/)?.[1] || '';
@@ -285,4 +288,71 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
   assert.strictEqual(fullContainer.children.reduce((count, section) => count + section.children[1].children.length, 0), fullCount, 'full directory remains intact');
 }
 
-console.log('All recent calculator tests passed.');
+// Run the real home search script against the same registry used for discovery.
+// Search-only metadata must not alter navigation, favorites, recent history or UI copy.
+{
+  const storage = makeStorage({ [key]: JSON.stringify(['/bsa/']), perfusiontools_favorite_calculators_v1: JSON.stringify(['/gdp/']) });
+  const harness = makeContext(storage);
+  const input = new FakeElement('input', harness.document);
+  const results = new FakeElement('div', harness.document);
+  harness.elements.set('pt-tool-search', input);
+  harness.elements.set('pt-tool-search-results', results);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const searchScript = html.match(/<script>\s*renderInitialHomeDiscovery\(\);([\s\S]*?)<\/script>/)[1];
+  // Any new request or telemetry call from the search script should fail this test.
+  harness.context.fetch = () => { throw new Error('Search must not send network requests'); };
+  harness.window.gtag = harness.window.clarity = () => { throw new Error('Search must not send telemetry'); };
+  vm.runInContext(searchScript, harness.context);
+  const valuesBefore = Array.from(storage.values.entries());
+  const writesBefore = storage.getSetCount();
+  function search(value) {
+    input.value = value;
+    input.listeners.get('input')();
+    return results.children[0]?.children.map(item => item.firstElementChild.href) || [];
+  }
+  for (const [queries, route] of [
+    [['DO2i', 'DO₂i', '  dO2I  ', 'ＤＯ２ｉ', 'DO₂', '산소전달', '산소 전달', '목표지향적 관류'], '/gdp/'],
+    [['Hct', 'hematocrit', 'hemodilution', 'haemodilution', 'haematocrit', '혈액희석', '혈액  희석', '헤마토크릿', 'Hct hemodilution'], '/predicted-hct/'],
+    [['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', 'VAVD 정맥 배액'], '/circuit-pressure/'],
+    [['Avalon', 'cannula', 'cannulae', 'ΔP', 'delta P', '캐뉼라', '캐눌라', '압력강하', '압력 강하'], '/cannula-pressure-drop/'],
+    [['BSA', 'body surface area'], '/bsa/'],
+    [['LBM', 'lean body mass'], '/lbm/'],
+    [['protamine', '/heparin/'], '/heparin/'],
+    [['time calculator', 'aortic cross clamp'], '/timecalc/'],
+    [['unit converter', '/unit-converter/'], '/unit-converter/']
+  ]) {
+    for (const query of queries) {
+      assert.deepStrictEqual(search(query), [route], `${query} must resolve to ${route}`);
+      assert.strictEqual(results.hidden, false);
+      const link = results.children[0].firstElementChild.firstElementChild;
+      assert.strictEqual(link.tagName, 'A', 'Search results remain native keyboard-focusable links.');
+      const calculator = harness.api.getCalculatorByRoute(route);
+      assert.strictEqual(link.children[0].textContent, calculator.title);
+      assert.strictEqual(link.children[1].textContent, calculator.description);
+    }
+  }
+  assert.deepStrictEqual(search('혈액희석'.normalize('NFD')), ['/predicted-hct/'], 'Decomposed Korean input should match composed aliases.');
+  assert.deepStrictEqual(search('DO2i\t\noxygen   delivery'), ['/gdp/'], 'Whitespace and mixed search terms should normalize consistently.');
+  assert.strictEqual(search('/').length, 11, 'The existing result cap is preserved.');
+  for (const query of ['not-a-real-tool', '<img src=x onerror=alert(1)>', 'VAVD hemodilution']) {
+    assert.deepStrictEqual(search(query), []);
+    assert.strictEqual(results.children.length, 1, 'A no-match query clears stale links.');
+    assert.strictEqual(results.children[0].textContent, 'No matching calculators. Try a shorter term.');
+  }
+  for (const query of ['', '  \t\n ', '\u3000']) {
+    assert.deepStrictEqual(search(query), []);
+    assert.strictEqual(results.hidden, true);
+    assert.strictEqual(results.children.length, 0);
+  }
+  search('Avalon');
+  input.focus();
+  input.listeners.get('keydown')({ key: 'Escape' });
+  assert.strictEqual(input.value, '');
+  assert.strictEqual(results.hidden, true);
+  assert.strictEqual(results.children.length, 0);
+  assert.strictEqual(harness.document.activeElement, null);
+  assert.strictEqual(storage.getSetCount(), writesBefore, 'Search must not persist query text.');
+  assert.deepStrictEqual(Array.from(storage.values.entries()), valuesBefore, 'Search preserves favorites and recent routes.');
+}
+
+console.log('All recent calculator and home search tests passed.');
