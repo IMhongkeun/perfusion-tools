@@ -149,14 +149,14 @@ let calculatorDiscoveryPageshowInitialized = false;
 
 // Shared source of truth for the home directory and recent-route validation.
 const CALCULATOR_REGISTRY = [
-  { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.' },
+  { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.', searchAliases: ['DO2', 'oxygen delivery', '산소전달', '산소 전달', '목표지향적 관류'] },
   { path: '/bsa/', category: 'flow', icon: 'BSA', title: 'BSA Calculator', description: 'Body surface area for indexed perfusion planning.' },
   { path: '/lbm/', category: 'flow', icon: 'LBM', title: 'Lean Body Mass Calculator', description: 'Lean body mass and dosing weight references.' },
-  { path: '/predicted-hct/', category: 'blood', icon: 'Hct', title: 'Predicted Hematocrit', description: 'Estimated hematocrit after CPB priming.' },
+  { path: '/predicted-hct/', category: 'blood', icon: 'Hct', title: 'Predicted Hematocrit', description: 'Estimated hematocrit after CPB priming.', searchAliases: ['Hct', 'hemodilution', 'haemodilution', 'haematocrit', '혈액희석', '혈액 희석', '헤마토크릿'] },
   { path: '/priming-volume/', category: 'blood', icon: 'mL', title: 'Priming Volume Calculator', description: 'Tubing prime volume from inner diameter and length.' },
   { path: '/heparin/', category: 'anticoagulation', icon: 'ACT', title: 'Heparin Calculator', description: 'Adult CPB heparin and protamine planning support.' },
-  { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.' },
-  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.' },
+  { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.', searchAliases: ['cannulae', 'delta P', 'ΔP', 'Avalon', '캐뉼라', '캐눌라', '압력강하', '압력 강하'] },
+  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.', searchAliases: ['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', '회로압력'] },
   { path: '/quick-reference/', category: 'circuit', icon: 'CPB', title: 'Quick Reference', description: 'Concise CPB and ECMO clinical reference tables.' },
   { path: '/timecalc/', category: 'time', icon: 'min', title: 'Time Calculator', description: 'Track bypass, aortic cross clamp, and case intervals.' },
   { path: '/unit-converter/', category: 'time', icon: '↔', title: 'Unit Converter', description: 'Convert perfusion pressure, flow, and blood gas units.' },
