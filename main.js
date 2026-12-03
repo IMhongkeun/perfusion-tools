@@ -1071,7 +1071,14 @@ function updateUnitConverterPressure() {
 }
 
 function getClosestGaugeReferenceByMm(diameterMm) {
-  if (!(diameterMm > 0)) return null;
+  if (!Number.isFinite(diameterMm) || !(diameterMm > 0)) return null;
+
+  const referenceDiameters = CANNULA_GAUGE_LOOKUP.map(entry => entry.diameterMm);
+  const minDiameterMm = Math.min(...referenceDiameters);
+  const maxDiameterMm = Math.max(...referenceDiameters);
+  // Allow only floating-point roundoff at the endpoints (e.g. 1.65 Fr / 3).
+  const roundoffTolerance = Number.EPSILON * Math.max(1, diameterMm, maxDiameterMm);
+  if (diameterMm < minDiameterMm - roundoffTolerance || diameterMm > maxDiameterMm + roundoffTolerance) return null;
 
   return CANNULA_GAUGE_LOOKUP.reduce((closest, entry) => {
     if (!closest) return entry;
@@ -1145,8 +1152,11 @@ function updateCannulaConverter() {
       const closestGauge = getClosestGaugeReferenceByMm(diameterMm);
       if (closestGauge) {
         gaugeReferenceText = `Closest ~${closestGauge.gauge}G (approximate, OD ${closestGauge.diameterMm.toFixed(2)} mm)`;
+        clinicalNote = 'Fr to mm conversion is exact by definition; Gauge reference shown here is approximate.';
+      } else if (Number.isFinite(diameterMm)) {
+        gaugeReferenceText = 'Outside available Gauge reference';
+        clinicalNote = 'Fr to mm conversion is exact by definition. No Gauge match is shown outside the available lookup diameter range; check the manufacturer’s specification.';
       }
-      clinicalNote = 'Fr to mm conversion is exact by definition; Gauge reference shown here is approximate.';
     }
   }
 
