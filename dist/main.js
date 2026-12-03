@@ -7725,6 +7725,114 @@ function getPressureDropChartFrLabel(entry) {
   return Number.isFinite(nominalFr) ? `${nominalFr} Fr` : '—';
 }
 
+function createPressureDropTargetReference(entries, flow, catalogEntries = entries) {
+  const targetFlow = Number.isFinite(flow) && flow > 0 ? flow : NaN;
+  const section = document.createElement('section');
+  section.className = 'min-w-0 space-y-2';
+  section.setAttribute('aria-label', 'Selected cannulas at target flow');
+  const scroll = document.createElement('div');
+  scroll.className = 'min-w-0 overflow-x-auto rounded-lg border border-slate-200 dark:border-primary-700';
+  scroll.tabIndex = 0;
+  scroll.setAttribute('role', 'region');
+  scroll.setAttribute('aria-label', 'Target-flow reference table; scroll horizontally for test conditions and sources');
+  const table = document.createElement('table');
+  table.className = 'w-full min-w-[32rem] text-left text-xs text-slate-600 dark:text-slate-300';
+  const caption = document.createElement('caption');
+  caption.className = 'px-3 py-2 text-left text-sm font-semibold text-primary-900 dark:text-white';
+  caption.textContent = Number.isFinite(flow) && flow > 0
+    ? `At target flow: ${formatPressureDropFlowValue(flow)} L/min`
+    : 'At target flow: enter a positive flow';
+  const head = document.createElement('thead');
+  const header = document.createElement('tr');
+  ['Cannula · flow path', '|ΔP| (mmHg)', 'Test medium · source'].forEach(label => {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.className = 'border-t border-slate-200 dark:border-primary-700 px-3 py-2 align-top font-semibold';
+    cell.textContent = label;
+    header.appendChild(cell);
+  });
+  head.appendChild(header);
+  const body = document.createElement('tbody');
+  entries.forEach(entry => {
+    const classification = classifyPressureDropComparisonEntry(entry);
+    const target = getPressureDropTargetFlowResult(entry, targetFlow);
+    // Avalon needs both explicitly identified lumens. Do not infer paths from
+    // series order or pressure sign, or treat drainage as a return estimate.
+    const results = target.series ? getPressureDropComparisonResult(entry, targetFlow).seriesResults : [];
+    const paths = classification.configuration === 'Dual-lumen VV ECMO'
+      ? ['drainage', 'infusion'].map(id => results.find(result => result.series.id === id)).filter(Boolean)
+      : results;
+    const row = document.createElement('tr');
+    const identity = document.createElement('th');
+    identity.scope = 'row';
+    identity.className = 'border-t border-slate-200 dark:border-primary-700 px-3 py-2 align-top font-normal';
+    const name = document.createElement('p');
+    name.className = 'font-semibold text-primary-900 dark:text-white';
+    name.textContent = `${getPressureDropTargetFlowDisplayName(entry)} · ${getPressureDropTargetFlowIdentity(entry, catalogEntries)}`;
+    const manufacturer = document.createElement('p');
+    manufacturer.textContent = entry.manufacturer;
+    const pathLabel = result => classification.configuration === 'Dual-lumen VV ECMO'
+      ? (result.series.id === 'drainage' ? 'Drainage' : 'Return (Infusion)')
+      : (classification.category === 'venous' ? 'Drainage' : 'Arterial return');
+    const pathNames = document.createElement('p');
+    pathNames.className = 'mt-1';
+    pathNames.textContent = paths.length ? paths.map(pathLabel).join(' / ') : 'Flow path not identified';
+    identity.append(name, manufacturer, pathNames);
+    const values = document.createElement('td');
+    values.className = 'border-t border-slate-200 dark:border-primary-700 px-3 py-2 align-top';
+    paths.forEach(result => {
+      const line = document.createElement('p');
+      line.className = 'mb-1';
+      const valid = hasValidPressureDropEstimate([result.interpolationResult]);
+      const value = document.createElement('span');
+      value.className = 'font-semibold tabular-nums text-primary-900 dark:text-white';
+      value.textContent = `${pathLabel(result)}: ${getPressureDropTargetFlowValueText({
+        ...result, inRange: valid, magnitude: valid ? Math.abs(result.interpolationResult.value) : null
+      })}`;
+      if (valid) value.title = `Signed source ΔP: ${formatSignedPressureDrop(result.interpolationResult.value)} mmHg`;
+      const status = document.createElement('span');
+      status.className = 'block text-[11px]';
+      status.textContent = result.statusText;
+      const range = document.createElement('span');
+      range.className = 'block text-[11px]';
+      range.textContent = `Source curve: ${result.rangeText}`;
+      line.append(value, status, range);
+      values.appendChild(line);
+    });
+    if (!paths.length) values.textContent = target.unavailableReason || 'Not comparable';
+    const warning = getPressureDropManufacturerLimitLabel(target.manufacturerLimit) ||
+      (target.isHighPressure && target.inRange ? target.warningText : '');
+    if (warning) {
+      const caution = document.createElement('p');
+      caution.className = 'text-amber-700 dark:text-amber-300';
+      caution.textContent = warning;
+      values.appendChild(caution);
+    }
+    const sourceCell = document.createElement('td');
+    sourceCell.className = 'max-w-[18rem] border-t border-slate-200 dark:border-primary-700 px-3 py-2 align-top';
+    const source = getPressureDropSourceNode({ ...entry, testMedium: entry.testMedium || 'Not specified' }, false,
+      { showMissingPublicLinkNote: true });
+    source.className = 'min-w-0 space-y-1 break-words';
+    sourceCell.appendChild(source);
+    row.append(identity, values, sourceCell);
+    body.appendChild(row);
+  });
+  table.append(caption, head, body);
+  scroll.appendChild(table);
+  const limits = document.createElement('p');
+  limits.className = 'text-xs text-slate-500 dark:text-slate-400';
+  limits.textContent = 'Manufacturer curve |ΔP| magnitudes, not measured circuit pressures or a clinical suitability rating. Test conditions may differ. Source curve ranges describe digitized data coverage, not manufacturer maximum flow ratings. No extrapolation beyond the available curve.';
+  if (entries.some(entry => classifyPressureDropComparisonEntry(entry).configuration === 'Dual-lumen VV ECMO')) {
+    limits.textContent += ' Avalon drainage and return are separate lumen estimates at the same flow; they are not added. The chart below shows drainage for Avalon.';
+  }
+  const link = document.createElement('a');
+  link.href = '/circuit-pressure/#cp-cannula-reference';
+  link.className = 'inline-flex min-h-11 items-center text-sm font-medium text-accent-700 hover:underline dark:text-accent-300';
+  link.textContent = 'How does this ΔP relate to measured circuit pressure? →';
+  section.append(scroll, limits, link);
+  return section;
+}
+
 function createPressureDropTargetFlowChart(entries, flow, showRawPoints, onRawPointsChange, onRemove, catalogEntries = entries, onCommitFlow, onReset) {
   const panel = document.createElement('article');
   panel.className = 'min-w-0 rounded-xl border border-slate-200 dark:border-primary-800 p-3 sm:p-4 space-y-3';
@@ -8128,7 +8236,9 @@ function initPressureDropTargetFlowComparison(entries, onStatus) {
     controls.results.scrollTop = listScrollTop;
     controls.chart.innerHTML = '';
     const selectedEntries = selectedKeys.map(key => entries.find(entry => getPressureDropTargetFlowKey(entry) === key));
-    if (selectedEntries.length) controls.chart.appendChild(createPressureDropTargetFlowChart(selectedEntries, flow, showRawPoints,
+    if (selectedEntries.length) controls.chart.append(
+      createPressureDropTargetReference(selectedEntries, flow, entries),
+      createPressureDropTargetFlowChart(selectedEntries, flow, showRawPoints,
       checked => { showRawPoints = checked; render(); }, key => { selectedKeys = selectedKeys.filter(selected => selected !== key); render(); }, entries,
       (explored, trustedClick) => {
         controls.flow.value = explored.toFixed(1);
@@ -9694,10 +9804,10 @@ function navigateTo(path, options = {}) {
 }
 
 
-// Source links (#cp-ref-N) on the Circuit Pressure page point into a collapsed <details>.
+// Source and cannula-comparison links point into the Circuit Pressure page's collapsed <details>.
 function getCircuitPressureReferenceTarget() {
   const hash = window.location.hash || '';
-  if (!/^#cp-ref-\d+$/.test(hash)) return null;
+  if (hash !== '#cp-cannula-reference' && !/^#cp-ref-\d+$/.test(hash)) return null;
   return document.getElementById(hash.slice(1));
 }
 
