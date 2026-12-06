@@ -9975,7 +9975,7 @@ function getResearchFragmentTarget() {
     return null;
   }
   const isResearchPage = /^\/research(?:\/\d{4}-\d{2}-\d{2})?\/?$/.test(pathname);
-  const isResearchTarget = /^(?:pmid-\d+|week-\d{4}-\d{2}-\d{2})$/.test(id);
+  const isResearchTarget = /^(?:pmid-\d+|doi-10\.\d{4,9}-[a-z0-9][a-z0-9._-]*|week-\d{4}-\d{2}-\d{2})$/.test(id);
   const isEditorialTarget = /^\/info\/?$/.test(pathname) && id === 'editorial-methodology';
   return ((isResearchPage && isResearchTarget) || isEditorialTarget) ? el(id) : null;
 }

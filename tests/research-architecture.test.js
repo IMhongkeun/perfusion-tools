@@ -7,7 +7,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const { loadIssues, validateIssues, validateToolLinks, issuePath, issueTitle, issueDescription } = require('../scripts/research-content');
+const { loadIssues, validateIssues, validateToolLinks, entryCitation, issuePath, issueTitle, issueDescription } = require('../scripts/research-content');
 const { renderResearch } = require('../scripts/generate-research');
 
 const root = path.resolve(__dirname, '..');
@@ -110,13 +110,13 @@ for (let index = 0; index < issues.length; index++) {
   assert.equal(article.author['@type'], 'Organization');
   assert.equal(article.author.name, 'PerfusionTools Editorial');
   assert.equal(article.publisher.name, 'PerfusionTools');
-  assert.deepEqual(article.citation, issue.entries.map(entry => `https://pubmed.ncbi.nlm.nih.gov/${entry.id.slice(5)}/`));
+  assert.deepEqual(article.citation, issue.entries.map(entryCitation));
   const breadcrumb = schema(html).find(item => item['@type'] === 'BreadcrumbList');
   assert.equal(breadcrumb.itemListElement[2].item, url);
   for (const entry of issue.entries) {
     assert(html.includes(`id="${entry.id}"`));
     assert(html.includes(entry.html), 'Substantive original HTML must be present without JavaScript or interaction.');
-    assert.equal((html.match(new RegExp(`href="https://pubmed\\.ncbi\\.nlm\\.nih\\.gov/${entry.id.slice(5)}/"`, 'g')) || []).length, 1);
+    assert.equal(html.split(`href="${entryCitation(entry)}"`).length - 1, 1);
   }
   assertReviewScopes(issue, html);
   if (issues[index + 1]) assert(html.includes(`rel="prev" href="${issuePath(issues[index + 1])}"`));
@@ -164,6 +164,14 @@ assert.throws(() => validateToolLinks({ gdp: { ...links.gdp, entries: [{ issue: 
 assert.throws(() => validateIssues([...issues, issues[0]]), /duplicate/);
 assert.throws(() => validateIssues([{ ...issues[0], entries: [] }]), /Incomplete/);
 assert.throws(() => validateIssues([{ ...issues[0], date: '2026-02-30' }]), /Invalid/);
+const doiEntry = { id: 'doi-10.1007-s00431-026-07688-7', doi: '10.1007/s00431-026-07688-7', title: 'DOI-only reference test',
+  html: '<a href="https://doi.org/10.1007/s00431-026-07688-7">Original</a>' };
+const doiIssue = { ...issues[0], date: fixtureDate, entries: [doiEntry] };
+assert.equal(entryCitation(doiEntry), 'https://doi.org/10.1007/s00431-026-07688-7');
+assert.doesNotThrow(() => validateIssues([doiIssue]));
+assert.throws(() => validateIssues([{ ...doiIssue, entries: [{ ...doiEntry, doi: 'invalid' }] }]), /Invalid research entry/);
+assert.throws(() => validateIssues([{ ...doiIssue, entries: [{ ...doiEntry, html: '<p>No original link</p>' }] }]), /Missing original reference/);
+assert.deepEqual(schema(renderResearch(template, [doiIssue], {}).get(issuePath(doiIssue))).find(item => item['@type'] === 'Article').citation, [entryCitation(doiEntry)]);
 const reviewed = structuredClone(issues[0]);
 reviewed.date = fixtureDate;
 reviewed.entries[0].sourceReview = { scope: 'abstract', evidence: 'Documented abstract review in an editorial record.' };
@@ -288,6 +296,7 @@ function scrollHarness(pathname, hash, { hasTarget = true, quickReference = fals
 
 for (const [pathname, hash] of [
   ['/research/2026-11-22/', '#pmid-43051000'],
+  ['/research/2026-12-06/', '#doi-10.1007-s00431-026-07688-7'],
   ['/research/', '#week-2026-11-15'],
   ['/research/2026-11-22/', '#%70mid-43051000'],
   ['/info/', '#editorial-methodology'],

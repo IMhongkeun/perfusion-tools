@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { siteUrl, editorial, loadIssues, validateIssues, issuePath, issueTitle,
+const { siteUrl, editorial, loadIssues, validateIssues, entryCitation, issuePath, issueTitle,
   issueDescription, validateToolLinks } = require('./research-content');
 
 function escapeHtml(value) {
@@ -57,7 +57,7 @@ ${editorialNote()}
       mainEntityOfPage: `${siteUrl}${route}`, headline: title, description, datePublished: issue.date,
       ...(issue.dateModified ? { dateModified: issue.dateModified } : {}), author: editorial,
       publisher: { '@type': 'Organization', name: 'PerfusionTools', url: `${siteUrl}/` },
-      inLanguage: 'en', citation: issue.entries.map(entry => `https://pubmed.ncbi.nlm.nih.gov/${entry.id.slice(5)}/`) };
+      inLanguage: 'en', citation: issue.entries.map(entryCitation) };
     const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
       { '@type': 'ListItem', position: 2, name: 'Research archive', item: `${siteUrl}/research/` },

@@ -54,7 +54,7 @@ Each mapped card links to the tool, and each tool links back to that precise iss
 
 To publish a new weekly issue:
 
-1. Add a complete published issue to `data/research-issues.json` with its real issue date, research window, concise topics, optional existing summary HTML and entries. Each entry has a stable PMID identifier, title and complete card body. Keep unpublished drafts outside this published dataset. Do not edit generated source or dist documents.
+1. Add a complete published issue to `data/research-issues.json` with its real issue date, research window, concise topics, optional existing summary HTML and entries. Each entry has a stable PMID identifier (or a DOI-only identifier when a PMID is not confirmed), title and complete card body. For DOI-only entries use a lowercase DOI in the `doi` field and `doi-` followed by the DOI with its slash replaced by a hyphen (supported suffix characters: letters, digits, dot, underscore and hyphen); link the original DOI resolver. Retain that anchor if a PMID is later assigned. Keep unpublished drafts outside this published dataset. Do not edit generated source or dist documents.
 2. Optionally record a verified `sourceReview` with `scope: "abstract"` or `scope: "full-text"` and a nonempty `evidence` record. Omit it when unknown. Never infer status from a publication link.
 3. Update `data/research-tool-links.json` only when a new, meaningful relationship should appear. Unmapped studies render normally.
 4. Run `npm run build` and `npm test`. Review and commit generated source documents, `dist/`, sitemap and redirects with the data change.

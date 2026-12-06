@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-06",
+    "period": "November 30–December 6, 2026",
+    "topics": "Pediatric ECMO anticoagulation and acute kidney injury",
+    "summaryHtml": "\n        <strong>This week's selected evidence:</strong> one newly published multicenter pediatric ECMO cohort explores early UFH exposure and recorded AKI. The association is sensitive to center adjustment; it is valuable for discussion of anticoagulation practice and confounding, not a reason to increase heparin dosing. No previously published study is repeated in this issue.\n      ",
+    "entries": [
+      {
+        "id": "doi-10.1007-s00431-026-07688-7",
+        "doi": "10.1007/s00431-026-07688-7",
+        "title": "Higher early UFH infusion dose was associated with lower AKI odds in pediatric medical ECMO, but the result depended on center adjustment",
+        "sourceReview": {
+          "scope": "abstract",
+          "evidence": "Springer Nature publisher abstract and first publication date (December 4, 2026) verified on December 6, 2026. PMID not confirmed at publication; full text not reviewed."
+        },
+        "html": "\n          <div class=\"research-meta\"><span>Pediatric ECMO · Anticoagulation · AKI</span><span>Multicenter retrospective cohort</span><span>European Journal of Pediatrics</span><span>First published December 4</span></div>\n          <div class=\"research-score-row\"><span class=\"research-score research-priority-high\">Priority: High</span><span class=\"research-score\">Clinical usefulness: 4.0/5</span></div>\n          <h3>Higher early UFH infusion dose was associated with lower AKI odds in pediatric medical ECMO, but the result depended on center adjustment</h3>\n          <p><strong>Study:</strong> <em>Association of recorded first-24-h continuous-infusion unfractionated heparin dose with acute kidney injury in children receiving extracorporeal membrane oxygenation for medical indications: a multicenter retrospective cohort study.</em> Zhou et al.</p>\n          <p><strong>Design:</strong> Retrospective study of 167 children (from 526 screened) at nine Chinese ECMO centers, 2022–2024. Medical ECMO lasting at least 24 hours with complete data was required. Postcardiotomy ECMO, ECPR and preexisting AKI were excluded. Exposure was delivered continuous UFH averaged over 24 hours; AKI was classified using the renal pSOFA component.</p>\n\n          <p class=\"research-section-label\">Key findings</p>\n          <ul class=\"research-bullets\">\n            <li>AKI was recorded in 86/167 children (51.5%).</li>\n            <li>With center and 12 baseline covariates included in Firth logistic regression, the adjusted OR per 1 U/kg/h higher UFH dose was 0.905 (95% CI 0.845–0.959; P&lt;0.001).</li>\n            <li>Without center adjustment, the estimate was 0.973 (95% CI 0.934–1.012; P=0.175), and the association was not statistically significant.</li>\n            <li>Median lactate during the initial 24 hours was 1.7, 1.4 and 1.1 mmol/L across increasing dose groups (P&lt;0.001); pre-ECMO lactate was not balanced across groups.</li>\n          </ul>\n\n          <div class=\"research-takeaway\"><strong>Perfusionist briefing:</strong> Use this study to discuss center-level practice variation, not to justify a higher heparin target. Delivered UFH dose is not equivalent to anticoagulant effect. When reviewing anticoagulation and kidney outcomes, examine local ACT/aPTT/anti-Xa practices, antithrombin status, bleeding and dose interruptions alongside perfusion and renal trends. These are suggested review points, not interventions validated by this cohort. A center-sensitive association does not establish renal protection or a dose-escalation strategy.</div>\n\n          <p class=\"research-limitations\"><strong>Limitations:</strong> Retrospective complete-case selection, residual confounding and potential reverse causality; timing of AKI relative to the dose exposure needs finer resolution. Center adjustment materially altered the estimate. The population excludes surgical ECMO and ECPR, limiting extrapolation to cardiac surgical patients. No change to institutional anticoagulation targets is supported. Publisher abstract reviewed; full text and PMID not confirmed.</p>\n\n          <a href=\"https://doi.org/10.1007/s00431-026-07688-7\" rel=\"noopener noreferrer\" target=\"_blank\">Read the publisher article (DOI 10.1007/s00431-026-07688-7) →</a>\n        "
+      }
+    ]
+  },
+  {
     "date": "2026-11-29",
     "period": "November 23–29, 2026",
     "topics": "VA/VAV-ECMO thrombosis, CPB oxygen delivery and VT ablation",

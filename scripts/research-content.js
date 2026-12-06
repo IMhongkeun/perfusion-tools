@@ -16,6 +16,14 @@ function isIssueDate(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+// DOI-only articles retain a stable, human-readable anchor even when a PMID appears later.
+function entryCitation(entry) {
+  if (/^pmid-\d+$/.test(entry.id)) return `https://pubmed.ncbi.nlm.nih.gov/${entry.id.slice(5)}/`;
+  if (typeof entry.doi === 'string' && /^10\.\d{4,9}\/[a-z0-9][a-z0-9._-]*$/.test(entry.doi) &&
+      entry.id === `doi-${entry.doi.replace('/', '-')}`) return `https://doi.org/${entry.doi}`;
+  return null;
+}
+
 function validateIssues(issues) {
   if (!Array.isArray(issues) || issues.length === 0) throw new Error('Research must contain published issues.');
   const dates = new Set();
@@ -31,12 +39,12 @@ function validateIssues(issues) {
     }
     const ids = new Set();
     for (const entry of issue.entries) {
-      if (!/^pmid-\d+$/.test(entry.id) || ids.has(entry.id) || !entry.title || !entry.html) {
+      const citation = entryCitation(entry);
+      if (!citation || ids.has(entry.id) || !entry.title || !entry.html) {
         throw new Error(`Invalid research entry in ${issue.date}: ${entry.id}`);
       }
       ids.add(entry.id);
-      const pmid = entry.id.slice(5);
-      if (!entry.html.includes(`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`)) {
+      if (!entry.html.includes(`href="${citation}"`)) {
         throw new Error(`Missing original reference: ${entry.id}`);
       }
       if (entry.sourceReview && (!['abstract', 'full-text'].includes(entry.sourceReview.scope) ||
@@ -77,5 +85,5 @@ function validateToolLinks(links, issues, root) {
   return links;
 }
 
-module.exports = { siteUrl, editorial, isIssueDate, validateIssues, loadIssues, issuePath,
+module.exports = { siteUrl, editorial, isIssueDate, entryCitation, validateIssues, loadIssues, issuePath,
   issueTitle, issueDescription, validateToolLinks };
