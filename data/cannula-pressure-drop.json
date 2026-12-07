@@ -18713,7 +18713,7 @@
       "sourceUrl": "https://www.medtronic.com/content/dam/medtronic-wide/public/united-states/products/cardiac-vascular/cardiovascular/cannulae/cannulae-us-product-catalog.pdf",
       "testMedium": "Water",
       "dataStatus": "digitized-curve",
-      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. Only the digitized source range (0.11–6.02 L/min) is included; do not extrapolate outside it.",
+      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. The final flow coordinate was normalized to the chart's 6.0 L/min axis end (digitized at 6.02 L/min). Only the source range (0.11–6.00 L/min) is included; do not extrapolate outside it.",
       "validationStatus": "re-digitized",
       "validationNote": "Re-digitized in December 2026 on the verified 0–200 mmHg chart axis. This replaces the earlier 0.5 L/min-grid dataset, which had been corrected by ×2 after a Y-axis calibration error.",
       "points": [
@@ -18822,7 +18822,7 @@
           "pressureDrop": 153.2
         },
         {
-          "flow": 6.02,
+          "flow": 6.0,
           "pressureDrop": 156.9
         }
       ],
@@ -18953,7 +18953,7 @@
       "sourceUrl": "https://www.medtronic.com/content/dam/medtronic-wide/public/united-states/products/cardiac-vascular/cardiovascular/cannulae/cannulae-us-product-catalog.pdf",
       "testMedium": "Water",
       "dataStatus": "digitized-curve",
-      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. Only the digitized source range (0.11–6.01 L/min) is included; do not extrapolate outside it.",
+      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. The final flow coordinate was normalized to the chart's 6.0 L/min axis end (digitized at 6.01 L/min). Only the source range (0.11–6.00 L/min) is included; do not extrapolate outside it.",
       "validationStatus": "re-digitized",
       "validationNote": "Re-digitized in December 2026 on the verified 0–200 mmHg chart axis. This replaces the earlier 0.5 L/min-grid dataset, which had been corrected by ×2 after a Y-axis calibration error.",
       "points": [
@@ -19054,7 +19054,7 @@
           "pressureDrop": 60.4
         },
         {
-          "flow": 6.01,
+          "flow": 6.0,
           "pressureDrop": 66.7
         }
       ],
@@ -19069,7 +19069,7 @@
       "sourceUrl": "https://www.medtronic.com/content/dam/medtronic-wide/public/united-states/products/cardiac-vascular/cardiovascular/cannulae/cannulae-us-product-catalog.pdf",
       "testMedium": "Water",
       "dataStatus": "digitized-curve",
-      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. Only the digitized source range (0.01–5.98 L/min) is included; do not extrapolate outside it.",
+      "digitizationNote": "Re-digitized with WebPlotDigitizer from the manufacturer-published EOPA Arterial Cannulae pressure-loss chart (Medtronic Cannula Catalog, printed page 11; Pressure Loss 0–200 mmHg vs Flow Rate 0–6 L/min of water). Digitized points are preserved without smoothing or a fitted curve; values are rounded for practical reference use (flow to 0.01 L/min; pressure to 0.1 mmHg). No synthetic (0,0) anchor was added. The final flow coordinate was normalized to the chart's 6.0 L/min axis end (digitized at 5.98 L/min). Only the source range (0.01–6.00 L/min) is included; do not extrapolate outside it.",
       "validationStatus": "re-digitized",
       "validationNote": "Re-digitized in December 2026 on the verified 0–200 mmHg chart axis. This replaces the earlier 0.5 L/min-grid dataset, which had been corrected by ×2 after a Y-axis calibration error.",
       "points": [
@@ -19174,7 +19174,7 @@
           "pressureDrop": 34.8
         },
         {
-          "flow": 5.98,
+          "flow": 6.0,
           "pressureDrop": 36.9
         }
       ],
