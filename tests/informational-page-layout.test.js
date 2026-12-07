@@ -72,6 +72,8 @@ assert(contactHtml.includes('<script src="/main.js"></script>'), 'Contact page s
 assert(mainJs.includes("else if (path.includes('contact')) { showSection('view-contact'); key = 'contact'; }"), 'Contact routing should remain wired.');
 assert(/standaloneInformationalViews\[path\] && !el\(standaloneInformationalViews\[path\]\)\) \{\s*window\.location\.replace\(`\$\{path\}\/`\);/.test(mainJs),
   'Legacy /#info, /#privacy, /#terms and /#contact entries must load the standalone pages.');
+assert(/const informationalAliases = \{ '\/faq': '\/info' \};\s*if \(informationalAliases\[path\]\) \{\s*window\.location\.replace\(`\$\{informationalAliases\[path\]\}\/`\);/.test(mainJs),
+  'The /faq alias (served the About document offline) must move to /info/ instead of routing to an empty view.');
 assert(sourceHtml.includes('<noscript><style>#view-home.pt-home.hidden { display: grid; }</style></noscript>'),
   'The static Home directory must be visible without JavaScript.');
 assert(pageHtmlByView['view-privacy'].includes('>Privacy Policy</h1>') && pageHtmlByView['view-terms'].includes('>Terms of Use</h1>'), 'Privacy and Terms content should remain present.');

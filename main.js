@@ -9853,6 +9853,12 @@ function route() {
   // About, Privacy, Terms and Contact are standalone documents. Legacy entry points that still
   // reach the home document (e.g. /#privacy) load the real page instead of an empty view.
   const standaloneInformationalViews = { '/info': 'view-info', '/privacy': 'view-privacy', '/terms': 'view-terms', '/contact': 'view-contact' };
+  // /faq is served the About document offline by the service worker; move to its real URL.
+  const informationalAliases = { '/faq': '/info' };
+  if (informationalAliases[path]) {
+    window.location.replace(`${informationalAliases[path]}/`);
+    return;
+  }
   if (standaloneInformationalViews[path] && !el(standaloneInformationalViews[path])) {
     window.location.replace(`${path}/`);
     return;
