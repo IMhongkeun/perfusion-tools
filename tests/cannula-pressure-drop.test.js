@@ -1853,6 +1853,24 @@ assert.strictEqual(eopaEntries.length, 6);
 assert.strictEqual(targetRuntime.getPressureDropTargetFlowMatches(pressureDropData, { category: 'arterial', location: 'central', manufacturer: 'Medtronic' })
   .filter(entry => verifiedCentralModels.includes(entry.model)).length, 5);
 assert(eopaEntries.every(entry => classifyComparison(entry).eligible));
+// EOPA Arterial (non-3D) was re-digitized on the verified 0–200 mmHg axis, replacing the ×2-corrected grid data.
+const eopaRedigitized = { '18 Fr': [27, 0.11, 6.02, 156.9], '20 Fr': [25, 0.11, 6.0, 110.1], '22 Fr': [25, 0.11, 6.01, 66.7], '24 Fr': [26, 0.01, 5.98, 36.9] };
+for (const [size, [count, minFlow, maxFlow, maxPressure]] of Object.entries(eopaRedigitized)) {
+  const entry = eopaEntries.find(item => item.model === 'EOPA Arterial Cannulae' && item.size === size);
+  assert(entry, `EOPA Arterial ${size} must exist`);
+  assert.strictEqual(entry.points.length, count, `EOPA Arterial ${size} keeps every re-digitized point`);
+  assert.strictEqual(entry.points[0].flow, minFlow);
+  assert.strictEqual(entry.points[entry.points.length - 1].flow, maxFlow);
+  assert.strictEqual(entry.points[entry.points.length - 1].pressureDrop, maxPressure);
+  entry.points.slice(1).forEach((point, index) => {
+    assert(point.flow > entry.points[index].flow, `EOPA Arterial ${size} flows strictly increase`);
+    assert(point.pressureDrop >= entry.points[index].pressureDrop, `EOPA Arterial ${size} pressure loss does not decrease`);
+  });
+  assert.strictEqual(entry.validationStatus, 're-digitized');
+  assert(entry.digitizationNote.includes('0–200 mmHg') && entry.digitizationNote.includes('No synthetic (0,0) anchor was added.'));
+  assert(entry.digitizationNote.includes('without smoothing or a fitted curve'));
+  assert(!('verifiedChartMaxFlowLMin' in entry), 'No endpoint extension until the chart endpoint is confirmed per product.');
+}
 assert(eopaEntries.filter(entry => /3D/.test(entry.model)).every(entry => classifyComparison(entry).location === 'central'));
 assert(eopaEntries.filter(entry => !/3D/.test(entry.model)).every(entry => classifyComparison(entry).location === 'other'));
 assert(eopaEntries.filter(entry => !/3D/.test(entry.model)).every(entry => targetRuntime.getPressureDropTargetFlowMatches(pressureDropData, { category: 'arterial', location: 'other' }).includes(entry)));
