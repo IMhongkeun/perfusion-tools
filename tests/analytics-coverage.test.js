@@ -20,9 +20,13 @@ const standaloneRoutes = [
   '/lbm/',
   '/unit-converter/',
   '/timecalc/',
-  '/quick-reference/'
+  '/quick-reference/',
+  '/info/',
+  '/privacy/',
+  '/terms/',
+  '/contact/'
 ];
-const rewrittenRoutes = ['/info/', '/privacy/', '/terms/', '/contact/'];
+const informationalRoutes = ['/info/', '/privacy/', '/terms/', '/contact/'];
 
 function routeToHtmlPath(root, route) {
   return route === '/' ? path.join(root, 'index.html') : path.join(root, route.slice(1), 'index.html');
@@ -58,9 +62,9 @@ for (const route of standaloneRoutes) {
 }
 
 const redirects = fs.readFileSync(path.join(repoRoot, '_redirects'), 'utf8');
-for (const route of rewrittenRoutes) {
+for (const route of informationalRoutes) {
   const escapedRoute = route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert(new RegExp(`^${escapedRoute}\\s+/\\s+200$`, 'm').test(redirects), `${route} must continue to rewrite to the tracked root document.`);
+  assert(!new RegExp(`^${escapedRoute}\\s+/\\s+200$`, 'm').test(redirects), `${route} must be served by its own page, not rewritten to the root document.`);
 }
 
 const allMeasurementIds = new Set(
@@ -74,4 +78,4 @@ assert(mainJs.includes("current !== target && typeof window.trackAnalyticsPageVi
 assert.strictEqual(countMatches(mainJs, /window\.trackAnalyticsPageView\(\)/g), 2, 'Push-state and popstate navigation must each have one page-view call site.');
 assert(mainJs.includes("window.addEventListener('popstate'"), 'Browser history navigation must remain tracked.');
 
-console.log(`GA4 coverage verified for ${standaloneRoutes.length + rewrittenRoutes.length} public routes.`);
+console.log(`GA4 coverage verified for ${standaloneRoutes.length} public routes.`);

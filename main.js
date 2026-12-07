@@ -9850,6 +9850,19 @@ function initCircuitPressurePage() {
 
 function route() {
   const path = getActivePath();
+  // About, Privacy, Terms and Contact are standalone documents. Legacy entry points that still
+  // reach the home document (e.g. /#privacy) load the real page instead of an empty view.
+  const standaloneInformationalViews = { '/info': 'view-info', '/privacy': 'view-privacy', '/terms': 'view-terms', '/contact': 'view-contact' };
+  // /faq is served the About document offline by the service worker; move to its real URL.
+  const informationalAliases = { '/faq': '/info' };
+  if (informationalAliases[path]) {
+    window.location.replace(`${informationalAliases[path]}/`);
+    return;
+  }
+  if (standaloneInformationalViews[path] && !el(standaloneInformationalViews[path])) {
+    window.location.replace(`${path}/`);
+    return;
+  }
   // First-paint Home visibility must not override the router after startup.
   document.documentElement.classList.remove('initial-home-route');
   const sections = ['view-home', 'view-bsa', 'view-phn-echo', 'view-do2i', 'view-hct', 'view-lbm', 'view-priming-volume', 'view-heparin', 'view-timecalc', 'view-unit-converter', 'view-quick-reference', 'view-info', 'view-privacy', 'view-terms', 'view-contact'];
@@ -10394,7 +10407,16 @@ window.addEventListener('DOMContentLoaded', () => {
           '/cannula-pressure-drop',
           '/circuit-pressure',
           '/priming-volume',
-          '/unit-converter'
+          '/unit-converter',
+          // About, Privacy, Terms and Contact are standalone static pages.
+          '/info/',
+          '/privacy/',
+          '/terms/',
+          '/contact/',
+          '/info',
+          '/privacy',
+          '/terms',
+          '/contact'
         ]);
         if (standaloneRoutes.has(href)) {
           return;

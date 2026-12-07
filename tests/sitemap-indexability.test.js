@@ -34,8 +34,13 @@ const expectedIndexablePaths = [
   '/research/',
   '/cannula-pressure-drop/',
   '/circuit-pressure/',
+  '/info/',
+  '/privacy/',
+  '/terms/',
+  '/contact/',
   ...researchIssues.map(issuePath)
 ];
+const informationalPages = ['info', 'privacy', 'terms', 'contact'];
 
 function extractLocs(xml) {
   assert(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'Sitemap should have an XML declaration.');
@@ -84,10 +89,6 @@ function assertSitemapUrls(xml, label) {
   expectedIndexablePaths.forEach(routePath => {
     assert(locs.includes(`https://perfusiontools.com${routePath}`), `${label} sitemap should include ${routePath}.`);
   });
-  assert(!locs.includes('https://perfusiontools.com/info/'), `${label} sitemap should not include /info/ because it is a home rewrite, not a standalone indexable page.`);
-  assert(!locs.includes('https://perfusiontools.com/privacy/'), `${label} sitemap should not include /privacy/ rewrite.`);
-  assert(!locs.includes('https://perfusiontools.com/terms/'), `${label} sitemap should not include /terms/ rewrite.`);
-  assert(!locs.includes('https://perfusiontools.com/contact/'), `${label} sitemap should not include /contact/ rewrite.`);
 }
 
 assert.deepStrictEqual(sitemapPaths, expectedIndexablePaths, 'Sitemap path registry should contain only canonical indexable pages.');
@@ -177,18 +178,25 @@ assert.throws(() => getPageLastmod(jsonLd(datedPage) + '<script type="applicatio
   'Malformed later blocks must not be ignored after finding a date.');
 assert.throws(() => generateSitemap(path.join(repoRoot, 'tests', 'sitemap-indexability.test.js')), /Cannot read sitemap source.*index\.html/);
 
-assert(redirects.includes('/info/      /             200'), '/info/ home rewrite rule should remain unchanged.');
-assert(redirects.includes('/privacy/   /             200'), '/privacy/ rewrite should remain unchanged.');
-assert(redirects.includes('/terms/     /             200'), '/terms/ rewrite should remain unchanged.');
-assert(redirects.includes('/contact/   /             200'), '/contact/ rewrite should remain unchanged.');
+// About, Privacy, Terms and Contact are standalone, indexable static pages (AdSense review needs real policy pages).
+for (const page of informationalPages) {
+  assert(!new RegExp(`^/${page}/?\\s+/\\s+200$`, 'm').test(redirects), `/${page}/ must not be rewritten to the home document.`);
+  assert(new RegExp(`^/${page}\\s+/${page}/\\s+301$`, 'm').test(redirects), `/${page} should redirect to /${page}/.`);
+  const pageHtml = fs.readFileSync(path.join(repoRoot, page, 'index.html'), 'utf8');
+  const distPageHtml = fs.readFileSync(path.join(repoRoot, 'dist', page, 'index.html'), 'utf8');
+  assert.strictEqual(distPageHtml, pageHtml, `/${page}/ source and dist HTML must remain synchronized.`);
+  assert(pageHtml.includes(`<link rel="canonical" href="https://perfusiontools.com/${page}/" />`), `/${page}/ should self-canonicalize.`);
+  assert(!/noindex/i.test(pageHtml), `/${page}/ should be indexable.`);
+  assert.strictEqual((pageHtml.match(/<h1\b/g) || []).length, 1, `/${page}/ should have exactly one static h1.`);
+  assert(!new RegExp(`<section id="view-${page}" class="[^"]*\\bhidden\\b`).test(pageHtml), `/${page}/ content should be visible without JavaScript.`);
+  assert(!indexHtml.includes(`id="view-${page}"`), `Home document should no longer carry the /${page}/ view.`);
+}
 assert(indexHtml.includes('<link rel="canonical" href="https://perfusiontools.com/" />'), 'Home canonical should remain unchanged.');
 assert(indexHtml.includes('<title>PerfusionTools – CPB &amp; ECMO Calculators and Clinical Resources</title>'), 'Home title should describe the current calculator and reference offering.');
 assert(indexHtml.includes('canonicalPath: "/"'), 'Home route metadata should keep canonical /.');
 assert(!getRouteMetaBlock(indexHtml, '/').includes('noindex'), 'Home route metadata should remain indexable.');
 assert(indexHtml.includes('"@type":"ItemList"'), 'Home ItemList JSON-LD should remain unchanged.');
 
-const infoMeta = assertRouteMetaIncludes(indexHtml, '/info', ['canonicalPath: "/"', 'robots: "noindex,follow"']);
-assert(!infoMeta.includes('canonicalPath: "/info/"'), '/info metadata should not self-canonicalize.');
 assert(indexHtml.includes('<a href="/quick-reference/" data-route id="nav-quick-reference"'), 'Top navigation should link to the existing clinical reference.');
 assert(indexHtml.includes('<a href="/#all-calculators-heading"'), 'Top navigation should link to the current calculator directory.');
 assert(indexHtml.includes('<a href="/info/" id="nav-info"'), 'Header navigation should keep the /info/ link.');
@@ -206,8 +214,5 @@ assert(toolSearchScript, 'Homepage search initialization script should exist.');
 assert.doesNotThrow(() => new vm.Script(toolSearchScript), 'Homepage search script must have valid JavaScript syntax.');
 
 
-assertRouteMetaIncludes(indexHtml, '/privacy', ['canonicalPath: "/privacy/"', 'robots: "noindex,follow"']);
-assertRouteMetaIncludes(indexHtml, '/terms', ['canonicalPath: "/terms/"', 'robots: "noindex,follow"']);
-assertRouteMetaIncludes(indexHtml, '/contact', ['canonicalPath: "/contact/"', 'robots: "noindex,follow"']);
 
 console.log('All sitemap indexability tests passed.');

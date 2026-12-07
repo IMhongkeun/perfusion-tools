@@ -12,7 +12,11 @@ const sitemapPaths = [
   '/quick-reference/',
   '/research/',
   '/cannula-pressure-drop/',
-  '/circuit-pressure/'
+  '/circuit-pressure/',
+  '/info/',
+  '/privacy/',
+  '/terms/',
+  '/contact/'
 ];
 
 const { loadIssues, issuePath } = require('./scripts/research-content');
