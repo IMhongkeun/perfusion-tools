@@ -344,6 +344,8 @@
     html.initial-home-route #view-home { display: block; }
     html.root-route-pending main { visibility: hidden; }
   </style>
+  <!-- Without JavaScript the router never runs, so show the statically rendered Home directly. -->
+  <noscript><style>#view-home.pt-home.hidden { display: grid; }</style></noscript>
 
   <script>
     // Run during head parsing so informational routes never expose the inactive Home view.

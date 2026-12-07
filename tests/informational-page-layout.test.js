@@ -70,6 +70,10 @@ assert(contactHtml.includes('href="mailto:admin@perfusiontools.com">admin@perfus
 assert(contactHtml.includes('id="contact-copy"') && contactHtml.includes('<span>Copy Address</span>'), 'Contact Copy Address control should remain present.');
 assert(contactHtml.includes('<script src="/main.js"></script>'), 'Contact page should load main.js so Copy Address stays wired.');
 assert(mainJs.includes("else if (path.includes('contact')) { showSection('view-contact'); key = 'contact'; }"), 'Contact routing should remain wired.');
+assert(/standaloneInformationalViews\[path\] && !el\(standaloneInformationalViews\[path\]\)\) \{\s*window\.location\.replace\(`\$\{path\}\/`\);/.test(mainJs),
+  'Legacy /#info, /#privacy, /#terms and /#contact entries must load the standalone pages.');
+assert(sourceHtml.includes('<noscript><style>#view-home.pt-home.hidden { display: grid; }</style></noscript>'),
+  'The static Home directory must be visible without JavaScript.');
 assert(pageHtmlByView['view-privacy'].includes('>Privacy Policy</h1>') && pageHtmlByView['view-terms'].includes('>Terms of Use</h1>'), 'Privacy and Terms content should remain present.');
 assert.strictEqual(sourceHtml, distHtml, 'Source and production index pages should remain synchronized after build.');
 

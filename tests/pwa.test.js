@@ -27,7 +27,8 @@ assert(fs.existsSync(path.join(distRoot, 'icons', 'apple-touch-icon.png')), 'iOS
 
 // Every public page links the manifest and loads pwa.js once, after the shared scripts.
 const pageFiles = ['index.html', 'bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc', 'z-score',
-  'quick-reference', 'research', 'cannula-pressure-drop', 'circuit-pressure', 'priming-volume', 'unit-converter']
+  'quick-reference', 'research', 'cannula-pressure-drop', 'circuit-pressure', 'priming-volume', 'unit-converter',
+  'info', 'privacy', 'terms', 'contact']
   .map(entry => (entry.endsWith('.html') ? entry : `${entry}/index.html`))
   .concat(['research/template.html']);
 for (const file of pageFiles) {
@@ -93,7 +94,7 @@ for (const match of redirects.matchAll(/^(\/[^\s*]*)\s+(\/\S*)\s+301$/gm)) {
 }
 
 // Offline lookups: exact page, redirect alias, missing slash, rewrite to home; marked as the saved copy.
-const cachedPages = new Map(['/', '/gdp/', '/z-score/', '/bsa/'].map(route => [`https://perfusiontools.com${route}`, route]));
+const cachedPages = new Map(['/', '/gdp/', '/z-score/', '/bsa/', '/info/', '/privacy/'].map(route => [`https://perfusiontools.com${route}`, route]));
 const cachedDocument = route => `<!doctype html><html><head>\n<title>${route}</title></head><body><header>${route}</header></body></html>`;
 const fakeCache = { match: async key => {
   if (cachedPages.has(key)) return new Response(cachedDocument(cachedPages.get(key)));
@@ -175,7 +176,9 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(sentEvents)), [
   assert.strictEqual(await offlineBody('/do2i/', 'navigate'), '/gdp/', 'Legacy /do2i bookmark must open the GDP calculator offline.');
   assert.strictEqual(await offlineBody('/phn-echo', 'navigate'), '/z-score/', 'Legacy /phn-echo must open the Z-score calculator offline.');
   assert.strictEqual(await offlineBody('/bsa', 'navigate'), '/bsa/', 'Missing trailing slash must still match.');
-  assert.strictEqual(await offlineBody('/privacy/', 'navigate'), '/', 'Rewritten routes fall back to the home document.');
+  assert.strictEqual(await offlineBody('/unknown-page/', 'navigate'), '/', 'Uncached navigations fall back to the home document.');
+  assert.strictEqual(await offlineBody('/privacy/', 'navigate'), '/privacy/', 'Standalone informational pages open their own offline copy.');
+  assert.strictEqual(await offlineBody('/faq', 'navigate'), '/info/', 'Legacy /faq must open the About page offline.');
   assert.strictEqual(await offlineBody('/gdp/?from=bookmark', 'navigate'), '/gdp/', 'Query strings must not break offline lookup.');
   const cachedScript = await swSandbox.matchOffline({ url: 'https://perfusiontools.com/main.js', mode: 'no-cors' });
   assert.strictEqual(await cachedScript.text(), '// main', 'Scripts must be served unmodified from the offline copy.');
