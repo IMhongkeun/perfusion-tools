@@ -106,4 +106,36 @@ function assertShows(section, text, label) {
   assertShows(section, `A 28 Fr cannula is ${(28 / 3).toFixed(2)} mm across the outside`, '28 Fr in mm');
 }
 
+// --- Cannula Pressure Drop: EOPA Arterial (non-3D) 20 Fr vs 22 Fr at 4.0 L/min ---
+{
+  const html = read('cannula-pressure-drop/index.html');
+  assert.strictEqual(read('dist/cannula-pressure-drop/index.html'), html, 'Cannula source and dist must match.');
+  const section = workedExampleSection(html, 'Worked example: EOPA 20 Fr vs 22 Fr at the same flow');
+  const dataset = JSON.parse(read('data/cannula-pressure-drop.json'));
+  const cannulaContext = {};
+  vm.createContext(cannulaContext);
+  vm.runInContext(`const PRESSURE_DROP_EXACT_FLOW_TOLERANCE = 1e-6;
+${['getValidPressureDropPoints', 'findExactPressureDropPoint', 'interpolatePressureDrop'].map(functionSource).join('\n')}
+this.interpolatePressureDrop = interpolatePressureDrop;`, cannulaContext);
+  const targetFlow = 4.0;
+  const results = {};
+  for (const size of ['20 Fr', '22 Fr']) {
+    const entry = dataset.items.find(item => item.manufacturer === 'Medtronic' && item.model === 'EOPA Arterial Cannulae' && item.size === size);
+    assert(entry, `EOPA Arterial ${size} must exist`);
+    const points = entry.points.slice().sort((a, b) => a.flow - b.flow);
+    const rightIndex = points.findIndex(point => point.flow > targetFlow);
+    const left = points[rightIndex - 1];
+    const right = points[rightIndex];
+    const result = cannulaContext.interpolatePressureDrop(points, targetFlow);
+    assert.strictEqual(result.state, 'interpolated', `${size} at 4.0 L/min is interpolated, not a digitized point`);
+    const ratio = (targetFlow - left.flow) / (right.flow - left.flow);
+    assertShows(section, `Digitized points: ${left.flow.toFixed(2)} L/min → ${left.pressureDrop.toFixed(1)} mmHg; ${right.flow.toFixed(2)} L/min → ${right.pressureDrop.toFixed(1)} mmHg`, `${size} bracketing points`);
+    assertShows(section, `× ${ratio.toFixed(2)} = ${result.value.toFixed(1)} mmHg (interpolated)`, `${size} interpolation`);
+    results[size] = result.value;
+  }
+  assertShows(section, `Difference = ${results['20 Fr'].toFixed(1)} − ${results['22 Fr'].toFixed(1)} = ${(results['20 Fr'] - results['22 Fr']).toFixed(1)} mmHg`, 'Difference');
+  assertShows(section, `≈ ${(results['20 Fr'] / results['22 Fr']).toFixed(1)}`, 'Ratio');
+  assert(section.includes('href="/circuit-pressure/"'), 'The example links to Circuit Pressure & Drainage.');
+}
+
 console.log('All worked-example tests passed.');

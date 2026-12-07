@@ -483,7 +483,7 @@
               <h2 id="about-quality-heading" class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-normal">How calculations are sourced and checked</h2>
               <ul class="list-disc pl-5 space-y-1">
                 <li>Clinical formulas and coefficients come from published sources, which are cited on the calculator pages together with the formula itself.</li>
-                <li>Device data are taken from manufacturer instructions for use or product information. Cannula pressure–flow curves are digitized from manufacturer charts, values between data points use linear interpolation only, and flows outside the published range are reported as out of range rather than extrapolated or smoothed.</li>
+                <li>Device data are taken from manufacturer instructions for use or product information. Cannula pressure–flow curves are digitized from manufacturer charts, values between data points use linear interpolation only, and flows outside the digitized range are reported as out of range rather than extrapolated or smoothed, apart from a marked estimate of at most 0.05 L/min up to a verified chart endpoint.</li>
                 <li>Units and known limitations are shown with each calculator, and several calculators include step-by-step worked examples.</li>
                 <li>Changes are checked against an automated regression test suite before release.</li>
                 <li>Calculations run in your browser; calculator inputs and results are not sent to analytics services.</li>
