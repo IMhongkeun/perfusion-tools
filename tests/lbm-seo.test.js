@@ -20,7 +20,7 @@ const visibleText = stripTags(lbmHtml);
 const expectedTitle = 'Lean Body Mass (LBM) Calculator | Boer & Hume Formulas';
 const expectedTitleHtml = 'Lean Body Mass (LBM) Calculator | Boer &amp; Hume Formulas';
 const expectedDescription = 'Calculate lean body mass from height, weight, and sex using Boer and Hume formulas. Compare estimates and review dosing-weight and clinical context.';
-const expectedModifiedDate = '2026-10-04';
+const expectedModifiedDate = '2026-12-07';
 
 assert(lbmHtml.includes(`<title>${expectedTitleHtml}</title>`), 'LBM page title should exactly match the requested SERP title.');
 assert(lbmHtml.includes(`<meta name="description" content="${expectedDescription}" />`), 'LBM meta description should exactly match the requested SERP description.');

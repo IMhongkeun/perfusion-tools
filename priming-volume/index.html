@@ -351,7 +351,7 @@
     window.applyRouteMeta = applyRouteMeta;
     window.addEventListener('load', () => applyRouteMeta('/priming-volume'));
   </script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/priming-volume#webpage","url":"https://perfusiontools.com/priming-volume/","name":"CPB Priming Volume Calculator – Perfusion Tools","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass circuit priming volume planning"},"dateModified":"2026-06-08"},{"@type":"WebApplication","@id":"https://perfusiontools.com/priming-volume#app","name":"CPB Priming Volume Calculator","url":"https://perfusiontools.com/priming-volume/","applicationCategory":"MedicalApplication","operatingSystem":"Any","isPartOf":{"@id":"https://perfusiontools.com/priming-volume#webpage"},"publisher":{"@id":"https://perfusiontools.com/#organization"}},{"@type":"BreadcrumbList","@id":"https://perfusiontools.com/priming-volume#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://perfusiontools.com/"},{"@type":"ListItem","position":2,"name":"Priming Volume Calculator","item":"https://perfusiontools.com/priming-volume/"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/priming-volume#webpage","url":"https://perfusiontools.com/priming-volume/","name":"CPB Priming Volume Calculator – Perfusion Tools","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass circuit priming volume planning"},"dateModified":"2026-12-07"},{"@type":"WebApplication","@id":"https://perfusiontools.com/priming-volume#app","name":"CPB Priming Volume Calculator","url":"https://perfusiontools.com/priming-volume/","applicationCategory":"MedicalApplication","operatingSystem":"Any","isPartOf":{"@id":"https://perfusiontools.com/priming-volume#webpage"},"publisher":{"@id":"https://perfusiontools.com/#organization"}},{"@type":"BreadcrumbList","@id":"https://perfusiontools.com/priming-volume#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://perfusiontools.com/"},{"@type":"ListItem","position":2,"name":"Priming Volume Calculator","item":"https://perfusiontools.com/priming-volume/"}]}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
 </head>
@@ -581,6 +581,62 @@
                 <li>Oxygenator preset values are added as manufacturer-reported or product-information-based prime volumes and remain editable by the user.</li>
               </ul>
             </div>
+
+            <section class="calculator-lower-section">
+              <h2 class="calculator-lower-title">Worked example: tubing and oxygenator prime</h2>
+              <div class="calculator-lower-panel">
+                <p>This example uses illustrative lengths, not a recommended circuit: one 200 cm length of 1/2" tubing, one 200 cm length of 3/8" tubing, and the Medtronic Affinity Fusion oxygenator preset (260 mL). The estimated total is 655.9 mL.</p>
+                <div>
+                  <h3 class="calculator-lower-subheading">Step 1 — 1/2" tubing, 200 cm</h3>
+                  <div class="calculator-formula-block">
+                    <p>Length = 200 cm = 2.00 m</p>
+                    <p>V = (π / 4) × 12.7² × 2.00 × 1</p>
+                    <p>V = 126.68 mL/m × 2.00 m</p>
+                    <p>V = 253.4 mL</p>
+                  </div>
+                </div>
+                <div>
+                  <h3 class="calculator-lower-subheading">Step 2 — 3/8" tubing, 200 cm</h3>
+                  <div class="calculator-formula-block">
+                    <p>V = (π / 4) × 9.525² × 2.00 × 1</p>
+                    <p>V = 71.26 mL/m × 2.00 m</p>
+                    <p>V = 142.5 mL</p>
+                  </div>
+                </div>
+                <div>
+                  <h3 class="calculator-lower-subheading">Step 3 — Add the oxygenator</h3>
+                  <div class="calculator-formula-block">
+                    <p>Tubing subtotal = 253.4 + 142.5 = 395.9 mL</p>
+                    <p>Oxygenator subtotal = 260 mL</p>
+                    <p>Total estimated prime volume = 655.9 mL</p>
+                  </div>
+                </div>
+                <p><strong class="text-primary-900 dark:text-white">Square-law check:</strong> Volume scales with the square of the internal diameter. 1/2" tubing holds (0.5 ÷ 0.375)² ≈ 1.78 times the volume of 3/8" tubing per metre, so trimming 10 cm of 1/2" tubing removes about 12.7 mL, while 10 cm of 3/8" tubing removes about 7.1 mL.</p>
+                <p>The total above does not include the reservoir fill level, a separate arterial filter, connectors, or the other excluded components listed under Methodology. Add those separately before using the volume in the <a href="/predicted-hct/" class="text-accent-600 hover:underline dark:text-accent-400">CPB hemodilution calculator</a>, and confirm oxygenator values against the current IFU.</p>
+              </div>
+            </section>
+
+            <section class="calculator-lower-section">
+              <h2 class="calculator-lower-title">Volume per length by tubing size</h2>
+              <div class="calculator-lower-panel">
+                <p>Calculated with V(mL) = (π / 4) × ID(mm)² × Length(m). Values are nominal internal-diameter volumes; actual tubing dimensions can differ slightly by manufacturer and material.</p>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead>
+                      <tr class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th class="py-1.5 pr-4 font-semibold">Tube ID</th><th class="py-1.5 pr-4 font-semibold">ID (mm)</th><th class="py-1.5 pr-4 font-semibold">mL per metre</th><th class="py-1.5 font-semibold">mL per 10 cm</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">1/2"</td><td class="py-1.5 pr-4">12.7</td><td class="py-1.5 pr-4">126.68</td><td class="py-1.5">12.67</td></tr>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">3/8"</td><td class="py-1.5 pr-4">9.525</td><td class="py-1.5 pr-4">71.26</td><td class="py-1.5">7.13</td></tr>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">1/4"</td><td class="py-1.5 pr-4">6.35</td><td class="py-1.5 pr-4">31.67</td><td class="py-1.5">3.17</td></tr>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">3/16"</td><td class="py-1.5 pr-4">4.7625</td><td class="py-1.5 pr-4">17.81</td><td class="py-1.5">1.78</td></tr>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">3/32"</td><td class="py-1.5 pr-4">2.38125</td><td class="py-1.5 pr-4">4.45</td><td class="py-1.5">0.45</td></tr>
+                      <tr class="border-t border-slate-200 dark:border-primary-800"><td class="py-1.5 pr-4 font-medium text-primary-900 dark:text-white">1/16"</td><td class="py-1.5 pr-4">1.5875</td><td class="py-1.5 pr-4">1.98</td><td class="py-1.5">0.20</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
 
             <section class="calculator-lower-section">
               <h2 class="calculator-lower-title">Methodology &amp; limitations</h2>
