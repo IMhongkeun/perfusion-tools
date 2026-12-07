@@ -16,6 +16,9 @@ const manifest = JSON.parse(manifestSource);
 assert.strictEqual(manifest.start_url, '/', 'App should open on the home page.');
 assert.strictEqual(manifest.scope, '/', 'App scope must cover every calculator route.');
 assert.strictEqual(manifest.display, 'standalone', 'Installed app should open without browser chrome.');
+// Chrome on Android treats "any" as full-sensor rotation and ignores the phone's rotation lock;
+// leaving orientation unset lets the installed app follow the user's own rotation setting.
+assert(!('orientation' in manifest), 'Manifest must not force an orientation; the app should follow the device rotation setting.');
 assert(manifest.name && manifest.short_name, 'Manifest needs name and short_name.');
 const iconSizes = manifest.icons.map(icon => icon.sizes);
 assert(iconSizes.includes('192x192') && iconSizes.includes('512x512'), 'Chromium install requires 192px and 512px icons.');
