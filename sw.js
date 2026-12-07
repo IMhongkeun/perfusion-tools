@@ -69,8 +69,7 @@ const offlineCopyMarker = '<meta name="perfusiontools-offline-copy" content="1" 
 const offlineRedirectAliases = Object.freeze({
   '/do2i': '/gdp/',
   '/home': '/',
-  '/faq': '/',
-  '/info': '/',
+  '/faq': '/info/',
   '/time': '/timecalc/',
   '/phn-echo': '/z-score/',
   '/ph-echo': '/z-score/'
@@ -154,7 +153,7 @@ async function findOffline(cache, request) {
   // /bsa and /bsa/ are the same page (see _redirects).
   const withSlash = await cache.match(`${url.origin}${pathWithoutSlash}/`);
   if (withSlash) return withSlash;
-  // /privacy/, /terms/, /contact/ and other rewrites are served by the home document.
+  // Any other uncached navigation falls back to the home document.
   return cache.match(`${url.origin}/`);
 }
 

@@ -144,9 +144,10 @@ const key = 'perfusiontools_recent_calculators';
   assert.strictEqual(api.HOME_COPY.all, 'All calculators');
   assert(api.CALCULATOR_REGISTRY.every(item => typeof item.title === 'string' && typeof item.description === 'string'), 'registry uses direct English fields');
   for (const item of api.CALCULATOR_REGISTRY) assert(html.includes(`href="${item.path}"`) || source.includes(`path: '${item.path}'`), `${item.path} is available`);
-  assert(/recently used feature stores only up to three calculator routes/i.test(html));
-  assert(/does not store patient inputs, calculation results, patient identifiers/i.test(html));
-  assert(/Clear recent/.test(html), 'English clear instructions exist');
+  const privacyHtml = fs.readFileSync(path.join(root, 'privacy', 'index.html'), 'utf8');
+  assert(/recently used feature stores only up to three calculator routes/i.test(privacyHtml));
+  assert(/does not store patient inputs, calculation results, patient identifiers/i.test(privacyHtml));
+  assert(/Clear recent/.test(privacyHtml), 'English clear instructions exist');
   assert(!/[가-힣]/.test(html) && !/[가-힣]/.test(JSON.stringify(api.HOME_COPY)), 'visible Home copy remains English');
   assert(api.CALCULATOR_REGISTRY.every(item => !/[가-힣]/.test(item.title + item.description)),
     'Korean search aliases must not translate visible calculator titles or descriptions');
@@ -353,6 +354,35 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
   assert.strictEqual(harness.document.activeElement, null);
   assert.strictEqual(storage.getSetCount(), writesBefore, 'Search must not persist query text.');
   assert.deepStrictEqual(Array.from(storage.values.entries()), valuesBefore, 'Search preserves favorites and recent routes.');
+}
+
+{
+  // The Home directory is also written into index.html as static HTML (scripts/render-home-directory.js)
+  // so it is readable without JavaScript; it must match the registry and the runtime row markup.
+  const { renderHomeDirectoryHtml, loadHomeDirectoryData, renderCalculatorRow } = require('../scripts/render-home-directory');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.strictEqual(renderHomeDirectoryHtml(html, source), html, 'Static Home directory must match main.js; run npm run build.');
+  assert.strictEqual(fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8'), html, 'Source and dist Home must stay synchronized.');
+
+  const data = loadHomeDirectoryData(source);
+  const featured = html.slice(html.indexOf('<!-- STATIC_FEATURED_CALCULATORS_START -->'), html.indexOf('<!-- STATIC_FEATURED_CALCULATORS_END -->'));
+  const directory = html.slice(html.indexOf('<!-- STATIC_CALCULATOR_DIRECTORY_START -->'), html.indexOf('<!-- STATIC_CALCULATOR_DIRECTORY_END -->'));
+  assert.strictEqual((featured.match(/<li>/g) || []).length, data.FEATURED_CALCULATOR_ROUTES.length, 'Every featured calculator is rendered statically.');
+  assert.strictEqual((directory.match(/<li>/g) || []).length, data.CALCULATOR_REGISTRY.length, 'Every registry calculator is rendered statically.');
+  for (const calculator of data.CALCULATOR_REGISTRY) {
+    assert(directory.includes(`href="${calculator.path}"`), `${calculator.path} is listed in the static directory.`);
+  }
+
+  // Runtime rows come from createCalculatorRow(); the static row's inner markup must be the same template.
+  const templateMatch = source.match(/link\.innerHTML = `([^`]+)`;/);
+  assert(templateMatch, 'createCalculatorRow() template should be readable.');
+  const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  for (const calculator of data.CALCULATOR_REGISTRY) {
+    const runtimeInner = templateMatch[1].replace(/\$\{calculator\.(\w+)\}/g, (_, field) => escapeHtml(calculator[field]));
+    const staticRow = renderCalculatorRow(calculator);
+    assert.strictEqual(staticRow.slice(staticRow.indexOf('>') + 1, -'</a>'.length), runtimeInner, `${calculator.path} static row matches the runtime row.`);
+  }
+  assert(source.includes("link.className = 'calculator-directory-row';") && source.includes("link.dataset.route = '';"), 'Runtime row attributes match the static row.');
 }
 
 console.log('All recent calculator and home search tests passed.');

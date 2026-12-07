@@ -7,15 +7,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { generateSitemap } = require('../generate-sitemap');
 const { generateResearch } = require('./generate-research');
+const { renderHomeDirectory } = require('./render-home-directory');
 const root = path.resolve(__dirname, '..');
 const researchPages = generateResearch(root);
+// Home calculator directory is written into index.html before it is copied to dist.
+renderHomeDirectory(root);
 const output = path.join(root, 'dist');
 if (path.dirname(output) !== root || path.basename(output) !== 'dist') {
   throw new Error('Build output must remain the repository dist directory.');
 }
 fs.rmSync(output, { recursive: true, force: true });
 const pages = ['bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc',
-  'z-score', 'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter', 'circuit-pressure', 'admin/feedback'];
+  'z-score', 'quick-reference', 'research', 'cannula-pressure-drop', 'priming-volume', 'unit-converter', 'circuit-pressure',
+  'info', 'privacy', 'terms', 'contact', 'admin/feedback'];
 const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
 for (const file of ['index.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',

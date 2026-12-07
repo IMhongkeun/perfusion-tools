@@ -36,27 +36,41 @@ assert(footerClasses.includes('mt-auto'), 'The footer should consume remaining s
 assert(!footerClasses.includes('mt-10'), 'The footer should not add an extra fixed margin below a flex-filled short page.');
 assert(!footerClasses.some(className => /^(fixed|sticky|absolute|bottom-)/.test(className)), 'The footer must remain in normal document flow.');
 
-for (const viewId of ['view-privacy', 'view-terms', 'view-contact']) {
-  assert(sourceHtml.includes(`id="${viewId}"`), `${viewId} should remain in the shared page shell.`);
+// Privacy, Terms and Contact are standalone static pages; each renders its card statically.
+const informationalPages = { 'view-privacy': 'privacy', 'view-terms': 'terms', 'view-contact': 'contact' };
+const pageHtmlByView = {};
+for (const [viewId, page] of Object.entries(informationalPages)) {
+  const pageHtml = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+  pageHtmlByView[viewId] = pageHtml;
+  assert(!sourceHtml.includes(`id="${viewId}"`), `${viewId} should no longer be duplicated in the home document.`);
+  assert(pageHtml.includes(`id="${viewId}"`), `${viewId} should exist on /${page}/.`);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'dist', page, 'index.html'), 'utf8'), pageHtml, `/${page}/ source and dist should match.`);
+  const pageFooter = pageHtml.match(/<footer class="([^"]+)"/);
+  assert(pageFooter && pageFooter[1].split(/\s+/).includes('mt-auto'), `/${page}/ footer should consume remaining space after short content.`);
 }
 
 const informationalCardClasses = ['p-6', 'bg-white', 'dark:bg-primary-900', 'rounded-2xl', 'shadow-card', 'border', 'border-slate-200', 'dark:border-primary-800'];
-for (const viewId of ['view-privacy', 'view-terms', 'view-contact']) {
-  const viewClasses = getClasses(new RegExp(`<section id="${viewId}" class="([^"]+)"`), `${viewId} should expose its section classes.`);
+for (const [viewId, pageHtml] of Object.entries(pageHtmlByView)) {
+  const match = pageHtml.match(new RegExp(`<section id="${viewId}" class="([^"]+)"`));
+  assert(match, `${viewId} should expose its section classes.`);
+  const viewClasses = match[1].split(/\s+/);
+  assert(!viewClasses.includes('hidden'), `${viewId} should be visible without JavaScript.`);
   informationalCardClasses.forEach(className => {
     assert(viewClasses.includes(className), `${viewId} should apply the shared ${className} card primitive directly to its section.`);
   });
 }
 
-const contactSectionStart = sourceHtml.match(/<section id="view-contact" class="([^"]+)">\s*([\s\S]{0,300})/);
+const contactHtml = pageHtmlByView['view-contact'];
+const contactSectionStart = contactHtml.match(/<section id="view-contact" class="([^"]+)">\s*([\s\S]{0,300})/);
 assert(contactSectionStart, 'Contact section should remain present.');
 assert(!contactSectionStart[2].startsWith('<div class="bg-white'), 'Contact should not retain a redundant nested card wrapper.');
 assert(!contactSectionStart[1].split(/\s+/).some(className => className.startsWith('max-w-') || /^(w-|mx-|ml-|mr-)/.test(className)), 'Contact should not add a view-specific width or horizontal positioning constraint.');
 assert(contactSectionStart[1].includes('flex') && contactSectionStart[1].includes('flex-col') && contactSectionStart[1].includes('gap-4'), 'Contact should preserve its internal vertical spacing on the section.');
-assert(sourceHtml.includes('href="mailto:admin@perfusiontools.com">admin@perfusiontools.com</a>'), 'Contact email and mailto behavior should remain unchanged.');
-assert(sourceHtml.includes('id="contact-copy"') && sourceHtml.includes('<span>Copy Address</span>'), 'Contact Copy Address control should remain present.');
+assert(contactHtml.includes('href="mailto:admin@perfusiontools.com">admin@perfusiontools.com</a>'), 'Contact email and mailto behavior should remain unchanged.');
+assert(contactHtml.includes('id="contact-copy"') && contactHtml.includes('<span>Copy Address</span>'), 'Contact Copy Address control should remain present.');
+assert(contactHtml.includes('<script src="/main.js"></script>'), 'Contact page should load main.js so Copy Address stays wired.');
 assert(mainJs.includes("else if (path.includes('contact')) { showSection('view-contact'); key = 'contact'; }"), 'Contact routing should remain wired.');
-assert(sourceHtml.includes('>Privacy Policy</h2>') && sourceHtml.includes('>Terms of Use</h2>'), 'Privacy and Terms content should remain present.');
+assert(pageHtmlByView['view-privacy'].includes('>Privacy Policy</h1>') && pageHtmlByView['view-terms'].includes('>Terms of Use</h1>'), 'Privacy and Terms content should remain present.');
 assert.strictEqual(sourceHtml, distHtml, 'Source and production index pages should remain synchronized after build.');
 
 console.log('All informational page layout tests passed.');

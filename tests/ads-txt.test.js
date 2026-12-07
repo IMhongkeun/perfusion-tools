@@ -69,8 +69,9 @@ function checkRuntimeAssets(directory, requireMetadata) {
 checkRuntimeAssets(repoRoot, true);
 checkRuntimeAssets(path.join(repoRoot, 'dist'), true);
 
-const privacyHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
-const privacySection = privacyHtml.slice(privacyHtml.indexOf('id="view-privacy"'), privacyHtml.indexOf('id="view-terms"'));
+const privacyHtml = fs.readFileSync(path.join(repoRoot, 'privacy', 'index.html'), 'utf8');
+const privacySection = privacyHtml.slice(privacyHtml.indexOf('id="view-privacy"'), privacyHtml.indexOf('</main>'));
+assert(privacySection.includes('>Privacy Policy</h1>'), 'Standalone privacy page must render the policy content statically.');
 assert(privacySection.includes('We do not load AdSense advertising scripts'), 'Privacy policy must describe the current inactive advertising state.');
 assert(privacySection.includes('Google Analytics 4 and Microsoft Clarity'), 'Privacy policy must disclose existing analytics separately from advertising.');
 assert(privacySection.includes('does not currently provide an on-site cookie consent manager'), 'Privacy policy must not imply a consent manager already exists.');

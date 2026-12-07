@@ -10394,7 +10394,16 @@ window.addEventListener('DOMContentLoaded', () => {
           '/cannula-pressure-drop',
           '/circuit-pressure',
           '/priming-volume',
-          '/unit-converter'
+          '/unit-converter',
+          // About, Privacy, Terms and Contact are standalone static pages.
+          '/info/',
+          '/privacy/',
+          '/terms/',
+          '/contact/',
+          '/info',
+          '/privacy',
+          '/terms',
+          '/contact'
         ]);
         if (standaloneRoutes.has(href)) {
           return;

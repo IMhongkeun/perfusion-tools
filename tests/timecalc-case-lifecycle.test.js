@@ -118,10 +118,10 @@ function run() {
   assert(mainJs.includes("Previous case data is old. Continue previous timers or start a new case?"), 'stale prompt should call out old case data');
   assert(mainJs.includes('pendingTimeCaseIsStale = Date.now() - (caseData.lastUpdatedAtEpoch || 0) > TIME_CASE_STALE_MS'), 'stale detection should use lastUpdatedAtEpoch');
   assert(packageJson.includes('tests/timecalc-case-lifecycle.test.js'), 'test script should include case lifecycle regression test');
-  const homeHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+  const privacyHtml = fs.readFileSync(path.join(repoRoot, 'privacy', 'index.html'), 'utf8');
   assert(timecalcHtml.includes('Do not enter patient identifiers. Live timer data is stored only in this browser'), 'timecalc Live mode notice should warn against patient identifiers and explain local browser storage');
-  assert(homeHtml.includes('Timecalc Live timer/case data and Transplant case times are stored locally in this browser'), 'privacy copy should explain Live and Transplant local persistence');
-  assert(homeHtml.includes('Use New case / Clear all to remove stored case data.'), 'privacy copy should explain clear path');
+  assert(privacyHtml.includes('Timecalc Live timer/case data and Transplant case times are stored locally in this browser'), 'privacy copy should explain Live and Transplant local persistence');
+  assert(privacyHtml.includes('Use New case / Clear all to remove stored case data.'), 'privacy copy should explain clear path');
 
   console.log('All timecalc case lifecycle tests passed.');
 }

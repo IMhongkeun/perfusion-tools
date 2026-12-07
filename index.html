@@ -456,38 +456,6 @@
         description: "Read CPB and ECMO circuit pressures with flow at identified measurement sites: arterial line pressure, venous return, ECMO drainage, and oxygenator ΔP, with guideline sources.",
         headingDescription: "Read pressures and flow together, at clearly identified measurement sites.",
         canonicalPath: "/circuit-pressure/"
-      },
-      "/info": {
-        title: "About Us – Perfusion Tools",
-        h1: "About Us",
-        description: "About Perfusion Tools, a collection of perfusion calculators for ECMO and CPB clinicians.",
-        headingDescription: "Learn about the mission behind Perfusion Tools and how to reach us.",
-        canonicalPath: "/",
-        robots: "noindex,follow"
-      },
-      "/privacy": {
-        title: "Privacy Policy — Perfusion Tools",
-        h1: "Privacy Policy",
-        description: "Learn how Perfusion Tools handles browser-based calculations without storing personal data.",
-        headingDescription: "Understand how your inputs stay on-device and private.",
-        canonicalPath: "/privacy/",
-        robots: "noindex,follow"
-      },
-      "/terms": {
-        title: "Terms of Service — Perfusion Tools",
-        h1: "Terms of Service",
-        description: "Understand the usage terms and disclaimers for the Perfusion Tools calculators.",
-        headingDescription: "Review the educational-use terms for these calculators.",
-        canonicalPath: "/terms/",
-        robots: "noindex,follow"
-      },
-      "/contact": {
-        title: "Contact — Perfusion Tools",
-        h1: "Contact",
-        description: "Get in touch with Perfusion Tools with questions or feedback about CPB calculators.",
-        headingDescription: "Reach out with questions or feedback about Perfusion Tools.",
-        canonicalPath: "/contact/",
-        robots: "noindex,follow"
       }
     };
 
@@ -682,7 +650,14 @@
 
         <section class="pt-home-section pt-quick-section" aria-labelledby="featured-tools-heading">
           <div class="pt-section-heading"><div><p class="pt-eyebrow">One tap to your tools</p><h2 id="featured-tools-heading" tabindex="-1" class="pt-section-title">Featured Calculators</h2></div><p class="pt-description">Open any calculator in one tap.</p></div>
-          <ul id="featured-calculator-list" class="pt-featured-grid"></ul>
+          <ul id="featured-calculator-list" class="pt-featured-grid">
+            <!-- STATIC_FEATURED_CALCULATORS_START -->
+            <li><a href="/bsa/" data-route="" class="calculator-directory-row pt-tool-card"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">BSA</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">BSA Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Body surface area for indexed perfusion planning.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+            <li><a href="/gdp/" data-route="" class="calculator-directory-row pt-tool-card"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">O₂</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">DO₂i / GDP Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Indexed oxygen delivery and target pump flow.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+            <li><a href="/predicted-hct/" data-route="" class="calculator-directory-row pt-tool-card"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">Hct</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Predicted Hematocrit</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Estimated hematocrit after CPB priming.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+            <li><a href="/cannula-pressure-drop/" data-route="" class="calculator-directory-row pt-tool-card"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">ΔP</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Cannula Pressure Drop</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Explore 224 manufacturer cannula pressure and flow datasets.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+            <!-- STATIC_FEATURED_CALCULATORS_END -->
+          </ul>
         </section>
 
         <section id="recent-calculators" class="hidden pt-home-section pt-recent-section" aria-labelledby="recent-calculators-heading">
@@ -695,8 +670,53 @@
 
         <section class="pt-home-section" aria-labelledby="all-calculators-heading">
           <div class="pt-section-heading"><div><p class="pt-eyebrow">Browse the collection</p><h2 id="all-calculators-heading" tabindex="-1" class="pt-section-title">All calculators</h2></div><p class="pt-description">Browse calculators by workflow.</p></div>
-          <div id="calculator-category-list" class="space-y-5"></div>
-          <noscript><p class="pt-description">JavaScript is required to display the calculator directory. Calculator pages remain available from the navigation. Cannula Pressure Drop provides 224 datasets, including Getinge / Maquet (26 datasets), Avalon Elite dual-lumen, and jugular venous coverage.</p></noscript>
+          <div id="calculator-category-list" class="space-y-5">
+            <!-- STATIC_CALCULATOR_DIRECTORY_START -->
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-flow">Flow &amp; Oxygenation</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-flow">
+                <li><a href="/gdp/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">O₂</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">DO₂i / GDP Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Indexed oxygen delivery and target pump flow.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/bsa/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">BSA</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">BSA Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Body surface area for indexed perfusion planning.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/lbm/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">LBM</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Lean Body Mass Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Lean body mass and dosing weight references.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-blood">Blood, Hemodilution &amp; Volume</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-blood">
+                <li><a href="/predicted-hct/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">Hct</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Predicted Hematocrit</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Estimated hematocrit after CPB priming.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/priming-volume/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">mL</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Priming Volume Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Tubing prime volume from inner diameter and length.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-anticoagulation">Anticoagulation</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-anticoagulation">
+                <li><a href="/heparin/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">ACT</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Heparin Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Adult CPB heparin and protamine planning support.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-circuit">Cannula, Circuit &amp; ECMO</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-circuit">
+                <li><a href="/cannula-pressure-drop/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">ΔP</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Cannula Pressure Drop</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Explore 224 manufacturer cannula pressure and flow datasets.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/circuit-pressure/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">P</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Circuit Pressure &amp; Drainage</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Read CPB and ECMO circuit pressures with flow at identified sites.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/quick-reference/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">CPB</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Quick Reference</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Concise CPB and ECMO clinical reference tables.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-time">Time &amp; Conversion</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-time">
+                <li><a href="/timecalc/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">min</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Time Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Track bypass, aortic cross clamp, and case intervals.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+                <li><a href="/unit-converter/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">↔</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Unit Converter</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Convert perfusion pressure, flow, and blood gas units.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-pediatric">Pediatric</h3>
+              <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-pediatric">
+                <li><a href="/z-score/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">Z</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Pediatric Echo Z-score</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Published pediatric cardiac dimension references.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
+              </ul>
+            </section>
+            <!-- STATIC_CALCULATOR_DIRECTORY_END -->
+          </div>
+          <noscript><p class="pt-description">Search, favorites and recently used calculators require JavaScript; every calculator above remains available as a normal link. Cannula Pressure Drop provides 224 datasets, including Getinge / Maquet (26 datasets), Avalon Elite dual-lumen, and jugular venous coverage.</p></noscript>
         </section>
 
         <section class="pt-home-section pt-reference-panel" aria-labelledby="clinical-knowledge-heading">
@@ -748,146 +768,6 @@
 
       <section id="view-quick-reference" class="hidden animate-in fade-in duration-300">
         <div class="hidden" aria-hidden="true"></div>
-      </section>
-
-      <section id="view-info" class="hidden animate-in fade-in duration-300">
-        <div class="bg-white dark:bg-primary-900 rounded-2xl shadow-card dark:shadow-none border border-slate-200 dark:border-primary-800 overflow-hidden">
-          <div class="p-6 space-y-3 border-b border-slate-100 dark:border-primary-800 bg-slate-50/50 dark:bg-primary-800/30">
-            <p class="text-[11px] uppercase tracking-wider text-accent-500 font-semibold">About Perfusion Tools</p>
-            <h2 class="text-xl font-bold text-primary-900 dark:text-white">About Perfusion Tools</h2>
-            <p class="text-sm text-slate-600 dark:text-slate-300">PerfusionTools is an independent educational and clinical reference resource developed by a practicing clinical perfusionist based in South Korea, with a background in cardiac surgical intensive care.</p>
-          </div>
-          <div class="p-6 space-y-4 text-sm text-slate-700 dark:text-slate-300">
-            <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-              <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">What this project is</p>
-              <p>Our goal is to make perfusion-related research, clinical calculations, and technical references more accessible to the global perfusion community.</p>
-            </div>
-
-            <section id="editorial-methodology" class="scroll-mt-24 bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2" aria-labelledby="editorial-heading">
-              <h3 id="editorial-heading" class="font-semibold text-primary-900 dark:text-white">Research editorial methodology</h3>
-              <p><strong>PerfusionTools Editorial</strong><br>Practicing Clinical Perfusionist · South Korea</p>
-              <p>Research briefings are educational summaries of published research. Practical relevance is distinguished from clinical recommendations; findings do not automatically justify changes to clinical protocols.</p>
-              <p>AI-assisted workflows may be used for literature discovery, organization and drafting. Clinical usefulness scores are editorial relevance assessments, not validated evidence grades or formal evidence levels.</p>
-              <p>Source-review scope is shown as Abstract reviewed or Full text reviewed only when that scope is documented. Historical entries without a verifiable review record are not assigned a status retrospectively.</p>
-              <p>Readers should consult original publications, applicable guidelines and institutional protocols. These summaries do not claim independent peer review, clinical validation or institutional endorsement.</p>
-              <p><a href="/research/" class="text-accent-600 dark:text-accent-400 underline">Browse the weekly research archive</a></p>
-            </section>
-
-            <div class="grid md:grid-cols-2 gap-3">
-              <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-                <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Who it is for</p>
-                <p>Perfusionists, clinicians, and educational users who need quick, structured bedside calculation support.</p>
-              </div>
-              <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-                <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Why it was built</p>
-                <p>To improve speed, reduce repeated manual steps, and support more consistent communication and decision support across perfusion teams.</p>
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-              <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Design principles</p>
-              <div class="grid sm:grid-cols-2 gap-2">
-                <p class="rounded-lg border border-slate-200 dark:border-primary-800 px-3 py-2"><strong>Practical:</strong> Fast inputs and outputs for bedside use.</p>
-                <p class="rounded-lg border border-slate-200 dark:border-primary-800 px-3 py-2"><strong>Transparent:</strong> Visible formulas and assumptions.</p>
-                <p class="rounded-lg border border-slate-200 dark:border-primary-800 px-3 py-2"><strong>Consistent:</strong> Standardized outputs for team alignment.</p>
-                <p class="rounded-lg border border-slate-200 dark:border-primary-800 px-3 py-2"><strong>Clinician-centered:</strong> Built around real perfusion workflow needs.</p>
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-              <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Important limitations</p>
-              <ul class="list-disc pl-5 space-y-1">
-                <li>For trained clinicians and educational-reference use.</li>
-                <li>Not a medical device.</li>
-                <li>Not a substitute for institutional protocols.</li>
-                <li>Not a substitute for clinical judgment or direct patient monitoring.</li>
-              </ul>
-            </div>
-
-            <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-              <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Explore tools</p>
-              <div class="flex flex-wrap gap-2">
-                <a href="/gdp/" data-route class="px-3 py-2 rounded-lg bg-slate-100 text-primary-900 text-xs font-semibold hover:bg-slate-200 transition-colors dark:bg-primary-800 dark:text-slate-100 dark:hover:bg-primary-700">DO₂i / GDP Calculator</a>
-                <a href="/bsa/" data-route class="px-3 py-2 rounded-lg bg-slate-100 text-primary-900 text-xs font-semibold hover:bg-slate-200 transition-colors dark:bg-primary-800 dark:text-slate-100 dark:hover:bg-primary-700">BSA Calculator</a>
-                <a href="/predicted-hct/" data-route class="px-3 py-2 rounded-lg bg-slate-100 text-primary-900 text-xs font-semibold hover:bg-slate-200 transition-colors dark:bg-primary-800 dark:text-slate-100 dark:hover:bg-primary-700">Predicted Hct</a>
-                <a href="/z-score/" data-route class="px-3 py-2 rounded-lg bg-slate-100 text-primary-900 text-xs font-semibold hover:bg-slate-200 transition-colors dark:bg-primary-800 dark:text-slate-100 dark:hover:bg-primary-700">Pediatric Z-score</a>
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-primary-900 border border-slate-200 dark:border-primary-800 rounded-xl p-4 space-y-2">
-              <p class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Questions or Feedback</p>
-              <p>If you have suggestions, workflow feedback, or bug reports, please contact Perfusion Tools directly.</p>
-              <div class="flex flex-wrap gap-2">
-                <a href="/contact/" data-route class="px-4 py-2 rounded-lg bg-primary-900 text-white text-sm font-semibold hover:bg-primary-800 transition-colors dark:bg-accent-600 dark:hover:bg-accent-500">Contact</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-privacy" class="hidden p-6 bg-white dark:bg-primary-900 rounded-2xl shadow-card border border-slate-200 dark:border-primary-800 text-slate-700 dark:text-slate-300">
-        <h2 class="text-2xl font-bold text-primary-900 dark:text-white mb-4">Privacy Policy</h2>
-        <div class="prose prose-sm dark:prose-invert max-w-none">
-          <p>This site is a static calculator that runs in your browser. Calculator inputs and calculated results remain on-device and are not intentionally sent to the server through the calculators.</p>
-          <p>The current calculator pages do not display feedback prompts or send feedback submissions or prompt-interaction events. Any retained records from earlier feedback features may include the submitted rating, category, optional comment and email address, submission time, page path, calculator key, language, device type, app version, commit SHA when available, and a browser-generated visitor_id.</p>
-          <p>The earlier feedback feature used a visitor_id stored in localStorage for prompt frequency control, duplicate prevention, interaction-event measurement, and rate limiting. Existing records may remain available to the site administrator. The identifier is not a login identity. Legacy feedback endpoints remain available; if used, they can store the fields described above and prompt-interaction events. Calculation-issue messages may be forwarded to an operator notification service if configured.</p>
-          <p>Calculator inputs and results are not included in feedback payloads by the calculator code. Do not include patient-identifiable information in feedback or email.</p>
-          <p>Most calculator inputs are not saved. Timecalc Live timer/case data and Transplant case times are stored locally in this browser so they can be restored after refresh. This data is not sent to a server. Use New case / Clear all to remove stored case data.</p>
-          <section aria-labelledby="recent-storage-heading" class="mt-4">
-            <h3 id="recent-storage-heading" class="font-semibold text-primary-900 dark:text-white">Local preferences and recently used calculators</h3>
-            <p>PerfusionTools may store limited, non-identifying interface preferences locally in your browser. The recently used feature stores only up to three calculator routes needed to display recent tools; that history remains in this browser and is not transmitted to the PerfusionTools server for this feature. It does not store patient inputs, calculation results, patient identifiers, or free-text clinical information. Remove it with “Clear recent” on the home page or by clearing browser site data. Favorites store only selected calculator routes in this browser; they persist across visits here but do not automatically sync to another device. Clearing browser site data also removes favorites. To decide when to suggest installing the app, PerfusionTools keeps a count of visit days and calculator page views, plus the time you dismissed the suggestion, in this browser only. For offline use, a service worker keeps copies of the site’s pages and scripts on this device; it does not store calculator inputs or results. Do not enter patient identifiers into calculators.</p>
-          </section>
-          <p>Do not enter patient identifiers in calculator labels or notes. Do not store or print screenshots that contain protected health information (PHI) on shared systems.</p>
-          <section aria-labelledby="analytics-privacy-heading" class="mt-4">
-            <h3 id="analytics-privacy-heading" class="font-semibold text-primary-900 dark:text-white">Analytics and cookies</h3>
-            <p>PerfusionTools uses Google Analytics 4 and Microsoft Clarity to understand site usage and improve usability. These services may use cookies or similar identifiers and process page views, device and browser information, and interaction data. Clarity provides session recordings and heatmaps. Our custom calculator analytics events send only allowlisted calculator and mode identifiers, not input values, calculated results, clinical values, or free text.</p>
-            <p>Learn more in <a href="https://policies.google.com/technologies/partner-sites" class="text-accent-600 dark:text-accent-400 underline">How Google uses information from sites or apps that use its services</a> and the <a href="https://privacy.microsoft.com/privacystatement" class="text-accent-600 dark:text-accent-400 underline">Microsoft Privacy Statement</a>. You can manage or delete cookies and site storage in your browser settings; restricting storage may affect saved preferences and case restoration. This site does not currently provide an on-site cookie consent manager.</p>
-          </section>
-          <p>Hosting and delivery providers, including Cloudflare, process network request metadata such as IP addresses to deliver and protect the site. Cloudflare Web Analytics also collects page usage and performance metrics. These network and analytics processes are separate from the local calculator computations. Learn more in the <a href="https://www.cloudflare.com/privacypolicy/" class="text-accent-600 dark:text-accent-400 underline">Cloudflare Privacy Policy</a>.</p>
-          <section aria-labelledby="advertising-privacy-heading" class="mt-4">
-            <h3 id="advertising-privacy-heading" class="font-semibold text-primary-900 dark:text-white">Google AdSense preparation and future advertising</h3>
-            <p>PerfusionTools is preparing for Google AdSense site review. We currently publish an account verification meta tag and an ads.txt file only. We do not load AdSense advertising scripts, display ads, make AdSense advertising requests, or set AdSense advertising cookies. The verification tag and ads.txt file do not themselves load advertising code.</p>
-            <p>If advertising is introduced later, we plan to limit manual ad placement to the bottom of Weekly Research content. Clinical calculators will remain free of advertising scripts. Calculator inputs, results, patient-related information, and locally stored case data must not be sent to advertising services or used for advertising targeting.</p>
-            <p>When ads are enabled, third-party vendors, including Google, may use cookies to serve ads based on prior visits to this or other websites. Google's advertising cookies may allow Google and its partners to personalize ads across sites. Advertising may also involve web beacons, IP addresses, and other identifiers. Users can manage personalized advertising through <a href="https://myadcenter.google.com/" class="text-accent-600 dark:text-accent-400 underline">Google My Ad Center</a> or learn about participating third-party opt-outs at <a href="https://www.aboutads.info/choices/" class="text-accent-600 dark:text-accent-400 underline">YourAdChoices</a>. These controls do not replace consent where it is required.</p>
-            <p>Before enabling ads, we will update this policy to identify the advertising partners and actual data practices, and implement applicable notice, consent, refusal, and withdrawal controls. For personalized ads in the EEA, UK, and Switzerland, this includes a Google-certified consent management platform integrated with the IAB Transparency and Consent Framework. Advertising will remain disabled until the required controls and clinical-data isolation have been verified.</p>
-          </section>
-          <p>Privacy questions or data issues: <a href="mailto:admin@perfusiontools.com" class="text-accent-600 dark:text-accent-400 underline">admin@perfusiontools.com</a>.</p>
-          <p>Last updated: November 25, 2026.</p>
-        </div>
-      </section>
-      
-      <section id="view-terms" class="hidden p-6 bg-white dark:bg-primary-900 rounded-2xl shadow-card border border-slate-200 dark:border-primary-800 text-slate-700 dark:text-slate-300">
-        <h2 class="text-2xl font-bold text-primary-900 dark:text-white mb-4">Terms of Use</h2>
-        <div class="prose prose-sm dark:prose-invert max-w-none">
-          <p>This calculator is provided for educational use by healthcare professionals. It is not a medical device and does not replace clinical judgment or institutional protocols.</p>
-          <p>Always confirm calculations manually, correlate with patient data, and follow attending physician orders. Use of this tool is at your own risk.</p>
-          <p>No warranty is provided, express or implied. The developers are not liable for decisions or outcomes arising from use of the calculator.</p>
-          <p>By continuing to use this site, you agree to these terms. If you do not agree, please discontinue use.</p>
-        </div>
-      </section>
-
-      <section id="view-contact" class="hidden animate-in fade-in duration-300 p-6 bg-white dark:bg-primary-900 rounded-2xl shadow-card border border-slate-200 dark:border-primary-800 flex flex-col gap-4">
-          <div class="flex flex-col gap-2">
-            <h2 class="text-2xl font-bold text-primary-900 dark:text-white">Contact</h2>
-            <p class="text-sm text-slate-600 dark:text-slate-300">We value your feedback. For feature requests or bug reports, please contact us:</p>
-          </div>
-          <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-            <address class="not-italic text-lg font-semibold text-primary-900 dark:text-white flex items-center gap-2" aria-label="Contact email address">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12H8m8 0V8m0 4v4m4-10v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h12a2 2 0 012 2z" />
-              </svg>
-              <a id="contact-email" class="break-all hover:text-accent-500 transition-colors" href="mailto:admin@perfusiontools.com">admin@perfusiontools.com</a>
-            </address>
-            <div class="flex items-center gap-2">
-              <button id="contact-copy" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 text-sm font-medium text-primary-900 dark:text-white shadow-sm hover:border-accent-500 hover:text-accent-500 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-500">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16h8M8 12h8m-5 8h5a2 2 0 002-2V6a2 2 0 00-2-2h-5m-4 4H7a2 2 0 00-2 2v8a2 2 0 002 2h5a2 2 0 002-2v-1" />
-                </svg>
-                <span>Copy Address</span>
-              </button>
-            </div>
-          </div>
-          <div id="contact-toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-primary-900 text-white px-4 py-2 rounded-full shadow-lg text-sm opacity-0 translate-y-2 pointer-events-none transition-all duration-300 hidden">Copied!</div>
       </section>
 
     </main>
