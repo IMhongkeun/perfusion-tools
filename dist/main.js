@@ -706,6 +706,9 @@ function updateStandaloneBsa() {
   const metricInput = toMetricBsaInputs(hRaw, wRaw, bsaInputUnit);
   const h = metricInput.heightCm;
   const w = metricInput.weightKg;
+  const useImperialUnits = bsaInputUnit !== BSA_UNIT.metric;
+  showInputWarning('bsa_height-range-warning', getPlausibleRangeWarning('heightCm', h, { useImperialUnits }));
+  showInputWarning('bsa_weight-range-warning', getPlausibleRangeWarning('weightKg', w, { useImperialUnits }));
 
   const v = computeBSA(h, w, method);
   const resultEl = el('bsa-result');
@@ -2260,6 +2263,16 @@ function updateHeparinUI() {
   const primeHeparin = readOptionalNumber('hep2-prime-heparin') ?? 0;
   const customUfhReference = readOptionalNumber('hep2-custom-ufh');
   const enteredInitialUfhGiven = readOptionalNumber('hep2-initial-ufh-given');
+  // readOptionalNumber ignores negative values; tell the user instead of changing the total silently.
+  const isNegativeInput = (id) => {
+    const node = el(id);
+    if (!node || node.value === '') return false;
+    return parseFloat(node.value) < 0;
+  };
+  showInputWarning('hep2-initial-ufh-given-negative-warning', isNegativeInput('hep2-initial-ufh-given') ? 'Negative values are not used. The planned initial bolus is used instead.' : '');
+  showInputWarning('hep2-additional-ufh-negative-warning', isNegativeInput('hep2-additional-ufh') ? 'Negative values are not used. Calculated as 0 U.' : '');
+  showInputWarning('hep2-prime-heparin-negative-warning', isNegativeInput('hep2-prime-heparin') ? 'Negative values are not used. Calculated as 0 U.' : '');
+  showInputWarning('hep2-custom-ufh-negative-warning', isNegativeInput('hep2-custom-ufh') ? 'Negative values are not used. Enter a positive UFH reference.' : '');
   const protamineBasis = el('hep2-protamine-basis')?.value || 'total';
   const protamineMode = el('hep2-protamine-ratio-mode')?.value || '0.8';
   const protamineCustom = readOptionalNumber('hep2-protamine-ratio-custom');
@@ -2630,6 +2643,57 @@ function hasRequiredElements(ids) {
   return ids.every((id) => !!el(id));
 }
 
+// Plausible input ranges used only to warn about likely typos or unit mistakes.
+// These are NOT clinical limits: values outside a range are still calculated and shown.
+// The ranges are wide enough to include neonates because Predicted Hct supports neonatal patients.
+// Imperial display uses CM_PER_INCH and KG_PER_LB defined with the BSA unit helpers.
+const PLAUSIBLE_INPUT_RANGES = {
+  heightCm: { min: 45, max: 220, unit: 'cm' },
+  weightKg: { min: 2, max: 250, unit: 'kg' },
+  hemoglobinGdl: { min: 4, max: 20, unit: 'g/dL' },
+  hematocritPercent: { min: 12, max: 60, unit: '%' }
+};
+function formatPlausibleRangeText(rangeKey, useImperialUnits = false) {
+  const range = PLAUSIBLE_INPUT_RANGES[rangeKey];
+  if (!range) return '';
+  if (useImperialUnits && rangeKey === 'heightCm') {
+    return `about ${Math.round(range.min / CM_PER_INCH)}–${Math.round(range.max / CM_PER_INCH)} in`;
+  }
+  if (useImperialUnits && rangeKey === 'weightKg') {
+    return `about ${Math.round(range.min / KG_PER_LB)}–${Math.round(range.max / KG_PER_LB)} lb`;
+  }
+  const unitText = range.unit === '%' ? '%' : ` ${range.unit}`;
+  return `${range.min}–${range.max}${unitText}`;
+}
+
+// Returns a warning message when a positive value falls outside the plausible range, otherwise ''.
+// Blank, zero, and negative values are left to each calculator's required-field validation.
+// The value must be in the range's own unit (cm, kg, g/dL, %); useImperialUnits only changes the displayed range.
+function getPlausibleRangeWarning(rangeKey, value, { useImperialUnits = false } = {}) {
+  const range = PLAUSIBLE_INPUT_RANGES[rangeKey];
+  if (!range || !Number.isFinite(value) || value <= 0) return '';
+  if (value >= range.min && value <= range.max) return '';
+
+  let hint = 'Check for a typo or unit mistake.';
+  if (rangeKey === 'hemoglobinGdl' && value >= 40 && value <= 250) {
+    hint = 'This looks like g/L; this field uses g/dL.';
+  } else if (rangeKey === 'hematocritPercent' && value < 1) {
+    hint = 'Enter Hct as a percentage (for example 33, not 0.33).';
+  } else if (rangeKey === 'heightCm' && !useImperialUnits && value < 3) {
+    hint = 'This looks like meters; this field uses cm.';
+  }
+  return `Outside the expected range (${formatPlausibleRangeText(rangeKey, useImperialUnits)}). ${hint} The result is still shown.`;
+}
+
+function showInputWarning(warningId, message) {
+  const warningEl = el(warningId);
+  if (!warningEl) return;
+  warningEl.textContent = message || '';
+  if (!warningEl.classList) return;
+  if (message) warningEl.classList.remove('hidden');
+  else warningEl.classList.add('hidden');
+}
+
 function hasGdpCalculatorDom() {
   return hasRequiredElements([
     'view-do2i',
@@ -2817,13 +2881,30 @@ function updateGDP() {
   const inputs = getGdpInputs();
   const results = computeGdpResults(inputs);
 
+  // Out-of-range warnings never block the calculation; they only flag likely typos or unit mistakes.
+  showInputWarning('h_cm-range-warning', getPlausibleRangeWarning('heightCm', parseFloat(el('h_cm').value)));
+  showInputWarning('w_kg-range-warning', getPlausibleRangeWarning('weightKg', parseFloat(el('w_kg').value)));
+  showInputWarning('hb-range-warning', getPlausibleRangeWarning('hemoglobinGdl', results.hb));
+  // calcCaO2 clamps SaO2 to 0–100%, so say so instead of silently using 100%.
+  showInputWarning('sao2-range-warning', results.sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');
+
   const warningEl = el('gdp-warning');
-  const requiredMissing = [];
-  if (!inputs.bsaVal) requiredMissing.push('BSA');
-  if (!inputs.hbVal) requiredMissing.push('Hemoglobin');
-  if (!inputs.sao2Val) requiredMissing.push('SaO₂');
-  if (!inputs.pao2Val) requiredMissing.push('PaO₂');
+  const requiredFieldChecks = [
+    ['BSA', inputs.bsaVal, results.bsa],
+    ['Hemoglobin', inputs.hbVal, results.hb],
+    ['SaO₂', inputs.sao2Val, results.sao2],
+    ['PaO₂', inputs.pao2Val, results.pao2]
+  ];
+  const isBlankInput = (rawValue) => String(rawValue ?? '').trim() === '';
+  const requiredMissing = requiredFieldChecks.filter(([, rawValue]) => isBlankInput(rawValue)).map(([label]) => label);
+  // A typed 0 (or negative) is not blank, so name it explicitly instead of leaving the missing list empty.
+  const nonPositiveFields = requiredFieldChecks
+    .filter(([, rawValue, parsedValue]) => !isBlankInput(rawValue) && !(parsedValue > 0))
+    .map(([label]) => label);
   if (!targetDO2i) requiredMissing.push('Target DO₂i');
+  const requiredMessages = [];
+  if (requiredMissing.length) requiredMessages.push(`Enter required fields: ${requiredMissing.join(', ')}.`);
+  if (nonPositiveFields.length) requiredMessages.push(`${nonPositiveFields.join(', ')} must be greater than 0.`);
 
   const statusText = el('gdp-status-text');
   const statusDetail = el('gdp-status-detail');
@@ -2833,9 +2914,9 @@ function updateGDP() {
   const cao2Hidden = el('cao2');
   if (cao2Hidden) cao2Hidden.value = results.cao2 ? results.cao2.toFixed(2) : '';
 
-  if (requiredMissing.length || !results.bsa || !results.hb || !results.sao2 || !results.pao2 || !targetDO2i) {
+  if (requiredMessages.length || !results.bsa || !results.hb || !results.sao2 || !results.pao2 || !targetDO2i) {
     if (warningEl) {
-      warningEl.textContent = `Enter required fields: ${requiredMissing.join(', ')}`;
+      warningEl.textContent = requiredMessages.join(' ') || 'Enter required fields.';
       warningEl.classList.remove('hidden');
     }
     setText('cao2-result', '—');
@@ -3023,8 +3104,8 @@ function formatFiniteHct(value) {
 function getHctResultStatus(isOnPumpMode, validationMessage) {
   if (!validationMessage) return { label: 'Estimated result', message: '' };
   const requiredInputs = isOnPumpMode
-    ? [['onpump_weight', 'Weight'], ['current_hct', 'Current Hct'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
-    : [['wt_hct', 'Weight'], ['pre_hct', 'Pre-CPB Hct']];
+    ? [['onpump_weight', 'Weight'], ['current_hct', 'Current Hct'], ['onpump_prime', 'Initial prime volume'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
+    : [['wt_hct', 'Weight'], ['pre_hct', 'Pre-CPB Hct'], ['prime', 'Prime volume']];
   if (!isOnPumpMode && num('rbc_units') > 0) {
     requiredInputs.push(['rbc_unit_vol', 'RBC unit volume'], ['rbc_hct', 'RBC product Hct']);
   }
@@ -3037,9 +3118,18 @@ function getHctResultStatus(isOnPumpMode, validationMessage) {
     : { label: 'Check inputs', message: validationMessage };
 }
 
+function updateHctRangeWarnings() {
+  // Out-of-range warnings never block the calculation; they only flag likely typos or unit mistakes.
+  showInputWarning('wt_hct-range-warning', getPlausibleRangeWarning('weightKg', readOptionalNumericInputValue('wt_hct')));
+  showInputWarning('pre_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('pre_hct')));
+  showInputWarning('onpump_weight-range-warning', getPlausibleRangeWarning('weightKg', readOptionalNumericInputValue('onpump_weight')));
+  showInputWarning('current_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('current_hct')));
+}
+
 function updateHct() {
   const mode = el('hct_mode')?.value || 'pre';
   const isOnPumpMode = mode === 'onpump';
+  updateHctRangeWarnings();
   const preModeEl = el('hct-pre-mode');
   const onPumpModeEl = el('hct-onpump-mode');
   const leftLabelEl = el('hct-left-label');
@@ -3062,7 +3152,8 @@ function updateHct() {
       patientType: el('onpump_pttype')?.value,
       weightKg: num('onpump_weight'),
       ebvCoefValue: readOptionalNumericInputValue('onpump_ebv_coef'),
-      primeVolume: num('onpump_prime'),
+      // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
+      primeVolume: readOptionalNumericInputValue('onpump_prime'),
       currentHct: num('current_hct'),
       netIoChange: getOnPumpNetIoChange(),
       addedCrystalloid: num('onpump_fluids'),
@@ -3109,7 +3200,8 @@ function updateHct() {
     pttype,
     weight: num('wt_hct'),
     pre: num('pre_hct'),
-    prime: num('prime'),
+    // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
+    prime: readOptionalNumericInputValue('prime'),
     fluids: 0,
     removed: 0,
     rbcUnits: num('rbc_units'),

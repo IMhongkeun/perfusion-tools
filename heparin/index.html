@@ -654,12 +654,12 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">A. Heparin exposure during case</p>
                     <div class="heparin-form-field">
                       <label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Initial systemic UFH given (U)</label>
-                      <input id="hep2-initial-ufh-given" type="number" min="0" step="1" placeholder="Auto from initial plan" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" />
+                      <input id="hep2-initial-ufh-given" aria-describedby="hep2-initial-ufh-given-negative-warning" type="number" min="0" step="1" placeholder="Auto from initial plan" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /><p id="hep2-initial-ufh-given-negative-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                       <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Auto-fills from Section 1 when available; edit if the actual dose differs.</p>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div class="heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Additional systemic UFH during CPB (U)</label><input id="hep2-additional-ufh" type="number" min="0" step="1" placeholder="7000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /></div>
-                      <div class="heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Circuit prime heparin (U)</label><input id="hep2-prime-heparin" type="number" min="0" step="1" placeholder="3000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /></div>
+                      <div class="heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Additional systemic UFH during CPB (U)</label><input id="hep2-additional-ufh" aria-describedby="hep2-additional-ufh-negative-warning" type="number" min="0" step="1" placeholder="7000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /><p id="hep2-additional-ufh-negative-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p></div>
+                      <div class="heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Circuit prime heparin (U)</label><input id="hep2-prime-heparin" aria-describedby="hep2-prime-heparin-negative-warning" type="number" min="0" step="1" placeholder="3000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /><p id="hep2-prime-heparin-negative-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p></div>
                     </div>
                   </div>
                   <div class="space-y-3">
@@ -669,7 +669,7 @@
                       <option value="initial">Initial systemic UFH bolus</option>
                       <option value="custom">Custom UFH reference</option>
                     </select>
-                    <div id="hep2-custom-ufh-wrap" class="hidden heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Custom UFH reference (U)</label><input id="hep2-custom-ufh" type="number" min="0" step="1" placeholder="25000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /></div>
+                    <div id="hep2-custom-ufh-wrap" class="hidden heparin-form-field"><label class="heparin-field-label text-xs text-slate-500 dark:text-slate-400">Custom UFH reference (U)</label><input id="hep2-custom-ufh" aria-describedby="hep2-custom-ufh-negative-warning" type="number" min="0" step="1" placeholder="25000" class="w-full rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm" /><p id="hep2-custom-ufh-negative-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p></div>
                     <p id="hep2-protamine-basis-help" class="text-[11px] text-slate-500 dark:text-slate-400">Uses total entered UFH exposure as the protamine reference. Simple and common, but may overestimate reversal needs when CPB duration is long.</p>
                   </div>
                   <div class="space-y-3">

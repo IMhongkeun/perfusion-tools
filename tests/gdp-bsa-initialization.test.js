@@ -295,6 +295,49 @@ for (const [name, fixture] of [
   assert.strictEqual(elements.sao2.value, '100');
 }
 
+// Out-of-range inputs only warn; the calculation is still shown. A typed 0 is named explicitly.
+{
+  const elements = makeValidGdpElements();
+  const warningIds = ['h_cm-range-warning', 'w_kg-range-warning', 'hb-range-warning', 'sao2-range-warning'];
+  warningIds.forEach((id) => {
+    elements[id] = createElement(id);
+    elements[id].classList.add('hidden');
+  });
+  const { api } = loadRuntime(elements);
+  api.updateGDP();
+  warningIds.forEach((id) => assert(elements[id].classList.contains('hidden'), `#${id} stays hidden for typical adult inputs.`));
+
+  elements.hb.value = '110';
+  api.updateGDP();
+  assert(!elements['hb-range-warning'].classList.contains('hidden'), 'Hb 110 (g/L habit) must show a range warning.');
+  assert(elements['hb-range-warning'].textContent.includes('g/L'), 'Hb warning should point out the likely g/L entry.');
+  assert.notStrictEqual(elements['required-flow'].innerHTML, '—', 'Out-of-range Hb still calculates (warning only).');
+
+  elements.hb.value = '10';
+  elements.h_cm.value = '17';
+  elements.w_kg.value = '500';
+  api.setLastChangedId('w_kg');
+  api.updateGDP();
+  assert(!elements['h_cm-range-warning'].classList.contains('hidden'), 'Height 17 cm must warn.');
+  assert(!elements['w_kg-range-warning'].classList.contains('hidden'), 'Weight 500 kg must warn.');
+  assert(elements['hb-range-warning'].classList.contains('hidden'), 'Correcting Hb clears its warning.');
+  assert.notStrictEqual(elements['required-flow'].innerHTML, '—', 'Out-of-range height and weight still calculate.');
+
+  elements.h_cm.value = '170';
+  elements.w_kg.value = '70';
+  elements.sao2.value = '150';
+  api.setLastChangedId('sao2');
+  api.updateGDP();
+  assert(elements['sao2-range-warning'].textContent.includes('calculated as 100%'), 'SaO2 above 100% must not be clamped silently.');
+
+  elements.sao2.value = '100';
+  elements.hb.value = '0';
+  api.updateGDP();
+  assert(elements['gdp-warning'].textContent.includes('Hemoglobin must be greater than 0.'), 'A typed Hb 0 must be named in the message.');
+  assert(!elements['gdp-warning'].textContent.trim().endsWith(':'), 'The required-field message must not end with an empty list.');
+  assert.strictEqual(elements['required-flow'].innerHTML, '—');
+}
+
 const updateBsaSource = sliceBetween('function updateBSA()', 'function calcRequiredFlowLmin');
 assert(
   updateBsaSource.indexOf("if (!heightInput || !weightInput || !methodInput || !bsaOutput) return;") < updateBsaSource.indexOf('methodInput.value'),
