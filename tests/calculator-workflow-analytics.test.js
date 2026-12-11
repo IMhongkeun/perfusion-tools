@@ -52,3 +52,173 @@ async function verifyCopyOutcomes() {
 assert(mainJs.includes("'[data-tubing-inch]'"), 'Tubing preset must be a narrowly allowlisted calculator action.');
 assert(!mainJs.includes('analytics.copy(calculatorSlug'), 'Document-level click attempts must not emit result_copy.');
 verifyCopyOutcomes().then(() => console.log('Route-specific calculator analytics semantics verified.'));
+
+// Exercise production readiness functions with local values; no result/label is
+// passed to the telemetry API. Preserve separate feedback readiness semantics.
+const nodes = {};
+let segment = { ready: false, volumeMl: NaN };
+const runtime = vm.runInNewContext(
+  sourceBetween('function isCalculatorAnalyticsVisible', 'function getCalculatorAnalyticsMode') +
+  '; ({ isCalculatorAnalyticsVisible, isPrimingAnalyticsReady, isTimeAnalyticsReady, resolveCalculatorAnalyticsResultContext })', {
+    el: id => nodes[id],
+    getCurrentPrimingTubingSegment: () => segment,
+    isElementVisible: node => Boolean(node && !node.hidden),
+    isPositiveNumericResult: node => Boolean(node && Number(node.textContent) > 0),
+    getOrderedTimeRows: () => [{ id: 'test' }],
+    timeLiveTimers: {},
+    parseTimeToMinutes: value => /^\d{2}:[0-5]\d$/.test(value) ? 1 : null,
+    timeLiveMode: 'record',
+    resolveFeedbackResultContext: () => null
+  });
+nodes['priming-volume'] = {};
+nodes['priming-builder-total'] = { textContent: '0' };
+assert.strictEqual(runtime.isPrimingAnalyticsReady(), false, 'Empty builder and incomplete segment must not complete.');
+segment = { ready: true, volumeMl: 106.9 };
+assert.strictEqual(runtime.isPrimingAnalyticsReady(), true, 'Valid segment must complete without an Add item click.');
+assert.strictEqual(runtime.resolveCalculatorAnalyticsResultContext('/priming-volume/').isReady(), true);
+nodes['priming-volume'].parentElement = { hidden: true };
+assert.strictEqual(runtime.isPrimingAnalyticsReady(), false, 'Hidden ancestor must disqualify a stale segment.');
+segment = { ready: false, volumeMl: NaN };
+nodes['priming-builder-total'].textContent = '260';
+assert.strictEqual(runtime.isPrimingAnalyticsReady(), true, 'Assembled oxygenator/tubing total remains valid.');
+nodes['priming-builder-total'].hidden = true;
+assert.strictEqual(runtime.isPrimingAnalyticsReady(), false);
+nodes['time-result-test'] = {};
+nodes['time-start-test'] = { value: '08:00' };
+nodes['time-end-test'] = { value: '' };
+assert.strictEqual(runtime.isTimeAnalyticsReady(), false, 'One timestamp or a numeric summary label is not an interval.');
+nodes['time-end-test'].value = '09:00';
+assert.strictEqual(runtime.isTimeAnalyticsReady(), true);
+nodes['time-result-test'].parentElement = { hidden: true };
+assert.strictEqual(runtime.isTimeAnalyticsReady(), false);
+assert.strictEqual(runtime.resolveCalculatorAnalyticsResultContext('/circuit-pressure/'), null,
+  'Circuit Pressure reference browsing must not acquire invented calculation semantics.');
+assert(mainJs.includes('!calculatorRoot?.contains(target)'), 'Other page controls must not start calculator analytics.');
+assert(mainJs.includes('[type="search"]') && mainJs.includes('[id^="time-label-"]'), 'Searches and free-text labels are not calculations.');
+
+// Run the real shared DOM instrumentation in the repository's existing VM test
+// infrastructure. These model trusted events; they are not a browser recording.
+function createWorkflowHarness(route, mode = 'record') {
+  const listeners = {};
+  const resultNodes = {};
+  const calls = [];
+  const allRoots = ['view-bsa', 'view-do2i', 'view-heparin', 'view-hct', 'view-priming-volume',
+    'view-phn-echo', 'cannula-pressure-drop-page', 'view-lbm', 'view-unit-converter', 'view-timecalc'];
+  function node(textContent = '—') {
+    return { textContent, value: '', dataset: {}, hidden: false, parentElement: null,
+      classList: { contains: () => false }, getAttribute: () => null,
+      contains: target => target.inCalculator !== false,
+      closest: () => null,
+      matches: selector => selector === 'input, select',
+      inCalculator: true
+    };
+  }
+  for (const id of allRoots) resultNodes[id] = node();
+  const anchors = {
+    '[data-feedback-result-anchor="bsa-primary"]': 'bsa-result-display',
+    '[data-feedback-result-anchor="gdp-primary"]': 'current-do2i',
+    '[data-feedback-result-anchor="lbm-primary"]': 'lbm_result',
+    '[data-feedback-result-anchor="z-score-primary"]': 'phn-expected-zero'
+  };
+  const resultIds = ['bsa-result-display', 'current-do2i', 'hep2-results', 'lbm_result', 'phn-expected-zero',
+    'phn-model-bsa-warning', 'priming-volume', 'priming-builder-total', 'hct-primary-results', 'pred_hct',
+    'onpump-extra-results', 'pred_hct_result', 'unit-panel-flow', 'unit-panel-pressure', 'unit-panel-cannula',
+    'unit-flow-mlmin', 'unit-pressure-mmhg-value', 'cannula-output-mm', 'tubing-output-mm',
+    'transplant-summary-preview', 'time-result-test', 'time-start-test', 'time-end-test', 'lbm_h_cm', 'lbm_w_kg'];
+  for (const id of resultIds) resultNodes[id] = node();
+  resultNodes['phn-model-bsa-warning'].hidden = true;
+  resultNodes.hct_mode = { value: mode };
+  resultNodes['lbm_h_cm'].value = '170';
+  resultNodes['lbm_w_kg'].value = '70';
+  let activeMode = mode;
+  let primingSegment = { ready: false, volumeMl: NaN };
+  const sandbox = {
+    Element: Object,
+    document: {
+      querySelector: selector => resultNodes[anchors[selector] || selector.slice(1)],
+      querySelectorAll: () => [{ dataset: { unitTab: activeMode }, classList: { contains: () => true } }],
+      addEventListener: (name, fn) => { listeners[name] = fn; }
+    },
+    window: { location: { pathname: route }, perfusionCalculatorAnalytics: {
+      start: (...args) => calls.push(['start', ...args]),
+      complete: (...args) => calls.push(['complete', ...args])
+    } },
+    el: id => resultNodes[id],
+    setTimeout: fn => fn(),
+    timeLiveMode: mode,
+    timeLiveTimers: {},
+    getOrderedTimeRows: () => [{ id: 'test' }],
+    parseTimeToMinutes: value => /^\d{2}:[0-5]\d$/.test(value) ? 1 : null,
+    getCurrentPrimingTubingSegment: () => primingSegment,
+    isPressureDropAnalyticsReady: () => false,
+    hasCompletedTransplantInterval: () => sandbox.transplantReady,
+    transplantState: { activeType: 'heart' }, transplantReady: false
+  };
+  vm.runInNewContext(sourceBetween('const FEEDBACK_CALCULATOR_ROUTES', '// Mobile layout helpers'), sandbox);
+  sandbox.initCalculatorAnalytics();
+  const target = node();
+  return { sandbox, calls, nodes: resultNodes, target,
+    setSegment: segment => { primingSegment = segment; },
+    interact: (isTrusted = true, eventTarget = target) => listeners.input({ type: 'input', target: eventTarget, isTrusted }) };
+}
+
+for (const [route, resultId] of [
+  ['/bsa/', 'bsa-result-display'], ['/gdp/', 'current-do2i'], ['/heparin/', 'hep2-results'],
+  ['/predicted-hct/', 'pred_hct'], ['/lbm/', 'lbm_result'], ['/z-score/', 'phn-expected-zero'],
+  ['/unit-converter/', 'unit-flow-mlmin']
+]) {
+  const h = createWorkflowHarness(route, route === '/unit-converter/' ? 'flow' : 'pre');
+  assert.strictEqual(h.calls.length, 0, `${route}: initialization does not start`);
+  h.nodes[resultId].textContent = '12.3';
+  h.interact(false);
+  assert.strictEqual(h.calls.length, 0, `${route}: programmatic input does not start or complete`);
+  h.nodes[resultId].textContent = '—';
+  h.interact();
+  assert.strictEqual(h.calls.at(-1)[0], 'start', `${route}: incomplete results must not complete`);
+  h.nodes[resultId].textContent = '12.3';
+  h.interact();
+  assert.strictEqual(h.calls.at(-1)[0], 'complete', `${route}: valid result completes`);
+  h.calls.length = 0;
+  h.nodes[resultId].parentElement = { hidden: true };
+  h.interact();
+  assert(!h.calls.some(call => call[0] === 'complete'), `${route}: hidden stale result cannot complete`);
+  h.calls.length = 0;
+  h.target.inCalculator = false;
+  h.interact();
+  assert.strictEqual(h.calls.length, 0, `${route}: unrelated input cannot start`);
+}
+const primingWorkflow = createWorkflowHarness('/priming-volume/');
+primingWorkflow.interact();
+assert(!primingWorkflow.calls.some(call => call[0] === 'complete'));
+primingWorkflow.setSegment({ ready: true, volumeMl: 106.9 });
+primingWorkflow.interact();
+assert.strictEqual(primingWorkflow.calls.at(-1)[0], 'complete');
+for (const mode of ['record', 'live', 'transplant']) {
+  const h = createWorkflowHarness('/timecalc/', mode);
+  h.interact();
+  assert(!h.calls.some(call => call[0] === 'complete'));
+  h.nodes['time-start-test'].value = '08:00';
+  h.nodes['time-end-test'].value = '09:00';
+  h.sandbox.transplantReady = true;
+  h.interact();
+  assert.strictEqual(h.calls.at(-1)[0], 'complete', `${mode}: valid interval completes`);
+  assert.strictEqual(h.calls.at(-1)[2], mode);
+  if (mode === 'live') {
+    h.sandbox.timeLiveTimers.test = { running: true };
+    h.calls.length = 0;
+    h.interact();
+    assert(!h.calls.some(call => call[0] === 'complete'), 'A running live timer remains incomplete.');
+  }
+}
+for (const [route, mode, resultId] of [
+  ['/predicted-hct/', 'onpump', 'pred_hct_result'],
+  ['/unit-converter/', 'pressure', 'unit-pressure-mmhg-value'],
+  ['/unit-converter/', 'cannula', 'cannula-output-mm']
+]) {
+  const h = createWorkflowHarness(route, mode);
+  h.nodes[resultId].textContent = mode === 'pressure' ? '0' : '12.3';
+  h.interact();
+  assert.strictEqual(h.calls.at(-1)[0], 'complete');
+  assert.strictEqual(h.calls.at(-1)[2], mode);
+}
+console.log('Calculator readiness and trusted-interaction wiring verified across routes and modes (VM).');

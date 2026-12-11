@@ -366,7 +366,7 @@
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-primary-950 dark:text-slate-100 pb-[var(--bottom-nav-height)] md:pb-0 flex flex-col">
+<body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-primary-950 dark:text-slate-100 pb-[var(--bottom-nav-height)] md:pb-0 flex flex-col" data-clarity-mask="true">
   <header class="fixed top-0 w-full z-40 bg-white/95 dark:bg-primary-900/95 backdrop-blur border-b border-slate-200 dark:border-primary-800 text-primary-900 dark:text-white shadow-md">
     <div class="pt-header-inner max-w-7xl mx-auto px-4 h-[var(--header-height)] flex items-center justify-between">
       <a href="/" id="brand-home" class="pt-brand" aria-label="PerfusionTools home">
@@ -440,8 +440,8 @@
           <p>Do not enter patient identifiers in calculator labels or notes. Do not store or print screenshots that contain protected health information (PHI) on shared systems.</p>
           <section aria-labelledby="analytics-privacy-heading" class="mt-4">
             <h3 id="analytics-privacy-heading" class="font-semibold text-primary-900 dark:text-white">Analytics and cookies</h3>
-            <p>PerfusionTools uses Google Analytics 4 and Microsoft Clarity to understand site usage and improve usability. These services may use cookies or similar identifiers and process page views, device and browser information, and interaction data. Clarity provides session recordings and heatmaps. Our custom calculator analytics events send only allowlisted calculator and mode identifiers, not input values, calculated results, clinical values, or free text.</p>
-            <p>Learn more in <a href="https://policies.google.com/technologies/partner-sites" class="text-accent-600 dark:text-accent-400 underline">How Google uses information from sites or apps that use its services</a> and the <a href="https://privacy.microsoft.com/privacystatement" class="text-accent-600 dark:text-accent-400 underline">Microsoft Privacy Statement</a>. You can manage or delete cookies and site storage in your browser settings; restricting storage may affect saved preferences and case restoration. This site does not currently provide an on-site cookie consent manager.</p>
+            <p>PerfusionTools uses Google Analytics 4 and Microsoft Clarity to understand site usage and improve usability. These services may use cookies or similar identifiers and process page views, device and browser information, and interaction data. Clarity provides session recordings and heatmaps only on selected home and reference pages; it is disabled on clinical calculator routes. Public page body content, including search and feedback fields and dynamically inserted content, is explicitly masked. Circuit Pressure is a reference page, not a calculation workflow. GA4 and Clarity load only on the approved production HTTPS hostname. Analytics is disabled for URLs containing query strings or fragments and when the browser-local analytics preference cannot be read. GA4 page metadata excludes URL queries, fragments and referrer paths. Our custom calculator analytics events send only allowlisted calculator and mode identifiers, not input values, calculated results, clinical values, or free text.</p>
+            <p>To opt out of GA4 and Clarity in this browser, run <code>localStorage.setItem('perfusiontools.analytics.optOut', '1')</code> in the browser console and reload. To re-enable, run <code>localStorage.removeItem('perfusiontools.analytics.optOut')</code> and reload. The preference contains no patient information and applies only to this browser and origin. Learn more in <a href="https://policies.google.com/technologies/partner-sites" class="text-accent-600 dark:text-accent-400 underline">How Google uses information from sites or apps that use its services</a> and the <a href="https://privacy.microsoft.com/privacystatement" class="text-accent-600 dark:text-accent-400 underline">Microsoft Privacy Statement</a>. You can manage or delete cookies and site storage in your browser settings; restricting storage may affect saved preferences and case restoration. This site does not currently provide an on-site cookie consent manager.</p>
           </section>
           <p>Hosting and delivery providers, including Cloudflare, process network request metadata such as IP addresses to deliver and protect the site. Cloudflare Web Analytics also collects page usage and performance metrics. These network and analytics processes are separate from the local calculator computations. Learn more in the <a href="https://www.cloudflare.com/privacypolicy/" class="text-accent-600 dark:text-accent-400 underline">Cloudflare Privacy Policy</a>.</p>
           <section aria-labelledby="advertising-privacy-heading" class="mt-4">
@@ -452,7 +452,7 @@
             <p>Before enabling ads, we will update this policy to identify the advertising partners and actual data practices, and implement applicable notice, consent, refusal, and withdrawal controls. For personalized ads in the EEA, UK, and Switzerland, this includes a Google-certified consent management platform integrated with the IAB Transparency and Consent Framework. Advertising will remain disabled until the required controls and clinical-data isolation have been verified.</p>
           </section>
           <p>Privacy questions or data issues: <a href="mailto:admin@perfusiontools.com" class="text-accent-600 dark:text-accent-400 underline">admin@perfusiontools.com</a>.</p>
-          <p>Last updated: November 25, 2026.</p>
+          <p>Last updated: December 11, 2026.</p>
         </div>
       </section>
     </main>
