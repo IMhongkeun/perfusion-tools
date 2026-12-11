@@ -205,8 +205,14 @@ function loadModule({ storage = null, elements = {} } = {}) {
       options: ['total', 'initial', 'custom'].map(value => ({ value, defaultSelected: false }))
     }),
     'hep2-custom-ufh': createElement('hep2-custom-ufh', { value: '25000' }),
-    'hep2-prime-heparin': createElement('hep2-prime-heparin', { value: '5000' })
+    'hep2-prime-heparin': createElement('hep2-prime-heparin', { value: '5000' }),
+    'hep2-prime-heparin-default-note': createElement('hep2-prime-heparin-default-note', {
+      classes: new Set(['hidden']),
+      classList: { add(name) { this.owner.classes.add(name); }, remove(name) { this.owner.classes.delete(name); } }
+    })
   };
+  const primeNote = elements['hep2-prime-heparin-default-note'];
+  primeNote.classList.owner = primeNote;
   const context = {
     window: { localStorage: storage },
     document: { getElementById: (id) => elements[id] || null },
@@ -217,7 +223,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
   const heparinDefaults = sliceBetween('const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG', 'function initHeparinManagement');
   vm.runInContext(`let hepDoseUnit = 300;\n${domHelpers}\n${heparinDefaults}\nthis.api = { saveInstitutionDefaults, readInstitutionDefaults, getHeparinInstitutionDefaultsConfig, setProtamineRatioSelection,
-    applyHeparinInstitutionDefaults, applyHeparinSiteDefaults };`, context);
+    applyHeparinInstitutionDefaults, applyHeparinSiteDefaults, updatePrimeHeparinDefaultNote };`, context);
   const api = context.api;
 
   const blank = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
@@ -245,6 +251,19 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.strictEqual(elements['hep2-prime-heparin'].value, '', 'Site reset empties circuit prime heparin.');
   api.applyHeparinInstitutionDefaults();
   assert.strictEqual(elements['hep2-prime-heparin'].value, '5000', 'Saved circuit prime heparin is filled in.');
+  // The short note shows only while the saved value is untouched and the total-UFH basis would count it.
+  elements['hep2-protamine-basis'].value = 'total';
+  api.updatePrimeHeparinDefaultNote();
+  assert.strictEqual(primeNote.classes.has('hidden'), false, 'Note shown for a saved value under the total-UFH basis.');
+  assert(primeNote.textContent.length <= 80, 'The note stays short.');
+  elements['hep2-protamine-basis'].value = 'initial';
+  api.updatePrimeHeparinDefaultNote();
+  assert.strictEqual(primeNote.classes.has('hidden'), true, 'Hidden when the basis does not use prime heparin.');
+  elements['hep2-protamine-basis'].value = 'total';
+  delete elements['hep2-prime-heparin'].dataset.institutionDefault; // what typing into the field does
+  api.updatePrimeHeparinDefaultNote();
+  assert.strictEqual(primeNote.classes.has('hidden'), true, 'Hidden once the user edits the value.');
+  elements['hep2-protamine-basis'].value = 'initial';
   elements['hep2-prime-heparin'].value = '';
   const blankPrime = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
   assert.deepStrictEqual(Array.from(blankPrime.removeKeys), ['circuitPrimeHeparinUnits']);

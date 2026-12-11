@@ -2255,6 +2255,7 @@ function updatePlannedBolusButton(plannedInitialBolus) {
 
 function updateHeparinUI() {
   syncHeparinQuickProtocolCopy();
+  updatePrimeHeparinDefaultNote();
   updateHeparinResistanceChecklist();
 
   const heightInput = el('hep2-height');
@@ -2531,6 +2532,23 @@ function updateProtamineBasisUi() {
   }
 }
 
+const PRIME_HEPARIN_DEFAULT_NOTE = 'Saved default, included in total UFH. Clear if it won\u2019t reach the patient.';
+
+// Shown only while the field still holds the saved default and the total-UFH basis would add it to protamine.
+function updatePrimeHeparinDefaultNote() {
+  const note = el('hep2-prime-heparin-default-note');
+  if (!note) return;
+  const input = el('hep2-prime-heparin');
+  const isSavedDefault = Boolean(input && input.dataset && input.dataset.institutionDefault === 'true' && String(input.value).trim() !== '');
+  const basis = el('hep2-protamine-basis')?.value || 'total';
+  const show = isSavedDefault && basis === 'total';
+  note.textContent = show ? PRIME_HEPARIN_DEFAULT_NOTE : '';
+  if (note.classList) {
+    if (show) note.classList.remove('hidden');
+    else note.classList.add('hidden');
+  }
+}
+
 function setProtamineBasisSelection(basis) {
   const select = el('hep2-protamine-basis');
   if (!select || !select.options) return;
@@ -2545,7 +2563,10 @@ function applyHeparinInstitutionDefaults() {
   if (savedValues.protamineRatio !== undefined) setProtamineRatioSelection(savedValues.protamineRatio);
   if (savedValues.protamineBasis !== undefined) setProtamineBasisSelection(savedValues.protamineBasis);
   const primeHeparinInput = el('hep2-prime-heparin');
-  if (primeHeparinInput && savedValues.circuitPrimeHeparinUnits !== undefined) primeHeparinInput.value = String(savedValues.circuitPrimeHeparinUnits);
+  if (primeHeparinInput && savedValues.circuitPrimeHeparinUnits !== undefined) {
+    primeHeparinInput.value = String(savedValues.circuitPrimeHeparinUnits);
+    primeHeparinInput.dataset.institutionDefault = 'true';
+  }
 }
 
 function applyHeparinSiteDefaults() {
@@ -2559,7 +2580,10 @@ function applyHeparinSiteDefaults() {
     : null;
   if (siteBasisOption) setProtamineBasisSelection(siteBasisOption.value);
   const primeHeparinInput = el('hep2-prime-heparin');
-  if (primeHeparinInput) primeHeparinInput.value = primeHeparinInput.defaultValue || '';
+  if (primeHeparinInput) {
+    primeHeparinInput.value = primeHeparinInput.defaultValue || '';
+    delete primeHeparinInput.dataset.institutionDefault;
+  }
 }
 
 function getHeparinInstitutionDefaultsConfig() {
@@ -2692,6 +2716,9 @@ function initHeparinManagement() {
       updateHeparinUI();
     });
   }
+  const primeHeparinInput = el('hep2-prime-heparin');
+  // Editing the field makes it a per-case value, so the saved-default note no longer applies.
+  if (primeHeparinInput) primeHeparinInput.addEventListener('input', () => { delete primeHeparinInput.dataset.institutionDefault; });
   ['hep2-additional-ufh', 'hep2-prime-heparin', 'hep2-custom-ufh', 'hep2-protamine-ratio-custom'].forEach(id => {
     const node = el(id);
     if (node) node.addEventListener('input', updateHeparinUI);
