@@ -222,8 +222,9 @@ for (const [name, fixture] of [
   assert(elements['current-do2i'].innerHTML.startsWith('261 '));
   assert(elements['gdp-selected-target'].innerHTML.startsWith('280 '));
   assert(elements['gdp-target-difference'].innerHTML.startsWith('-19 '));
-  assert.strictEqual(elements['gdp-status-text'].textContent, 'Within target band');
-  assert(elements['gdp-status-detail'].textContent.includes('Below selected target.'));
+  // Below the selected target must be the headline even inside the ±10% display band.
+  assert.strictEqual(elements['gdp-status-text'].textContent, 'Below selected target');
+  assert(elements['gdp-status-detail'].textContent.startsWith('Within display band'));
   assert(elements['gdp-target-band'].innerHTML.includes('252–308'));
 
   elements['temp-preset-28'].dispatch('click');
@@ -258,17 +259,18 @@ for (const [name, fixture] of [
   }
 
   elements['target-280'].dispatch('click');
-  for (const [current, band, comparison] of [
-    [240, 'Below target band', 'Below selected target'],
-    [261, 'Within target band', 'Below selected target'],
-    [280, 'Within target band', 'At selected target (rounded)'],
-    [295, 'Within target band', 'Above selected target'],
-    [320, 'Above target band', 'Above selected target'],
-    [279.6, 'Within target band', 'At selected target (rounded)']
+  for (const [current, comparison, band] of [
+    [240, 'Below selected target', 'Below display band'],
+    [261, 'Below selected target', 'Within display band'],
+    [266, 'Below selected target', 'Within display band'],
+    [280, 'At selected target (rounded)', 'Within display band'],
+    [295, 'Above selected target', 'Within display band'],
+    [320, 'Above selected target', 'Above display band'],
+    [279.6, 'At selected target (rounded)', 'Within display band']
   ]) {
     elements.flow.value = String(current * 1.8 / 113.4); elements.flow.dispatch('input');
-    assert.strictEqual(elements['gdp-status-text'].textContent, band);
-    assert(elements['gdp-status-detail'].textContent.startsWith(comparison));
+    assert.strictEqual(elements['gdp-status-text'].textContent, comparison, 'Headline status compares with the selected target.');
+    assert(elements['gdp-status-detail'].textContent.startsWith(band), 'Display band position is secondary detail.');
     assert(elements['gdp-adequacy-bar'].style.width !== '0%');
   }
 
