@@ -42,7 +42,7 @@ assert.strictEqual(analyticsOutput, analyticsSource, 'Source and dist analytics.
 assert.strictEqual(countMatches(analyticsSource, /const gaMeasurementId = 'G-[A-Z0-9]+';/g), 1, 'Analytics must declare exactly one GA4 Measurement ID.');
 assert(analyticsSource.includes(`const gaMeasurementId = '${measurementId}';`), 'Analytics must use the intended GA4 Measurement ID.');
 assert.strictEqual(countMatches(analyticsSource, /googletagmanager\.com\/gtag\/js/g), 1, 'gtag.js must be loaded exactly once.');
-assert.strictEqual(countMatches(analyticsSource, /window\.gtag\('config', gaMeasurementId\)/g), 1, 'GA4 must be configured exactly once.');
+assert.strictEqual(countMatches(analyticsSource, /window\.gtag\('config', gaMeasurementId, /g), 1, 'GA4 must be configured exactly once.');
 assert.strictEqual(countMatches(analyticsSource, /window\.gtag\('event', 'page_view'/g), 1, 'The shared script must expose one SPA page-view sender.');
 assert(analyticsSource.includes(`const clarityProjectId = '${clarityProjectId}';`), 'Shared analytics must use the intended Clarity project ID.');
 assert.strictEqual(countMatches(analyticsSource, /https:\/\/www\.clarity\.ms\/tag\//g), 1, 'Shared analytics must declare one Clarity tag endpoint.');
@@ -56,6 +56,8 @@ for (const route of standaloneRoutes) {
   const outputHtml = fs.readFileSync(outputPath, 'utf8');
 
   assert.strictEqual(outputHtml, sourceHtml, `${route} source and dist HTML must remain synchronized.`);
+  assert(/<body[^>]+data-clarity-mask="true"/.test(sourceHtml), `${route} must mask its stable body ancestor before vendor initialization.`);
+  assert(!sourceHtml.includes('data-clarity-unmask'), `${route} must never unmask content.`);
   assert.strictEqual(countMatches(sourceHtml, /<script src="\/analytics\.js"><\/script>/g), 1, `${route} must load shared analytics exactly once.`);
   assert.strictEqual(countMatches(sourceHtml, /googletagmanager\.com\/gtag\/js|gtag\s*\(\s*['"]config['"]/g), 0, `${route} must not contain a duplicate inline GA implementation.`);
   assert.strictEqual(countMatches(sourceHtml, /clarity\.ms\/tag|v9kiiq48nz/g), 0, `${route} must not contain a page-specific Clarity implementation.`);
@@ -79,3 +81,16 @@ assert.strictEqual(countMatches(mainJs, /window\.trackAnalyticsPageView\(\)/g), 
 assert(mainJs.includes("window.addEventListener('popstate'"), 'Browser history navigation must remain tracked.');
 
 console.log(`GA4 coverage verified for ${standaloneRoutes.length} public routes.`);
+
+// Clinical controls are not native forms. Enhanced measurement cannot pick up
+// clinical form_id/form_name/form_destination or free-text submit labels here.
+// If forms are introduced, revisit automatic collection before shipping them.
+for (const root of [repoRoot, path.join(repoRoot, 'dist')]) {
+  for (const route of standaloneRoutes) {
+    assert(!/<form[\s>]/i.test(fs.readFileSync(routeToHtmlPath(root, route), 'utf8')),
+      `${route} requires a fresh automatic-form privacy review if forms are added.`);
+  }
+}
+const researchTemplate = fs.readFileSync(path.join(repoRoot, 'research/template.html'), 'utf8');
+assert(/<body[^>]+data-clarity-mask="true"/.test(researchTemplate), 'Generated research must inherit explicit body masking.');
+assert(!/page_title:\s*document\.title|page_location:\s*window\.location\.href/.test(analyticsSource), 'Page metadata must not forward raw browser title/URL.');

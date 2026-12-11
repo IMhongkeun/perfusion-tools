@@ -161,9 +161,9 @@ assert.strictEqual(pwa.detectPlatform(galaxy, 'Linux armv8l', 5).name, 'android'
 // Install analytics carry only allowlisted event names and a platform label.
 const analyticsSource = read(repoRoot, 'analytics.js');
 const sentEvents = [];
-const analyticsWindow = { gtag: (...args) => sentEvents.push(args), location: {}, dataLayer: [] };
+const analyticsWindow = { gtag: (...args) => sentEvents.push(args), location: new URL('https://perfusiontools.com/'), localStorage: { getItem: () => null }, dataLayer: [] };
 const fakeDocument = { createElement: () => ({}), head: { appendChild() {} }, getElementsByTagName: () => [] };
-vm.runInNewContext(analyticsSource, { window: analyticsWindow, document: fakeDocument, Date });
+vm.runInNewContext(analyticsSource, { window: analyticsWindow, document: fakeDocument, Date, URL });
 sentEvents.length = 0;
 const pwaAnalytics = analyticsWindow.perfusionPwaAnalytics;
 assert.strictEqual(pwaAnalytics.track('pwa_install_prompt_shown', 'android'), true);
@@ -173,6 +173,11 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(sentEvents)), [
   ['event', 'pwa_install_prompt_shown', { pwa_platform: 'android' }],
   ['event', 'pwa_launch', {}]
 ]);
+
+analyticsWindow.location = new URL('https://preview.perfusion-tools.pages.dev/');
+const beforeDisabledPwa = sentEvents.length;
+assert.strictEqual(pwaAnalytics.track('pwa_launch', 'ios'), false);
+assert.strictEqual(sentEvents.length, beforeDisabledPwa, 'Disabled analytics must not queue PWA telemetry.');
 
 (async () => {
   assert.strictEqual(await offlineBody('/gdp/', 'navigate'), '/gdp/');

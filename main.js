@@ -10271,19 +10271,52 @@ function resolveFeedbackResultContext(pagePath) {
   return { insertAfter: context.insertAfter, readinessTarget: context.readinessTarget, isReady: () => readyCheck(context) };
 }
 
+function isCalculatorAnalyticsVisible(node) {
+  // A displayed child of a hidden result panel is still a stale result.
+  for (let current = node; current; current = current.parentElement) {
+    if (!isElementVisible(current)) return false;
+  }
+  return Boolean(node);
+}
+
+function isPrimingAnalyticsReady() {
+  const segment = getCurrentPrimingTubingSegment();
+  const segmentReady = segment.ready && Number.isFinite(segment.volumeMl) && segment.volumeMl > 0 &&
+    isCalculatorAnalyticsVisible(el('priming-volume'));
+  // Either the displayed single-segment calculation OR the assembled total is
+  // a valid result. No values leave this local readiness check.
+  return segmentReady || (isCalculatorAnalyticsVisible(el('priming-builder-total')) &&
+    isPositiveNumericResult(el('priming-builder-total')));
+}
+
+function isTimeAnalyticsReady() {
+  // Summary text can contain a timer setting or a free-text label with digits.
+  // Only a complete interval qualifies; a running Live timer is incomplete.
+  return getOrderedTimeRows().some(row =>
+    !timeLiveTimers[row.id]?.running &&
+    parseTimeToMinutes(el(`time-start-${row.id}`)?.value || '') !== null &&
+    parseTimeToMinutes(el(`time-end-${row.id}`)?.value || '') !== null &&
+    isCalculatorAnalyticsVisible(el(`time-result-${row.id}`))
+  );
+}
+
 function resolveCalculatorAnalyticsResultContext(pagePath) {
+  if (pagePath === '/priming-volume/') return { isReady: isPrimingAnalyticsReady };
+  if (pagePath === '/timecalc/' && timeLiveMode !== 'transplant') return { isReady: isTimeAnalyticsReady };
   if (pagePath === '/cannula-pressure-drop/') {
     const page = el('cannula-pressure-drop-page');
-    return { isReady: () => isPressureDropAnalyticsReady(
+    return { isReady: () => isCalculatorAnalyticsVisible(page) && isPressureDropAnalyticsReady(
       page?.dataset.pressureDropView,
       el('pressure-drop-single-view'),
       el('pressure-drop-target-view')
     ) };
   }
   if (pagePath === '/timecalc/' && timeLiveMode === 'transplant') {
-    return { isReady: () => hasCompletedTransplantInterval(transplantState, transplantState.activeType) };
+    return { isReady: () => isCalculatorAnalyticsVisible(el('transplant-summary-preview')) &&
+      hasCompletedTransplantInterval(transplantState, transplantState.activeType) };
   }
-  return resolveFeedbackResultContext(pagePath);
+  const context = resolveFeedbackResultContext(pagePath);
+  return context ? { isReady: () => isCalculatorAnalyticsVisible(context.readinessTarget) && context.isReady() } : null;
 }
 
 function getCalculatorAnalyticsMode(pagePath) {
@@ -10301,19 +10334,31 @@ function initCalculatorAnalytics() {
   const analytics = window.perfusionCalculatorAnalytics;
   if (!calculatorSlug || !analytics) return;
 
+  const calculatorRootIds = {
+    bsa: 'view-bsa', gdp: 'view-do2i', heparin: 'view-heparin', predicted_hct: 'view-hct',
+    priming_volume: 'view-priming-volume', z_score: 'view-phn-echo',
+    cannula_pressure_drop: 'cannula-pressure-drop-page', lbm: 'view-lbm',
+    unit_converter: 'view-unit-converter', timecalc: 'view-timecalc'
+  };
+  const calculatorRoot = el(calculatorRootIds[calculatorSlug]);
   const excludedButtonPattern = /(?:reset|clear|new-case|case-start-new|copy)/i;
   const resultCopyButtonIds = new Set(['time-summary-copy', 'transplant-summary-copy']);
   const calculationButtonSelector = [
     '.time-start-now', '.time-end-now', '.time-live-start', '.time-live-stop',
     '[data-transplant-now]', '#priming-add-tubing-item', '#priming-add-oxygenator-item',
-    '#phn-calc-bsa-btn', '#phn-use-bsa-btn', '[data-tubing-inch]'
+    '#phn-calc-bsa-btn', '#phn-use-bsa-btn', '[data-tubing-inch]',
+    '[data-hep-dose]', '[data-hep-bsa-method]', '#bsa-unit-metric', '#bsa-unit-imperial',
+    '#target-260', '#target-280', '#target-300', '#target-360'
   ].join(',');
 
   function isCalculationInteraction(event) {
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('[data-feedback-step], .feedback-card')) return false;
+    if (!(target instanceof Element) || !calculatorRoot?.contains(target) ||
+        !isCalculatorAnalyticsVisible(target) || target.closest('[data-feedback-step], .feedback-card')) return false;
     if (event.type === 'input' || event.type === 'change') {
-      return target.matches('input, select') && !target.matches('[type="checkbox"], [type="radio"]');
+      return target.matches('input, select') && !target.matches(
+        '[type="checkbox"], [type="radio"], [type="search"], [readonly], #priming-segment-name, [id^="time-label-"]'
+      );
     }
     if (event.type !== 'click') return false;
     if (resultCopyButtonIds.has(target.closest('button')?.id)) return false;
@@ -10323,16 +10368,20 @@ function initCalculatorAnalytics() {
   }
 
   function checkCompletion() {
-    const context = resolveCalculatorAnalyticsResultContext(pagePath);
-    if (context?.isReady()) analytics.complete(calculatorSlug, getCalculatorAnalyticsMode(pagePath));
+    try {
+      const context = resolveCalculatorAnalyticsResultContext(pagePath);
+      if (context?.isReady()) analytics.complete(calculatorSlug, getCalculatorAnalyticsMode(pagePath));
+    } catch (_) { /* Analytics must not interrupt clinical functionality. */ }
   }
 
   ['input', 'change', 'click'].forEach((eventName) => {
     document.addEventListener(eventName, (event) => {
       if (!event.isTrusted) return;
       if (!isCalculationInteraction(event)) return;
-      analytics.start(calculatorSlug, getCalculatorAnalyticsMode(pagePath), true);
-      setTimeout(checkCompletion, 0);
+      try {
+        analytics.start(calculatorSlug, getCalculatorAnalyticsMode(pagePath), true);
+        setTimeout(checkCompletion, 0);
+      } catch (_) { /* Analytics failures are non-clinical. */ }
     });
   });
 }
