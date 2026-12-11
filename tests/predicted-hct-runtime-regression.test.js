@@ -52,6 +52,7 @@ const elementIds = [
   'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
+  'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
   'target_hct', 'target-hct-message', 'target-hct-cards', 'target-dilution-card', 'target_rbc_only', 'target_rbc_only_secondary', 'target_rbc_neutral', 'target_rbc_neutral_secondary', 'target_hfuf_only', 'target_hfuf_only_secondary'
 ];
 
@@ -626,6 +627,32 @@ function runStateTransitionTests(exports) {
   assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '30.0%');
 }
 
+function runRangeWarningTests() {
+  const runtime = loadRuntime();
+  const elements = runtime.elements;
+  setValues(runtime, { wt_hct: 70, pre_hct: 40, prime: 1200 });
+  runtime.setHctMode('pre');
+  assert.strictEqual(elements['wt_hct-range-warning'].textContent, '', 'Typical adult weight must not warn.');
+  assert.strictEqual(elements['pre_hct-range-warning'].textContent, '', 'Typical Hct must not warn.');
+
+  setValues(runtime, { wt_hct: 500, pre_hct: 95 });
+  runtime.updateHct();
+  assert(elements['wt_hct-range-warning'].textContent.includes('expected range'), 'Weight 500 kg must warn.');
+  assert(elements['pre_hct-range-warning'].textContent.includes('expected range'), 'Pre-CPB Hct 95% must warn.');
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result', 'Range warnings must not block the calculation.');
+  assert.notStrictEqual(elements.pred_hct.innerHTML, '—');
+
+  setValues(runtime, { wt_hct: 3, pre_hct: 0.33 });
+  runtime.updateHct();
+  assert.strictEqual(elements['wt_hct-range-warning'].textContent, '', 'Neonatal weight (3 kg) is within the expected range.');
+  assert(elements['pre_hct-range-warning'].textContent.includes('percentage'), 'Hct entered as a fraction should get a percent hint.');
+
+  setValues(runtime, { onpump_weight: 70, current_hct: 75, onpump_prime: 1200, onpump_net_io_change: 0 });
+  runtime.setHctMode('onpump');
+  assert(elements['current_hct-range-warning'].textContent.includes('expected range'), 'On-pump Hct 75% must warn.');
+  assert.strictEqual(elements['onpump_weight-range-warning'].textContent, '');
+}
+
 function runParityTests() {
   assert.strictEqual(fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8'), fs.readFileSync(path.join(repoRoot, 'dist', 'main.js'), 'utf8'), 'main.js and dist/main.js must match');
   assert.strictEqual(fs.readFileSync(path.join(repoRoot, 'predicted-hct', 'index.html'), 'utf8'), fs.readFileSync(path.join(repoRoot, 'dist', 'predicted-hct', 'index.html'), 'utf8'), 'predicted-hct source and dist HTML must match');
@@ -637,14 +664,21 @@ function runResultStateDisplayTests() {
   setValues(runtime, { wt_hct: '', pre_hct: '', prime: '', ebv_coef: '', onpump_weight: '', current_hct: '', onpump_prime: '', onpump_ebv_coef: '' });
   runtime.setHctMode('pre');
   assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required');
-  assert(elements['hct-mode-help'].textContent.includes('Enter required fields: Weight, Pre-CPB Hct.'));
+  // A blank prime is a missing input, not 0 mL (AI usability review finding).
+  assert(elements['hct-mode-help'].textContent.includes('Enter required fields: Weight, Pre-CPB Hct, Prime volume.'));
   for (const id of ['ebv', 'total_vol', 'pred_hct']) assert.strictEqual(elements[id].innerHTML, '—');
+
+  setValues(runtime, { wt_hct: 70, pre_hct: 40, prime: '' });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Input required', 'Blank prime must not be calculated as 0 mL.');
+  assert(elements['hct-mode-help'].textContent.includes('Enter required fields: Prime volume.'));
+  assert.strictEqual(elements.pred_hct.innerHTML, '—', 'Blank prime must not show the undiluted pre-CPB Hct as a result.');
 
   setValues(runtime, { wt_hct: 70, pre_hct: 40, prime: 1200 });
   runtime.updateHct();
   assert.strictEqual(elements['hct-pre-result-status'].textContent, 'Estimated result');
   assert.strictEqual(elements.pred_hct.innerHTML, '32.1%');
-  for (const id of ['wt_hct', 'pre_hct']) {
+  for (const id of ['wt_hct', 'pre_hct', 'prime']) {
     const value = elements[id].value;
     elements[id].value = '';
     runtime.updateHct();
@@ -677,7 +711,7 @@ function runResultStateDisplayTests() {
 
   runtime.setHctMode('onpump');
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Input required');
-  assert(elements.onpump_result_message.textContent.includes('Enter required fields: Weight, Current Hct.'));
+  assert(elements.onpump_result_message.textContent.includes('Enter required fields: Weight, Current Hct, Initial prime volume.'));
   assert(elements.onpump_result_values.classList.contains('hidden'));
   assert(elements['hct-primary-results'].classList.contains('hidden'));
   for (const id of ['onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary', 'pred_hct_result']) {
@@ -753,6 +787,7 @@ function run() {
   runBoundaryTests(exports);
   runStateTransitionTests(exports);
   runResultStateDisplayTests();
+  runRangeWarningTests();
   runParityTests();
   console.log('All predicted Hct runtime regression tests passed.');
 }
