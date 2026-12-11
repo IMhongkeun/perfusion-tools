@@ -707,11 +707,16 @@ assert(getingeEntries.every(entry => entry.model.startsWith('HLS')
   : entry.sourceUrl === getingeAvalonUrl && entry.sourcePage === 2), 'Getinge datasets link the HLS (p. 3) or Avalon Elite (p. 2) brochure.');
 assert(!pressureDropData.some(entry => /^Uploaded /.test(entry.sourceUrl)), 'No upload placeholders remain in sourceUrl.');
 
-const livaNova2024CatalogUrl = 'https://cdn.prod.website-files.com/6383df2a6c726f20ca36efe7/68f0d980d7181a656aa70a1f_22105%20LivaNova%20Cannulae%20Catalogue%202024_05%20(1).pdf';
-const livaNovaCatalogEntries = pressureDropData.filter(entry => entry.sourceUrl === livaNova2024CatalogUrl);
-assert.strictEqual(livaNovaCatalogEntries.length, 20, 'Only LivaNova datasets whose curves match the 2024 catalogue chart link to it.');
-const lighthouseUnlinked = pressureDropData.filter(entry => entry.model.startsWith('Single Stage Right Angle Lighthouse Tip') && !entry.sourceUrl).map(entry => entry.size);
-assert.deepStrictEqual(lighthouseUnlinked.sort(), ['12 Fr', '14 Fr', '16 Fr', '38 Fr'], 'Sizes absent from the 2024 catalogue chart stay unlinked.');
+// LivaNova curves were digitized from the livanova.com product-page performance charts, so datasets link the
+// verified product page for their order code (manufacturer domain, no PDF page anchor).
+const livaNovaProductPageEntries = pressureDropData.filter(entry => entry.manufacturer === 'LivaNova' &&
+  /^https:\/\/www\.livanova\.com\/cannulae\/en-(?:gb|us)\/adult\/.+\/[a-z0-9-]+$/i.test(entry.sourceUrl) &&
+  entry.sourceUrl.toLowerCase().endsWith(`/${String(entry.cannulaOrderCode).toLowerCase()}`));
+assert.strictEqual(livaNovaProductPageEntries.length, 21, 'Order-code product pages: straight bullet 5 (incl. existing V122-24), lighthouse 11, suture ring 3, long needle 2.');
+assert(livaNovaProductPageEntries.every(entry => entry.sourcePage === undefined), 'HTML product pages carry no PDF page anchor.');
+assert(!pressureDropData.some(entry => (entry.sourceUrl || '').includes('website-files.com')), 'No dataset links the Webflow catalogue copy.');
+const unlinkedCodes = pressureDropData.filter(entry => !entry.sourceUrl).map(entry => entry.cannulaOrderCode).sort();
+assert.deepStrictEqual(unlinkedCodes, ['RV-41012', 'RV-41016', 'RV-41038', 'V900-02'], 'Only codes without a verified product page stay unlinked.');
 assert(
   !/<meta\s+name=["'](?:robots|googlebot)["'][^>]*noindex/i.test(pressureDropPageHtml),
   'Cannula pressure-drop page should not include robots/googlebot noindex metadata.'
