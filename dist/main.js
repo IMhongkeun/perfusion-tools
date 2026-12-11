@@ -1765,7 +1765,7 @@ function updatePressureDropReference() {
   selectedModel.textContent = `${match.manufacturer} / ${match.model} / ${match.category} / ${match.size}${match.connectionSite ? ` / ${match.connectionSite}` : ''}`;
   interpNote.textContent = match.interpolationNote || 'Digitized from manufacturer chart; fitted/interpolated pressure drop is approximate.';
   curveMeta.classList.remove('hidden'); sourceWrap.classList.remove('hidden'); rangeWrap.classList.remove('hidden'); panelDataStatusWrap.classList.remove('hidden'); chartWrap.classList.remove('hidden'); interpNote.classList.remove('hidden');
-  sourceLabel.textContent = match.sourceLabel || '—'; sourceUrl.textContent = match.sourceUrl || '—'; testMedium.textContent = `Test medium: ${match.testMedium || '—'}`; dataStatus.textContent = `Data status: ${formattedDataStatus}`; digitizationNote.textContent = `Digitization note: ${match.digitizationNote || '—'}`; if (connectionSite) connectionSite.textContent = `Connection site: ${match.connectionSite || '—'}`; notes.textContent = `Notes: ${match.notes || '—'}`;
+  sourceLabel.textContent = match.sourceLabel || '—'; sourceUrl.textContent = match.sourceUrl ? `${match.sourceUrl}${Number.isInteger(match.sourcePage) ? ` (chart on page ${match.sourcePage})` : ''}` : '—'; testMedium.textContent = `Test medium: ${match.testMedium || '—'}`; dataStatus.textContent = `Data status: ${formattedDataStatus}`; digitizationNote.textContent = `Digitization note: ${match.digitizationNote || '—'}`; if (connectionSite) connectionSite.textContent = `Connection site: ${match.connectionSite || '—'}`; notes.textContent = `Notes: ${match.notes || '—'}`;
   if (productMeta) {
     const metadataText = getPressureDropProductMetadataText(match);
     productMeta.textContent = metadataText ? `Product metadata: ${metadataText}` : '';
@@ -6547,7 +6547,7 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
   const hasPublicSourceUrl = /^https?:\/\//i.test(sourceUrl);
   if (sourceUrl && hasPublicSourceUrl) {
     const link = document.createElement('a');
-    link.href = sourceUrl;
+    link.href = getPressureDropSourceHref(entry);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.className = compact
@@ -6561,6 +6561,13 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
       link.textContent = isPdf ? 'Open manufacturer PDF' : 'Open source';
     }
     sourceWrap.appendChild(link);
+    const sourcePage = Number(entry.sourcePage);
+    if (isPdf && Number.isInteger(sourcePage) && sourcePage > 0) {
+      const pageNote = document.createElement('div');
+      pageNote.className = 'text-[11px] text-slate-500 dark:text-slate-400';
+      pageNote.textContent = `Chart on page ${sourcePage} of the PDF.`;
+      sourceWrap.appendChild(pageNote);
+    }
     if (provenance.kind === 'external_host') {
       const hostNote = document.createElement('div');
       hostNote.className = 'text-[11px] leading-relaxed text-amber-700 dark:text-amber-300';
@@ -7909,6 +7916,17 @@ function getPressureDropSourceProvenance(entry) {
   return { kind: isManufacturerHost ? 'manufacturer' : 'external_host', host };
 }
 
+// Link to the chart page inside a source PDF when the dataset records it (sourcePage = PDF page number).
+// Returns '' when there is no public http(s) link.
+function getPressureDropSourceHref(entry) {
+  const sourceUrl = String(entry?.sourceUrl || '').trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return '';
+  const page = Number(entry?.sourcePage);
+  const isPdf = /\.pdf(?:[?#].*)?$/i.test(sourceUrl);
+  if (!isPdf || !Number.isInteger(page) || page < 1 || sourceUrl.includes('#')) return sourceUrl;
+  return `${sourceUrl}#page=${page}`;
+}
+
 // Groups free-text test media so curves tested in different media can be flagged when compared.
 // Any mention of water/H2O counts as water; everything else (including blank) is "not specified".
 function getPressureDropTestMediumCategory(testMedium) {
@@ -8131,10 +8149,10 @@ function createPressureDropTargetFlowChart(entries, flow, showRawPoints, onRawPo
     status.className = 'shrink-0 rounded-full bg-slate-100 dark:bg-primary-800 px-2 py-0.5 text-[11px]';
     status.textContent = limitLabel ? 'Above verified SKU max' : getPressureDropTargetFlowStatusText(result);
     if (limitLabel) { status.title = limitLabel; status.className += ' text-amber-700 dark:text-amber-300'; }
-    const sourceUrl = String(entry.sourceUrl || '').trim();
-    const source = /^https?:\/\//i.test(sourceUrl) ? document.createElement('a') : null;
+    const sourceHref = getPressureDropSourceHref(entry);
+    const source = sourceHref ? document.createElement('a') : null;
     if (source) {
-      source.href = sourceUrl; source.target = '_blank'; source.rel = 'noopener noreferrer';
+      source.href = sourceHref; source.target = '_blank'; source.rel = 'noopener noreferrer';
       source.className = 'shrink-0 text-accent-700 dark:text-accent-300 underline';
       source.textContent = '↗';
       source.setAttribute('aria-label', `Open catalog source for ${entry.manufacturer} ${entry.model} ${identity}`);

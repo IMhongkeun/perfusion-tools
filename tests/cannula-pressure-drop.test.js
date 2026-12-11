@@ -684,6 +684,34 @@ assert(
   standardCatalogMedtronicEntries.every(entry => entry.sourceUrl === medtronicCatalogUrl),
   'Standard Medtronic pressure-drop entries must link to the public Medtronic Cannula Catalog PDF.'
 );
+
+// Chart page anchors (sourcePage = page number inside the linked PDF), verified against the current
+// public documents on 2026-12-11. A page is only recorded together with a public PDF link.
+assert(pressureDropData.every(entry => entry.sourcePage === undefined ||
+  (Number.isInteger(entry.sourcePage) && entry.sourcePage > 0 && /^https:\/\/.+\.pdf$/i.test(entry.sourceUrl))),
+  'sourcePage must be a positive integer and only accompany a public PDF link.');
+assert(standardCatalogMedtronicEntries.every(entry => Number.isInteger(entry.sourcePage)), 'Every Medtronic catalog dataset records its chart page.');
+const medtronicPageByModel = new Map(standardCatalogMedtronicEntries.map(entry => [entry.model, entry.sourcePage]));
+for (const [model, page] of [
+  ['EOPA 3D Arterial Cannulae', 9], ['EOPA Arterial Cannulae', 11], ['DLP Pediatric One-piece Arterial Cannula', 13],
+  ['Bio-Medicus NextGen Femoral Bi-caval Venous Cannula', 32], ['DLP Single Stage Venous Cannulae', 41],
+  ['DLP Right Angle Single Stage Venous Cannulae', 43], ['MC2 Two Stage Venous Cannulae', 50]
+]) assert.strictEqual(medtronicPageByModel.get(model), page, `${model} chart page`);
+assert(brochureVenousEntries.every(entry => entry.sourcePage === undefined), 'The NextGen brochure (not reviewed) carries no page anchor.');
+
+const getingeHlsUrl = 'https://www.getinge.com/dam/hospital/documents/english/hls_cannulae_brochure-32284-en.pdf';
+const getingeAvalonUrl = 'https://www.getinge.com/dam/hospital/documents/english/avalon_elite_brochure-31961-en.pdf';
+const getingeEntries = pressureDropData.filter(entry => entry.manufacturer === 'Getinge / Maquet');
+assert(getingeEntries.every(entry => entry.model.startsWith('HLS')
+  ? entry.sourceUrl === getingeHlsUrl && entry.sourcePage === 3
+  : entry.sourceUrl === getingeAvalonUrl && entry.sourcePage === 2), 'Getinge datasets link the HLS (p. 3) or Avalon Elite (p. 2) brochure.');
+assert(!pressureDropData.some(entry => /^Uploaded /.test(entry.sourceUrl)), 'No upload placeholders remain in sourceUrl.');
+
+const livaNova2024CatalogUrl = 'https://cdn.prod.website-files.com/6383df2a6c726f20ca36efe7/68f0d980d7181a656aa70a1f_22105%20LivaNova%20Cannulae%20Catalogue%202024_05%20(1).pdf';
+const livaNovaCatalogEntries = pressureDropData.filter(entry => entry.sourceUrl === livaNova2024CatalogUrl);
+assert.strictEqual(livaNovaCatalogEntries.length, 20, 'Only LivaNova datasets whose curves match the 2024 catalogue chart link to it.');
+const lighthouseUnlinked = pressureDropData.filter(entry => entry.model.startsWith('Single Stage Right Angle Lighthouse Tip') && !entry.sourceUrl).map(entry => entry.size);
+assert.deepStrictEqual(lighthouseUnlinked.sort(), ['12 Fr', '14 Fr', '16 Fr', '38 Fr'], 'Sizes absent from the 2024 catalogue chart stay unlinked.');
 assert(
   !/<meta\s+name=["'](?:robots|googlebot)["'][^>]*noindex/i.test(pressureDropPageHtml),
   'Cannula pressure-drop page should not include robots/googlebot noindex metadata.'
@@ -2699,7 +2727,15 @@ assert(referenceRows[1].textContent.includes('Source curve: 0–1.21 L/min'));
 assert(targetReference.textContent.includes('not manufacturer maximum flow ratings'));
 assert(referenceRows.every(row => row.textContent.includes('H2O at ambient temperature')));
 assert(referenceRows.every(row => row.textContent.includes('Avalon Elite manufacturer pressure-drop-vs-flow graph')));
-assert(referenceRows.every(row => row.textContent.includes('public PDF link has not been added yet')));
+// Avalon now links the Getinge brochure (DMS-0005279, 07/2023), chart on PDF page 2.
+assert(referenceRows.every(row => !row.textContent.includes('public PDF link has not been added yet')));
+assert(referenceRows.every(row => row.textContent.includes('Chart on page 2 of the PDF.')));
+const avalonSourceLinks = pressureDescendants(targetReference, node => node.tagName === 'a' && node.href.includes('avalon_elite_brochure-31961-en.pdf'));
+assert.strictEqual(avalonSourceLinks.length, 2);
+assert(avalonSourceLinks.every(link => link.href.endsWith('.pdf#page=2') && link.textContent === 'Open manufacturer PDF'));
+const noLinkReference = targetRuntime.createPressureDropTargetReference([{ ...avalon13, sourceUrl: '', sourcePage: 2 }], 0.5);
+assert(noLinkReference.textContent.includes('public PDF link has not been added yet'), 'Missing links still show the note.');
+assert(!noLinkReference.textContent.includes('Chart on page'), 'A page number without a link is not shown.');
 assert(targetReference.textContent.includes('At target flow: 0.5 L/min'));
 assert(targetReference.textContent.includes('not measured circuit pressures'));
 assert(targetReference.textContent.includes('they are not added'));
@@ -2734,7 +2770,7 @@ assert(!pressureDescendants(unknownConditions, node => node.tagName === 'a' && /
 const publicConditions = targetRuntime.createPressureDropTargetReference([
   { ...avalon16, sourceUrl: ' https://example.com/source.pdf ' }
 ], 0.5);
-const publicSource = pressureDescendants(publicConditions, node => node.tagName === 'a' && node.href === 'https://example.com/source.pdf')[0];
+const publicSource = pressureDescendants(publicConditions, node => node.tagName === 'a' && node.href === 'https://example.com/source.pdf#page=2')[0]; // avalon16 carries sourcePage 2
 assert.strictEqual(publicSource.rel, 'noopener noreferrer');
 assert.strictEqual(publicSource.target, '_blank');
 assert(!publicConditions.textContent.includes('public PDF link has not been added yet'));

@@ -1,54 +1,56 @@
 # Cannula pressure-drop source provenance — 2026-12-11
 
-Display-only follow-up to the AI usability reviews. No curve points, test media text or source URLs were changed.
+Follow-up to the AI usability reviews. Curve points and test-media text are unchanged; only source links and chart page numbers were added, and only where the linked document was checked against the digitized curves.
 
 ## Current state (224 datasets)
 
 | Source link | Datasets |
 |---|---|
-| Manufacturer domain (medtronic.com, livanova.com, getinge.com) | 153 |
-| External host (distributor or CDN) | 21 |
-| No public link recorded | 50 |
+| Manufacturer domain (medtronic.com, livanova.com, getinge.com) | 179 |
+| External host (distributor or CDN) | 41 |
+| No public link recorded | 4 |
 
-Test medium: 141 datasets mention water/H2O; 83 say the medium is not specified by the source.
+Datasets with a chart page anchor (`sourcePage` → `#page=N`): 158.
 
-No dataset links to a specific PDF page yet (`#page=`).
+Test medium: 141 datasets mention water/H₂O; 83 say the medium is not specified by the source.
 
-## What the site now shows
+## Documents checked on 2026-12-11 (copies supplied by the site owner)
 
-- External-host links are labelled `Open PDF (external host)` with a note naming the host and asking to verify against the manufacturer's current document. An external host may still be operated by the manufacturer (for example a CDN); the label only states that the domain is not a manufacturer domain.
-- Comparing curves where some were tested in water and others have an unspecified medium shows a `Test media differ` caution under the target-flow table.
+| Document | Public URL used | Chart pages | Datasets |
+|---|---|---|---|
+| Medtronic Cannulae US Product Catalog (PDF dated 2025-12) | medtronic.com `cannulae-us-product-catalog.pdf` (already linked) | EOPA 3D 9, Select 3D II 10, EOPA 11, DLP Pediatric One-piece 13, Select Series Angled 18, NextGen Pediatric arterial 26 / venous 27, NextGen Femoral arterial & jugular 28, Multi-stage femoral 30, NextGen Bi-caval 32, DLP metal tip 40, DLP single stage 41, DLP right angle 43, DLP malleable 44, MC2 50–51 | 112 (page only) |
+| Getinge HLS Cannulae brochure 32284 (DMS-0004352, © 2025) | getinge.com `hls_cannulae_brochure-32284-en.pdf` | 3 (arterial and venous charts) | 19 |
+| Getinge Avalon Elite brochure 31961 (DMS-0005279, 07/2023) | getinge.com `avalon_elite_brochure-31961-en.pdf` | 2 | 7 |
+| LivaNova Cannulation Solutions Product Catalogue 2024 | cdn.prod.website-files.com (Webflow CDN; shown as external host) | Straight bullet tip 19, Right angle lighthouse tip 20, Right angle bullet tip with suture ring 21, Aortic root long needle 60 | 20 |
 
-## Data follow-up (needs primary documents)
+How the match was checked: chart page located by product family and order codes, then curve endpoints and axis ranges compared with the stored points (for example NextGen Bi-caval, HLS PAS 1315 / PVL 2955, LivaNova lighthouse 18–36 Fr, straight and right-angle bullet tips, long needle).
 
-### External host — find the manufacturer-hosted copy
+Notes:
+
+- The Medtronic `sourceLabel` text still cites 2020 catalogue page numbers (for example MC2 "p. 39"); the `sourcePage` anchors follow the current PDF at the linked URL.
+- LivaNova right angle lighthouse tip 12, 14, 16 and 38 Fr are not on the 2024 catalogue chart (it shows 18–36 Fr), so they stay unlinked.
+- The Medtronic NextGen portfolio brochure (3 datasets) was not supplied, so it has no page anchor.
+
+## Still open
+
+### External host — find a manufacturer-hosted copy
 
 | Manufacturer | Source label | Datasets | Current host |
 |---|---|---|---|
 | LivaNova | LivaNova Adult Cannulae - Femoral Cannulae brochure | 10 | imko.ru, replantmed.hu, www.medicare-hellas.gr |
-| LivaNova | LivaNova Adult Cannulae - Minimally Invasive Cardiac Surgery Cannulae brochure | 2 | replantmed.hu |
+| LivaNova | LivaNova Adult Cannulae - Minimally Invasive Cardiac Surgery Cannulae brochure | 4 | cdn.prod.website-files.com, replantmed.hu |
 | LivaNova | LivaNova Aortic Arch Cannulae brochure | 9 | d2wzb2yxq0vcns.cloudfront.net |
+| LivaNova | LivaNova Single Stage Right Angle Bullet Tip Venous Return Cannulae with Suture Ring brochure | 4 | cdn.prod.website-files.com |
+| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure | 10 | cdn.prod.website-files.com |
+| LivaNova | LivaNova Single Stage Straight Bullet Tip Venous Return Cannulae brochure | 4 | cdn.prod.website-files.com |
 
-### No public link — add the manufacturer document URL
+### No public link
 
-| Manufacturer | Source label | Datasets |
+| Manufacturer | Source label / item | Datasets |
 |---|---|---|
-| Getinge / Maquet | Arterial HLS cannulae product pressure-flow graph | 1 |
-| Getinge / Maquet | Avalon Elite manufacturer pressure-drop-vs-flow graph | 7 |
-| Getinge / Maquet | Getinge/Maquet HLS Arterial Cannula pressure-drop chart and product order table | 10 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVL 2155 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVL 2355 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVL 2555 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVL 2955 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVS 1938 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVS 2138 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVS 2338 pressure-drop chart | 1 |
-| Getinge / Maquet | Getinge/Maquet HLS venous cannula product order table and PVS 2538 pressure-drop chart | 1 |
-| LivaNova | LivaNova Adult Cannulae - Minimally Invasive Cardiac Surgery Cannulae brochure | 2 |
-| LivaNova | LivaNova Single Stage Right Angle Bullet Tip Venous Return Cannulae with Suture Ring brochure | 4 |
-| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure | 14 |
-| LivaNova | LivaNova Single Stage Straight Bullet Tip Venous Return Cannulae brochure | 4 |
+| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure — Lighthouse 12 Fr | 1 |
+| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure — Lighthouse 14 Fr | 1 |
+| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure — Lighthouse 16 Fr | 1 |
+| LivaNova | LivaNova Single Stage Right Angle Lighthouse Tip Venous Return Cannulae brochure — Lighthouse 38 Fr | 1 |
 
-### Page anchors
-
-Adding the chart page (`#page=N`) to each manufacturer PDF link would let the Details panel open the exact chart. Page numbers must be read from the PDF itself; they were not guessed here.
+The femoral, MICS and aortic arch brochures above are older LivaNova documents; their order codes (for example FA-119, A252, A212) are not in the 2024 catalogue, so the existing links were kept.
