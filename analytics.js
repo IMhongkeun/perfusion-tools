@@ -219,6 +219,35 @@
     }
   });
 
+  // Home tool discovery accepts only coarse counts and fixed tool identifiers.
+  // Never accept search text, hashes, arbitrary event names or caller properties.
+  const searchResultBuckets = new Set(['zero', 'one', 'multiple']);
+  const searchToolSlugs = new Set([
+    'bsa', 'gdp', 'heparin', 'predicted_hct', 'priming_volume', 'z_score',
+    'cannula_pressure_drop', 'circuit_pressure', 'quick_reference', 'lbm',
+    'unit_converter', 'timecalc'
+  ]);
+
+  function sendSearchEvent(eventName, parameters, isTrustedInteraction) {
+    if (isTrustedInteraction !== true || !isAnalyticsEligible() ||
+        getAnalyticsPath() !== '/' || typeof window.gtag !== 'function') return false;
+    try {
+      window.gtag('event', eventName, parameters);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  window.perfusionSearchAnalytics = Object.freeze({
+    search(resultBucket, isTrustedInteraction) {
+      if (!searchResultBuckets.has(resultBucket)) return false;
+      return sendSearchEvent('internal_search', { result_count_bucket: resultBucket }, isTrustedInteraction);
+    },
+    select(toolSlug, isTrustedInteraction) {
+      if (!searchToolSlugs.has(toolSlug)) return false;
+      return sendSearchEvent('internal_search_result_click', { tool_slug: toolSlug }, isTrustedInteraction);
+    }
+  });
+
   // App-install events carry only a fixed event name and platform label so install
   // adoption and home-screen launches can be measured without any page or form state.
   const pwaAnalyticsEvents = new Set([

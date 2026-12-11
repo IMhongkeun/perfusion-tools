@@ -116,6 +116,8 @@ for (const href of [
   assert.strictEqual(blocked.window.perfusionCalculatorAnalytics.complete('bsa'), false);
   assert.strictEqual(blocked.window.perfusionCalculatorAnalytics.copy('bsa', undefined, true), false);
   assert.strictEqual(blocked.window.perfusionPwaAnalytics.track('pwa_launch', 'ios'), false);
+  assert.strictEqual(blocked.window.perfusionSearchAnalytics.search('zero', true), false);
+  assert.strictEqual(blocked.window.perfusionSearchAnalytics.select('gdp', true), false);
   assert.strictEqual(blocked.window.trackAnalyticsPageView(), false);
   blocked.run();
   assert.strictEqual(blocked.scripts.length, 0);
@@ -125,6 +127,9 @@ for (const options of [{ optOut: '1' }, { storageThrows: true }]) {
   assert.strictEqual(blocked.scripts.length, 0);
   assert.strictEqual(blocked.calls.length, 0);
   assert.strictEqual(blocked.window.perfusionPwaAnalytics.track('pwa_installed', 'android'), false);
+  assert.strictEqual(blocked.window.perfusionSearchAnalytics.search('one', true), false);
+  assert.strictEqual(blocked.window.perfusionSearchAnalytics.select('heparin', true), false);
+  assert.strictEqual(blocked.calls.length, 0);
 }
 assert.strictEqual(createHarness({ optOut: '0' }).scripts.length, 2);
 assert.strictEqual(createHarness({ optOut: null }).scripts.length, 2);
@@ -197,3 +202,50 @@ assert.strictEqual(requestedUrl, '/info/?case=SYNTHETIC_PRIVATE', 'Privacy must 
 assert.strictEqual(historyContext.window['ga-disable-G-WZYBQ2VC7E'], true);
 assert.strictEqual(historyContext.window.perfusionPwaAnalytics.track('pwa_launch', 'ios'), false);
 assert.strictEqual(historyContext.window.perfusionCalculatorAnalytics.start('bsa', undefined, true), false);
+
+// Search has a separate narrow contract; calculator event semantics stay unchanged.
+const searchHarness = createHarness();
+searchHarness.calls.length = 0;
+const searchAnalytics = searchHarness.window.perfusionSearchAnalytics;
+for (const bucket of ['zero', 'one', 'multiple']) {
+  assert.strictEqual(searchAnalytics.search(bucket, true, { search_term: 'SYNTHETIC_PRIVATE' }), true);
+}
+for (const slug of ['bsa', 'gdp', 'heparin', 'predicted_hct', 'priming_volume', 'z_score',
+  'cannula_pressure_drop', 'circuit_pressure', 'quick_reference', 'lbm', 'unit_converter', 'timecalc']) {
+  assert.strictEqual(searchAnalytics.select(slug, true, { notes: 'SYNTHETIC_PRIVATE' }), true);
+}
+const searchCalls = searchHarness.calls;
+assert(searchCalls.slice(0, 3).every(call => call[1] === 'internal_search' &&
+  Object.keys(call[2]).join() === 'result_count_bucket'));
+assert(searchCalls.slice(3).every(call => call[1] === 'internal_search_result_click' &&
+  Object.keys(call[2]).join() === 'tool_slug'));
+assert(!JSON.stringify(searchCalls).includes('SYNTHETIC_PRIVATE'));
+const beforeRejectedSearches = searchCalls.length;
+for (const invalid of ['SYNTHETIC_PRIVATE', 'one?weight=70', '', 1, null, {}, ['one']]) {
+  assert.strictEqual(searchAnalytics.search(invalid, true), false);
+  assert.strictEqual(searchAnalytics.select(invalid, true), false);
+}
+assert.strictEqual(searchAnalytics.search('one', false), false);
+assert.strictEqual(searchAnalytics.select('gdp', undefined), false);
+assert.strictEqual(searchCalls.length, beforeRejectedSearches);
+searchHarness.run();
+assert.strictEqual(searchHarness.window.perfusionSearchAnalytics, searchAnalytics, 'Script replay must not replace search API.');
+searchHarness.window.location = new URL('https://perfusiontools.com/heparin/');
+assert.strictEqual(searchAnalytics.search('one', true), false, 'Only home tool discovery is instrumented.');
+searchHarness.window.location = new URL('https://perfusiontools.com/?q=SYNTHETIC_PRIVATE');
+assert.strictEqual(searchAnalytics.select('gdp', true), false);
+assert.strictEqual(searchCalls.length, beforeRejectedSearches);
+searchHarness.window.location = new URL('https://perfusiontools.com/');
+searchHarness.window.localStorage.getItem = () => '1';
+assert.strictEqual(searchAnalytics.search('zero', true), false, 'Recheck opt-out on every search call.');
+searchHarness.window.localStorage.getItem = () => { throw new Error('Unavailable'); };
+assert.strictEqual(searchAnalytics.select('gdp', true), false);
+searchHarness.window.localStorage.getItem = () => null;
+searchHarness.window.gtag = () => { throw new Error('Vendor failed'); };
+assert.doesNotThrow(() => searchAnalytics.search('one', true));
+assert.strictEqual(searchAnalytics.search('one', true), false);
+searchHarness.window.gtag = undefined;
+assert.strictEqual(searchAnalytics.select('gdp', true), false);
+assert.strictEqual(historyContext.window.perfusionSearchAnalytics.search('zero', true), false,
+  'The unsafe-URL document latch also protects search events.');
+console.log('Restricted home search parameters, traffic gates and failure isolation verified.');

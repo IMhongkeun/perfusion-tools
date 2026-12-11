@@ -300,15 +300,17 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
   harness.elements.set('pt-tool-search-results', results);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const searchScript = html.match(/<script>\s*renderInitialHomeDiscovery\(\);([\s\S]*?)<\/script>/)[1];
-  // Any new request or telemetry call from the search script should fail this test.
+  // Search must never bypass the restricted shared analytics API or send text directly.
   harness.context.fetch = () => { throw new Error('Search must not send network requests'); };
-  harness.window.gtag = harness.window.clarity = () => { throw new Error('Search must not send telemetry'); };
+  harness.window.gtag = harness.window.clarity = () => { throw new Error('Search must not send direct telemetry'); };
+  harness.window.clearTimeout = () => {};
+  harness.window.setTimeout = () => { throw new Error('Programmatic search must not schedule analytics'); };
   vm.runInContext(searchScript, harness.context);
   const valuesBefore = Array.from(storage.values.entries());
   const writesBefore = storage.getSetCount();
   function search(value) {
     input.value = value;
-    input.listeners.get('input')();
+    input.listeners.get('input')({ isTrusted: false });
     return results.children[0]?.children.map(item => item.firstElementChild.href) || [];
   }
   for (const [queries, route] of [
@@ -386,3 +388,138 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
 }
 
 console.log('All recent calculator and home search tests passed.');
+
+// Exercise the real home UI together with the real shared analytics sender.
+function createSearchAnalyticsHarness({ href = 'https://perfusiontools.com/', optOut = null, storageThrows = false } = {}) {
+  const storage = makeStorage();
+  const h = makeContext(storage);
+  const input = new FakeElement('input', h.document);
+  const results = new FakeElement('div', h.document);
+  input.value = '';
+  h.elements.set('pt-tool-search', input);
+  h.elements.set('pt-tool-search-results', results);
+  const timers = new Map(), calls = [], scripts = [];
+  let timerId = 0;
+  h.window.setTimeout = (callback, delay) => { assert.strictEqual(delay, 800); timers.set(++timerId, callback); return timerId; };
+  h.window.clearTimeout = id => timers.delete(id);
+  h.window.location = new URL(href);
+  h.window.localStorage = {
+    getItem() { if (storageThrows) throw new Error('Unavailable'); return optOut; },
+    setItem: storage.setItem
+  };
+  h.window.gtag = (...args) => calls.push(args);
+  Object.assign(h.document, {
+    readyState: 'complete', referrer: '', hidden: false,
+    body: { getAttribute: () => 'true' },
+    head: { appendChild: script => scripts.push(script) },
+    querySelector: () => null, getElementsByTagName: () => scripts
+  });
+  h.context.URL = URL;
+  h.context.fetch = () => { throw new Error('Search must not request remote data'); };
+  vm.runInContext(fs.readFileSync(path.join(root, 'analytics.js'), 'utf8'), h.context);
+  calls.length = 0;
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const searchScript = html.match(/<script>\s*renderInitialHomeDiscovery\(\);([\s\S]*?)<\/script>/)[1];
+  vm.runInContext(searchScript, h.context);
+  return { ...h, input, results, calls, scripts, timers, storage,
+    dispatch(type, event = {}) { input.listeners.get(type)({ isTrusted: true, ...event }); },
+    search(value, event = {}) { input.value = value; this.dispatch('input', event); },
+    links() { return results.children[0]?.tagName === 'UL' ? results.children[0].children.map(li => li.firstElementChild) : []; },
+    flush() { const pending = [...timers.values()]; timers.clear(); pending.forEach(callback => callback()); },
+    rerun() { vm.runInContext(searchScript, h.context); }
+  };
+}
+{
+  const h = createSearchAnalyticsHarness();
+  assert.strictEqual(h.calls.length, 0, 'Initial load must not count as a search.');
+  h.search('gdp', { isTrusted: false }); h.flush();
+  h.dispatch('keydown', { key: 'Enter' });
+  h.links()[0].listeners.get('click')({ isTrusted: true });
+  assert.strictEqual(h.calls.length, 0, 'Programmatic search/results cannot seed analytics.');
+  for (const text of ['h', 'he', 'hep', 'hepa', 'heparin']) h.search(text);
+  assert.strictEqual(h.calls.length, 0, 'Typing does not emit per-key events.');
+  assert.strictEqual(h.timers.size, 1, 'Only the latest settled search is pending.');
+  h.rerun(); h.flush();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.calls)), [['event', 'internal_search', { result_count_bucket: 'one' }]]);
+  h.dispatch('keydown', { key: 'Enter' }); h.search(' HEPARIN '); h.flush();
+  assert.strictEqual(h.calls.length, 1, 'Enter, normalized repeats and script replay do not duplicate a settled query.');
+  const link = h.links()[0];
+  link.listeners.get('click')({ isTrusted: false });
+  assert.strictEqual(h.calls.length, 1);
+  link.listeners.get('click')({ isTrusted: true });
+  link.listeners.get('click')({ isTrusted: true });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.calls[1])), ['event', 'internal_search_result_click', { tool_slug: 'heparin' }]);
+  assert.strictEqual(h.calls.length, 2, 'A result target is counted once for the current query.');
+  h.search('SYNTHETIC_PRIVATE_CASE weight 70 Hb 8 note'); h.flush();
+  assert.strictEqual(h.calls.at(-1)[2].result_count_bucket, 'zero');
+  assert(!JSON.stringify(h.calls).includes('SYNTHETIC_PRIVATE'));
+  h.search('/'); h.dispatch('keydown', { key: 'Enter' }); h.flush();
+  assert.strictEqual(h.calls.at(-1)[2].result_count_bucket, 'multiple');
+  h.search('bsa');
+  const stale = h.links()[0];
+  h.search('gdp');
+  stale.listeners.get('click')({ isTrusted: true });
+  const beforeClick = h.calls.length;
+  h.links()[0].listeners.get('click')({ isTrusted: true }); h.flush();
+  assert.deepStrictEqual(h.calls.slice(beforeClick).map(call => call[1]), ['internal_search', 'internal_search_result_click'],
+    'A quick selection flushes its current search before the selection, without a timer duplicate.');
+  assert.strictEqual(h.calls.at(-1)[2].tool_slug, 'gdp');
+  h.search('bsa');
+  const middleLink = h.links()[0];
+  middleLink.listeners.get('auxclick')({ isTrusted: true, button: 2 });
+  assert.strictEqual(h.timers.size, 1, 'Right-click must not finalize a search.');
+  middleLink.listeners.get('auxclick')({ isTrusted: true, button: 1 }); h.flush();
+  assert.strictEqual(h.calls.at(-1)[2].tool_slug, 'bsa', 'Middle-click selection is counted without changing native navigation.');
+  const selectedBefore = h.calls.length;
+  h.search('lbm'); h.links()[0].listeners.get('click')({ isTrusted: true, defaultPrevented: true });
+  assert.strictEqual(h.calls.length, selectedBefore, 'Prevented navigation must not count a selection.');
+  h.input.value = 'SYNTHETIC_STALE'; h.flush();
+
+  assert.strictEqual(h.storage.getSetCount(), 0, 'Search text must not enter storage.');
+}
+{
+  const h = createSearchAnalyticsHarness();
+  h.search('gdp'); h.search(''); h.flush();
+  h.search('bsa'); h.dispatch('keydown', { key: 'Escape' }); h.flush();
+  assert.strictEqual(h.calls.length, 0, 'Clear and Escape cancel unfinished searches.');
+  h.dispatch('compositionstart');
+  h.search('산소', { isComposing: true }); h.dispatch('keydown', { key: 'Enter', isComposing: true }); h.flush();
+  assert.strictEqual(h.calls.length, 0, 'IME composition Enter is not a search submission.');
+  h.input.value = '산소전달'; h.dispatch('compositionend');
+  h.search('산소전달'); h.flush();
+  assert.strictEqual(h.calls.length, 1, 'Korean composition commits once after it settles.');
+  h.search('bsa'); h.document.hidden = true; h.flush();
+  assert.strictEqual(h.calls.length, 1, 'Hidden documents do not finalize a pending search.');
+  h.document.hidden = false;
+  h.search('gdp'); h.window.dispatchEvent({ type: 'pagehide' }); h.flush();
+  assert.strictEqual(h.calls.length, 1, 'Navigation away cancels unfinished search.');
+  h.search('heparin'); h.input.value = 'SYNTHETIC_PROGRAMMATIC'; h.flush();
+  assert.strictEqual(h.calls.length, 1, 'A programmatically changed value cannot finalize stale results.');
+}
+for (const options of [{ href: 'https://preview.perfusion-tools.pages.dev/' }, { optOut: '1' }, { storageThrows: true }]) {
+  const h = createSearchAnalyticsHarness(options);
+  h.search('gdp'); h.links()[0].listeners.get('click')({ isTrusted: true }); h.flush();
+  assert.strictEqual(h.calls.length, 0);
+  assert.strictEqual(h.scripts.length, 0, 'Excluded search workflows initialize no vendors or event queue.');
+  assert.strictEqual(h.links()[0].href, '/gdp/', 'Search and native links work with analytics disabled.');
+}
+{
+  const h = createSearchAnalyticsHarness();
+  h.window.gtag = () => { throw new Error('Analytics failure'); };
+  assert.doesNotThrow(() => { h.search('bsa'); h.flush(); h.links()[0].listeners.get('click')({ isTrusted: true }); });
+  delete h.window.perfusionSearchAnalytics;
+  assert.doesNotThrow(() => { h.search('gdp'); h.flush(); h.links()[0].listeners.get('click')({ isTrusted: true }); });
+  assert.strictEqual(h.links()[0].href, '/gdp/');
+}
+{
+  const h = createSearchAnalyticsHarness();
+  h.search('gdp');
+  h.window.localStorage.getItem = () => '1'; h.flush();
+  h.window.localStorage.getItem = () => null;
+  h.links()[0].listeners.get('click')({ isTrusted: true }); h.flush();
+  assert.strictEqual(h.calls.length, 0, 'A blocked search must not be queued or replayed after opt-in.');
+}
+const maskedHome = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert(/<div[^>]*id="pt-tool-search-results"[^>]*data-clarity-mask="true"/.test(maskedHome),
+  'Dynamic search results inherit explicit masking before insertion.');
+console.log('Home search analytics settlement, privacy, Korean IME, deduplication and disabled workflows passed.');

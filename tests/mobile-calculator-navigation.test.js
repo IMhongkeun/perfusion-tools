@@ -225,3 +225,90 @@ assert.doesNotThrow(() => createHarness({ navPresent: false }).api.initMobileCal
 assert(!navigationSource.includes('global-top-nav'), 'Mobile persistence should not alter desktop top navigation.');
 
 console.log('All mobile calculator navigation tests passed.');
+
+// Heparin's in-page shortcuts are separate from the shared bottom route nav.
+const heparinSectionNav = heparinHtml.match(/<nav id="heparin-section-nav"[\s\S]*?<\/nav>/)?.[0];
+assert(heparinSectionNav && /class="[^"]*grid-cols-3[^\"]*md:hidden/.test(heparinSectionNav),
+  'Section shortcuts must use a three-column mobile-only layout.');
+const heparinSectionTargets = ['hep2-pre-title', 'hep2-during-title', 'hep2-post-title'];
+assert.deepStrictEqual([...heparinSectionNav.matchAll(/href="#([^"]+)"/g)].map(match => match[1]), heparinSectionTargets);
+assert.strictEqual((heparinSectionNav.match(/min-h-11/g) || []).length, 3, 'Each section link must have a 44px minimum tap target.');
+assert(!/fixed|sticky|bottom-/.test(heparinSectionNav), 'Section shortcuts must not compete with fixed header/bottom navigation.');
+for (const id of heparinSectionTargets) {
+  const heading = heparinHtml.match(new RegExp(`<h2 id="${id}"[^>]*>`))?.[0];
+  assert(heading?.includes('tabindex="-1"'), `${id} must accept programmatic keyboard focus.`);
+  assert(heading.includes('scroll-mt-[calc(var(--header-height)+1rem)]'), `${id} must clear the fixed header.`);
+}
+const heparinNavigationSource = sourceMainJs.slice(
+  sourceMainJs.indexOf('function initHeparinSectionNavigation()'),
+  sourceMainJs.indexOf('// Mobile layout helpers only:')
+);
+assert(heparinNavigationSource.startsWith('function initHeparinSectionNavigation()'));
+assert(!/gtag|clarity|\.value|history\.|location\./.test(heparinNavigationSource),
+  'Section navigation must not touch clinical inputs, URL state or analytics.');
+assert(sourceMainJs.includes('    initHeparinSectionNavigation();'), 'Heparin startup must initialize section shortcuts.');
+const scrollPreferenceSource = sourceMainJs.slice(
+  sourceMainJs.indexOf('function getPreferredScrollBehavior()'),
+  sourceMainJs.indexOf('function highlightCardioplegiaReminder()')
+);
+
+function createHeparinSectionHarness({ reducedMotion = false, navigationPresent = true } = {}) {
+  const events = [];
+  const listeners = [];
+  const targets = Object.fromEntries(heparinSectionTargets.map(id => [id, {
+    focus(options) { events.push({ action: 'focus', id, options }); },
+    scrollIntoView(options) { events.push({ action: 'scroll', id, options }); }
+  }]));
+  const navigation = {
+    dataset: {},
+    contains: link => link.inNavigation !== false,
+    addEventListener(type, callback) { listeners.push({ type, callback }); }
+  };
+  const context = {
+    el: id => id === 'heparin-section-nav' ? navigationPresent ? navigation : null : targets[id],
+    window: { matchMedia: () => ({ matches: reducedMotion }) }
+  };
+  vm.createContext(context);
+  vm.runInContext(`${scrollPreferenceSource}\n${heparinNavigationSource}\nthis.initialize = initHeparinSectionNavigation;`, context);
+  context.initialize();
+  function click(id, overrides = {}) {
+    const link = { getAttribute: () => `#${id}` };
+    const event = { button: 0, defaultPrevented: false,
+      target: { closest: () => link },
+      preventDefault() { this.defaultPrevented = true; }, ...overrides };
+    listeners[0]?.callback(event);
+    return event;
+  }
+  return { events, listeners, targets, initialize: context.initialize, click };
+}
+
+for (const reducedMotion of [false, true]) {
+  const h = createHeparinSectionHarness({ reducedMotion });
+  h.initialize();
+  assert.strictEqual(h.listeners.length, 1, 'Repeated initialization must not bind duplicate click listeners.');
+  for (const id of heparinSectionTargets) {
+    h.events.length = 0;
+    const event = h.click(id);
+    assert.strictEqual(event.defaultPrevented, true, 'Normal activation must avoid a URL hash change.');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.events)), [
+      { action: 'focus', id, options: { preventScroll: true } },
+      { action: 'scroll', id, options: { behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' } }
+    ], 'A section activation must transfer focus and respect reduced motion.');
+  }
+}
+for (const overrides of [{ button: 1 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true },
+  { altKey: true }, { defaultPrevented: true }, { target: { closest: () => null } }]) {
+  const h = createHeparinSectionHarness();
+  h.click('hep2-post-title', overrides);
+  assert.strictEqual(h.events.length, 0, 'Modified or unrelated clicks must retain native behavior.');
+}
+{
+  const h = createHeparinSectionHarness();
+  assert.strictEqual(h.click('unapproved-target').defaultPrevented, false);
+  delete h.targets['hep2-post-title'];
+  assert.doesNotThrow(() => h.click('hep2-post-title'));
+  assert.strictEqual(h.events.length, 0, 'A missing target must not interrupt page behavior.');
+}
+assert.doesNotThrow(() => createHeparinSectionHarness({ navigationPresent: false }).initialize(),
+  'Other routes must safely skip Heparin section navigation.');
+console.log('Heparin mobile section navigation, focus, motion and URL preservation verified.');

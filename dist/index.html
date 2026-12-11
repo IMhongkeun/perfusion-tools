@@ -642,8 +642,8 @@
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
             <input id="pt-tool-search" type="search" autocomplete="off" spellcheck="false" data-clarity-mask="true" placeholder="Search BSA, GDP, hematocrit, cannula..." aria-describedby="pt-search-hint" />
           </div>
-          <p class="pt-search-hint" id="pt-search-hint">Searches stay in your browser.</p>
-          <div id="pt-tool-search-results" class="pt-search-results" aria-live="polite" hidden></div>
+          <p class="pt-search-hint" id="pt-search-hint">Search text stays in your browser.</p>
+          <div id="pt-tool-search-results" class="pt-search-results" data-clarity-mask="true" aria-live="polite" hidden></div>
         </section>
 
         <section class="pt-home-section pt-quick-section" aria-labelledby="featured-tools-heading">
@@ -848,31 +848,64 @@
   <script src="/pwa.js"></script>
   <script>
     renderInitialHomeDiscovery();
-    // Tool-only local search. No analytics, API requests, or persistent query storage.
+    // Search text stays local. Analytics receives only coarse counts / fixed tool slugs.
     (() => {
       const input = document.getElementById('pt-tool-search');
       const results = document.getElementById('pt-tool-search-results');
-      if (!input || !results) return;
+      if (!input || !results || input.dataset.searchInitialized === 'true') return;
+      input.dataset.searchInitialized = 'true';
       const calculators = window.PerfusionToolsCalculatorRegistry || [];
+      const searchSettleDelayMs = 800;
+      let currentQuery = '', currentResultCount = 0, settleTimer = null;
+      let pendingSearch = false, searchRecorded = false, composing = false;
+      const selectedTools = new Set();
       function normalizeSearchText(value) {
         return value.normalize('NFKC').toLocaleLowerCase('en').trim().replace(/\s+/g, ' ');
       }
+      function cancelPendingSearch() {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+        pendingSearch = false;
+      }
+      function recordSearch() {
+        if (!pendingSearch) return;
+        cancelPendingSearch();
+        if (composing || document.hidden || !currentQuery ||
+            normalizeSearchText(input.value) !== currentQuery) return;
+        const bucket = currentResultCount === 0 ? 'zero' : currentResultCount === 1 ? 'one' : 'multiple';
+        try { searchRecorded = window.perfusionSearchAnalytics?.search(bucket, true) === true; } catch (_) {}
+      }
+      function scheduleSearch() {
+        cancelPendingSearch();
+        if (!currentQuery || searchRecorded) return;
+        pendingSearch = true;
+        settleTimer = window.setTimeout(recordSearch, searchSettleDelayMs);
+      }
       function renderSearch() {
         const query = normalizeSearchText(input.value);
+        const changed = query !== currentQuery;
+        if (changed) {
+          cancelPendingSearch();
+          searchRecorded = false;
+          selectedTools.clear();
+        }
+        currentQuery = query;
+        currentResultCount = 0;
         results.replaceChildren();
         results.hidden = !query;
-        if (!query) return;
+        if (!query) return changed;
         const terms = query.split(' ');
         const matches = calculators.filter(item => {
           const searchText = normalizeSearchText([item.title, item.description, item.path, ...(item.searchAliases || [])].join(' '));
           return terms.every(term => searchText.includes(term));
         }).slice(0, 11);
+        currentResultCount = matches.length;
         if (!matches.length) {
           const message = document.createElement('p');
           message.className = 'pt-description';
           message.textContent = 'No matching calculators. Try a shorter term.';
           results.appendChild(message);
-          return;
+          return changed;
         }
         const list = document.createElement('ul');
         list.className = 'pt-search-list';
@@ -881,6 +914,18 @@
           const link = document.createElement('a');
           link.href = item.path;
           link.className = 'pt-search-result-link';
+          const selectResult = event => {
+            if (event.isTrusted !== true || event.defaultPrevented || event.button > 1 || currentQuery !== query ||
+                normalizeSearchText(input.value) !== currentQuery || document.hidden) return;
+            recordSearch();
+            const toolSlug = item.path.slice(1, -1).replace(/-/g, '_');
+            if (!searchRecorded || selectedTools.has(toolSlug)) return;
+            // Mark attempted selections even if analytics is blocked: never replay them.
+            selectedTools.add(toolSlug);
+            try { window.perfusionSearchAnalytics?.select(toolSlug, true); } catch (_) {}
+          };
+          link.addEventListener('click', selectResult);
+          link.addEventListener('auxclick', selectResult);
           const title = document.createElement('strong');
           title.textContent = item.title;
           const subtitle = document.createElement('span');
@@ -890,15 +935,32 @@
           list.appendChild(li);
         }
         results.appendChild(list);
+        return changed;
       }
-      input.addEventListener('input', renderSearch);
+      input.addEventListener('input', event => {
+        const changed = renderSearch();
+        if (event.isTrusted !== true || event.isComposing || composing) {
+          cancelPendingSearch();
+          searchRecorded = false;
+          return;
+        }
+        if (changed) scheduleSearch();
+      });
+      input.addEventListener('compositionstart', () => { composing = true; cancelPendingSearch(); });
+      input.addEventListener('compositionend', event => {
+        composing = false;
+        renderSearch();
+        if (event.isTrusted === true) scheduleSearch();
+      });
       input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.isTrusted === true && !event.repeat && !event.isComposing && !composing) recordSearch();
         if (event.key === 'Escape') {
           input.value = '';
           renderSearch();
           input.blur();
         }
       });
+      window.addEventListener('pagehide', cancelPendingSearch);
     })();
   </script>
 </body>
