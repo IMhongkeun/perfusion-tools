@@ -80,4 +80,80 @@ const heparinSource = sliceBetween('const readOptionalNumber = (id) => {', 'cons
 assert(heparinSource.includes('return Number.isFinite(value) && value >= 0 ? value : null;'), 'Negative heparin entries remain excluded from totals.');
 assert(heparinSource.includes("isNegativeInput('hep2-prime-heparin')"));
 
+// Heparin: the planned bolus is never assumed to be the dose given (AI usability review finding).
+// The protamine estimate needs the initial dose entered or copied with "Use planned bolus".
+function loadHeparinRuntime() {
+  const elements = new Map();
+  function createElement(id) {
+    const classes = new Set();
+    const listeners = {};
+    return {
+      id, value: '', textContent: '', innerHTML: '', disabled: false, dataset: {}, style: {},
+      classList: {
+        add: (...names) => names.forEach((name) => classes.add(name)),
+        remove: (...names) => names.forEach((name) => classes.delete(name)),
+        toggle: (name, force) => { const on = force === undefined ? !classes.has(name) : !!force; if (on) classes.add(name); else classes.delete(name); return on; },
+        contains: (name) => classes.has(name)
+      },
+      setAttribute() {}, addEventListener: (type, handler) => { listeners[type] = handler; },
+      dispatch: (type) => listeners[type] && listeners[type]({ target: null }),
+      querySelectorAll: () => []
+    };
+  }
+  const document = {
+    getElementById: (id) => { if (!elements.has(id)) elements.set(id, createElement(id)); return elements.get(id); },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    addEventListener() {}
+  };
+  const context = { document, console };
+  vm.createContext(context);
+  const bsa = sliceBetween('const BSA =', 'const BSA_UNIT');
+  const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
+  const heparin = sliceBetween('// -----------------------------\n// Heparin management (new UI)', '// -----------------------------\n// LBM Calculation');
+  vm.runInContext(`${bsa}\n${domHelpers}\n${heparin}\nthis.api = { updateHeparinUI, initHeparinManagement };`, context);
+  const get = (id) => document.getElementById(id);
+  get('hep2-protamine-basis').value = 'total';
+  get('hep2-protamine-ratio-mode').value = '0.8';
+  get('hep2-sex').value = 'male';
+  get('hep2-weight-strategy').value = 'tbw';
+  return { api: context.api, get };
+}
+{
+  const { api, get } = loadHeparinRuntime();
+  api.initHeparinManagement();
+  assert.strictEqual(get('hep2-use-planned-bolus').disabled, true, 'No plan yet: the copy button is disabled.');
+
+  get('hep2-height').value = '170';
+  get('hep2-weight').value = '72';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-initial-bolus').textContent, (21600).toLocaleString(), 'Planned bolus is unchanged (72 kg x 300 U/kg).');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '', 'The given-dose field must not be auto-filled from the plan.');
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '-', 'No protamine estimate until the given dose is entered.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '-');
+  assert.strictEqual(get('hep2-ufh-reference-used').textContent, 'Enter initial UFH given');
+  assert.strictEqual(get('hep2-systemic-ufh').textContent, 'Enter initial UFH given');
+  assert.strictEqual(get('hep2-use-planned-bolus').disabled, false);
+  assert(get('hep2-use-planned-bolus').textContent.includes((21600).toLocaleString()), 'The button shows the planned amount it will copy.');
+
+  get('hep2-use-planned-bolus').dispatch('click');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'An explicit click copies the planned bolus.');
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '172.8 mg', 'Protamine math is unchanged: 21,600 / 100 x 0.8.');
+
+  get('hep2-initial-ufh-given').value = '20000';
+  get('hep2-additional-ufh').value = '5000';
+  get('hep2-prime-heparin').value = '4000';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '232.0 mg', 'Total basis uses the entered given dose: 29,000 / 100 x 0.8.');
+  get('hep2-weight').value = '80';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '20000', 'A changed plan never overwrites the entered given dose.');
+
+  get('hep2-initial-ufh-given').value = '';
+  get('hep2-protamine-basis').value = 'custom';
+  get('hep2-custom-ufh').value = '25000';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '200.0 mg', 'The custom basis does not need the initial dose.');
+}
+
 console.log('Input range warning tests passed.');

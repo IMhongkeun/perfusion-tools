@@ -2571,7 +2571,8 @@ for (const [entry, flow, expectedStatus] of [
   [targetFixtures[0], NaN, 'Enter a positive target flow'],
   [{ ...targetFixtures[0], points: [] }, 3, 'No digitized curve'],
   [targetFixtures[0], 6, 'Out of range'],
-  [targetFixtures[0], 1, 'Exact source point'],
+  // All datasets are digitized charts, so a matching point is labeled as a digitized chart point, not "exact".
+  [targetFixtures[0], 1, 'Digitized chart point'],
   [targetFixtures[0], 3, 'Interpolated']
 ]) {
   const table = targetRuntime.createPressureDropTargetFlowTable([{
@@ -3340,7 +3341,8 @@ const compactOverlay = targetRuntime.createPressureDropTargetFlowChart(
 const compactItems = pressureDescendants(compactOverlay, node => node.tagName === 'li');
 assert.strictEqual(compactItems.length, 3);
 assert(pressureDescendants(compactItems[0], node => node.textContent === '120.0').length);
-assert(pressureDescendants(compactItems[0], node => node.title?.includes('Exact')).length);
+assert(pressureDescendants(compactItems[0], node => node.title?.includes('Digitized')).length);
+assert(!pressureDescendants(compactItems[0], node => node.title?.includes('Exact')).length, 'Digitized points must not be labeled Exact.');
 assert(!compactItems[0].textContent.includes('signed pressure') && !compactItems[0].textContent.includes('High pressure drop warning'));
 assert(pressureDescendants(compactItems[0], node => node.title?.includes('Signed pressure: +120.0 mmHg')).length);
 assert(pressureDescendants(compactItems[0], node => node.className.includes('text-amber-700')).length);

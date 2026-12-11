@@ -154,9 +154,9 @@ const CALCULATOR_REGISTRY = [
   { path: '/lbm/', category: 'flow', icon: 'LBM', title: 'Lean Body Mass Calculator', description: 'Lean body mass and dosing weight references.' },
   { path: '/predicted-hct/', category: 'blood', icon: 'Hct', title: 'Predicted Hematocrit', description: 'Estimated hematocrit after CPB priming.', searchAliases: ['Hct', 'hemodilution', 'haemodilution', 'haematocrit', '혈액희석', '혈액 희석', '헤마토크릿'] },
   { path: '/priming-volume/', category: 'blood', icon: 'mL', title: 'Priming Volume Calculator', description: 'Tubing prime volume from inner diameter and length.' },
-  { path: '/heparin/', category: 'anticoagulation', icon: 'ACT', title: 'Heparin Calculator', description: 'Adult CPB heparin and protamine planning support.' },
+  { path: '/heparin/', category: 'anticoagulation', icon: 'ACT', title: 'Heparin Calculator', description: 'Adult CPB heparin and protamine planning support.', searchAliases: ['ACT', 'activated clotting', 'anticoagulation', 'UFH', 'heparin resistance', '헤파린', '프로타민', '항응고'] },
   { path: '/cannula-pressure-drop/', category: 'circuit', icon: 'ΔP', title: 'Cannula Pressure Drop', description: 'Explore 224 manufacturer cannula pressure and flow datasets.', searchAliases: ['cannulae', 'delta P', 'ΔP', 'Avalon', '캐뉼라', '캐눌라', '압력강하', '압력 강하'] },
-  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Read CPB and ECMO circuit pressures with flow at identified sites.', searchAliases: ['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', '회로압력'] },
+  { path: '/circuit-pressure/', category: 'circuit', icon: 'P', title: 'Circuit Pressure & Drainage', description: 'Reference for CPB and ECMO circuit pressures by measurement site.', searchAliases: ['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', '회로압력'] },
   { path: '/quick-reference/', category: 'circuit', icon: 'CPB', title: 'Quick Reference', description: 'Concise CPB and ECMO clinical reference tables.' },
   { path: '/timecalc/', category: 'time', icon: 'min', title: 'Time Calculator', description: 'Track bypass, aortic cross clamp, and case intervals.' },
   { path: '/unit-converter/', category: 'time', icon: '↔', title: 'Unit Converter', description: 'Convert perfusion pressure, flow, and blood gas units.' },
@@ -2109,7 +2109,9 @@ function computeDevineIbw(heightCm, sex) {
 
 let hepDoseUnit = 300;
 let hepBsaMethod = 'DuBois';
-let hepInitialUfhOverrideTouched = false;
+// Planned initial bolus from Section 1, kept only so the "Use planned bolus" button can copy it.
+// The protamine section never uses the plan unless the user enters or copies the given dose.
+let hepPlannedInitialBolus = null;
 const HEPARIN_BSA_METHOD_LABELS = {
   Mosteller: 'Mosteller',
   DuBois: 'Du Bois'
@@ -2242,6 +2244,15 @@ function updateHeparinResistanceChecklist() {
   setText('hep2-resistance-check-message', message);
 }
 
+function updatePlannedBolusButton(plannedInitialBolus) {
+  hepPlannedInitialBolus = Number.isFinite(plannedInitialBolus) ? plannedInitialBolus : null;
+  const button = el('hep2-use-planned-bolus');
+  if (!button) return;
+  const hasPlan = hepPlannedInitialBolus !== null;
+  button.disabled = !hasPlan;
+  button.textContent = hasPlan ? `Use planned bolus (${hepPlannedInitialBolus.toLocaleString()} U)` : 'Use planned bolus';
+}
+
 function updateHeparinUI() {
   syncHeparinQuickProtocolCopy();
   updateHeparinResistanceChecklist();
@@ -2269,7 +2280,7 @@ function updateHeparinUI() {
     if (!node || node.value === '') return false;
     return parseFloat(node.value) < 0;
   };
-  showInputWarning('hep2-initial-ufh-given-negative-warning', isNegativeInput('hep2-initial-ufh-given') ? 'Negative values are not used. The planned initial bolus is used instead.' : '');
+  showInputWarning('hep2-initial-ufh-given-negative-warning', isNegativeInput('hep2-initial-ufh-given') ? 'Negative values are not used.' : '');
   showInputWarning('hep2-additional-ufh-negative-warning', isNegativeInput('hep2-additional-ufh') ? 'Negative values are not used. Calculated as 0 U.' : '');
   showInputWarning('hep2-prime-heparin-negative-warning', isNegativeInput('hep2-prime-heparin') ? 'Negative values are not used. Calculated as 0 U.' : '');
   showInputWarning('hep2-custom-ufh-negative-warning', isNegativeInput('hep2-custom-ufh') ? 'Negative values are not used. Enter a positive UFH reference.' : '');
@@ -2308,6 +2319,7 @@ function updateHeparinUI() {
     if (recapEmpty) recapEmpty.classList.remove('hidden');
     if (recapValues) recapValues.classList.add('hidden');
     ['hep2-systemic-ufh', 'hep2-systemic-ufh-kg', 'hep2-ufh-reference-used', 'hep2-selected-basis', 'hep2-selected-ratio', 'hep2-protamine-mg', 'hep2-protamine-rounded', 'hep2-ratio-label'].forEach(id => setText(id, '-'));
+    updatePlannedBolusButton(null);
     ['hep2-resistance-cue', 'hep2-protamine-ratio-warn', 'hep2-protamine-high-warn'].forEach(id => {
       const node = el(id);
       if (node) node.classList.add('hidden');
@@ -2321,6 +2333,7 @@ function updateHeparinUI() {
     if (results) results.classList.add('hidden');
     if (placeholder) placeholder.classList.remove('hidden');
     if (sensitivity) sensitivity.classList.add('hidden');
+    updatePlannedBolusButton(null);
     return;
   }
 
@@ -2344,11 +2357,10 @@ function updateHeparinUI() {
   if (capBadge) capBadge.classList.toggle('hidden', !plan.bsaCapped);
 
   setText('hep2-initial-bolus', plan.initialBolus.toLocaleString());
-  const initialUfhInput = el('hep2-initial-ufh-given');
-  if (initialUfhInput && !hepInitialUfhOverrideTouched) {
-    initialUfhInput.value = String(plan.initialBolus);
-  }
-  const initialUfhGiven = hepInitialUfhOverrideTouched ? (enteredInitialUfhGiven ?? plan.initialBolus) : plan.initialBolus;
+  updatePlannedBolusButton(plan.initialBolus);
+  // Only a dose the user entered (or copied with the button) counts as given; the plan is never assumed.
+  const initialUfhGiven = enteredInitialUfhGiven;
+  const hasInitialUfhGiven = initialUfhGiven !== null;
   const recapEmpty = el('hep2-recap-empty');
   const recapValues = el('hep2-recap-values');
   if (recapEmpty) recapEmpty.classList.add('hidden');
@@ -2401,17 +2413,19 @@ function updateHeparinUI() {
   // Track systemic UFH exposure for a simple heparin resistance safety cue.
   // Formula: cumulative systemic UFH = initial patient bolus + additional systemic UFH during CPB.
   // Circuit prime heparin is intentionally excluded from this resistance cue because it may not be systemic.
-  const cumulativeSystemicUfh = initialUfhGiven + additionalUfh;
-  const cumulativeSystemicPerKg = cumulativeSystemicUfh / plan.dosingWeight;
-  setText('hep2-systemic-ufh', `${Math.round(cumulativeSystemicUfh).toLocaleString()} U`);
-  setText('hep2-systemic-ufh-kg', `${cumulativeSystemicPerKg.toFixed(1)} U/kg`);
+  // Without the initial dose given, cumulative exposure is unknown, so no total or cue is shown.
+  const cumulativeSystemicUfh = hasInitialUfhGiven ? initialUfhGiven + additionalUfh : null;
+  const cumulativeSystemicPerKg = hasInitialUfhGiven ? cumulativeSystemicUfh / plan.dosingWeight : null;
+  setText('hep2-systemic-ufh', hasInitialUfhGiven ? `${Math.round(cumulativeSystemicUfh).toLocaleString()} U` : 'Enter initial UFH given');
+  setText('hep2-systemic-ufh-kg', hasInitialUfhGiven ? `${cumulativeSystemicPerKg.toFixed(1)} U/kg` : '-');
 
   const resistanceCue = el('hep2-resistance-cue');
-  if (resistanceCue) resistanceCue.classList.toggle('hidden', cumulativeSystemicPerKg < 500);
+  if (resistanceCue) resistanceCue.classList.toggle('hidden', !hasInitialUfhGiven || cumulativeSystemicPerKg < 500);
 
   // Protamine estimate formula: protamine mg = UFH reference amount / 100 × selected ratio.
   // The basis selector controls which UFH reference amount is used.
-  const totalUfh = initialUfhGiven + additionalUfh + primeHeparin;
+  // Total and initial bases need the initial dose actually given; the custom basis does not.
+  const totalUfh = hasInitialUfhGiven ? initialUfhGiven + additionalUfh + primeHeparin : null;
   let ufhReference = totalUfh;
   let ufhReferenceLabel = 'total UFH administered';
   if (protamineBasis === 'initial') {
@@ -2421,12 +2435,16 @@ function updateHeparinUI() {
     ufhReference = customUfhReference;
     ufhReferenceLabel = 'custom UFH reference';
   }
+  const needsInitialUfhGiven = protamineBasis !== 'custom' && !hasInitialUfhGiven;
 
   const hasUfhReference = Number.isFinite(ufhReference) && ufhReference > 0;
   const protamineValid = Number.isFinite(protamineRatio) && protamineRatio > 0;
   const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;
   const protamineRounded = Number.isFinite(protamineMg) ? Math.round(protamineMg / 25) * 25 : null;
-  setText('hep2-ufh-reference-used', hasUfhReference ? `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel})` : '-');
+  let ufhReferenceText = '-';
+  if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel})`;
+  else if (needsInitialUfhGiven) ufhReferenceText = 'Enter initial UFH given';
+  setText('hep2-ufh-reference-used', ufhReferenceText);
   setText('hep2-selected-basis', ufhReferenceLabel);
   setText('hep2-selected-ratio', protamineValid ? `${protamineRatio.toFixed(2)} mg / 100 U heparin` : '-');
   setText('hep2-protamine-mg', Number.isFinite(protamineMg) ? `${protamineMg.toFixed(1)} mg` : '-');
@@ -2583,9 +2601,13 @@ function initHeparinManagement() {
     if (node) node.addEventListener('change', () => { toggleProtamineCustom(); updateProtamineBasisUi(); updateHeparinUI(); });
   });
   const initialUfhGivenInput = el('hep2-initial-ufh-given');
-  if (initialUfhGivenInput) {
-    initialUfhGivenInput.addEventListener('input', () => {
-      hepInitialUfhOverrideTouched = initialUfhGivenInput.value !== '';
+  if (initialUfhGivenInput) initialUfhGivenInput.addEventListener('input', updateHeparinUI);
+  const usePlannedBolusButton = el('hep2-use-planned-bolus');
+  if (usePlannedBolusButton && initialUfhGivenInput) {
+    // Copy the planned bolus only on an explicit click, after the user confirms it was given.
+    usePlannedBolusButton.addEventListener('click', () => {
+      if (!Number.isFinite(hepPlannedInitialBolus)) return;
+      initialUfhGivenInput.value = String(hepPlannedInitialBolus);
       updateHeparinUI();
     });
   }
@@ -2993,17 +3015,22 @@ function updateGDP() {
     const adequacyDenominator = upperTarget > 0 ? upperTarget * 1.1 : targetDO2i || 1;
     adequacyWidth = `${clamp((results.currentDO2i / adequacyDenominator) * 100, 0, 100)}%`;
 
+    // The headline is the comparison with the selected target; the ±10% band is secondary context.
+    // Otherwise a value below target (e.g. 266 vs 280) would read "Within target band" first.
+    statusLabel = comparisonLabel;
+    let bandPosition = 'Within display band';
     if (results.currentDO2i < lowerTarget) {
-      statusLabel = 'Below target band';
+      bandPosition = 'Below display band';
       adequacyColor = 'bg-gradient-to-r from-amber-500 to-red-500';
     } else if (results.currentDO2i > upperTarget) {
-      statusLabel = 'Above target band';
+      bandPosition = 'Above display band';
       adequacyColor = 'bg-gradient-to-r from-sky-500 to-blue-500';
+    } else if (displayedDifference < 0) {
+      adequacyColor = 'bg-gradient-to-r from-amber-400 to-amber-500';
     } else {
-      statusLabel = 'Within target band';
       adequacyColor = 'bg-gradient-to-r from-emerald-500 to-emerald-400';
     }
-    detail = `${comparisonLabel}. Display band: ${lowerTarget}–${upperTarget} mL/min/m² (selected target ±10%).`;
+    detail = `${bandPosition}: ${lowerTarget}–${upperTarget} mL/min/m² (selected target ±10%).`;
   }
 
   const adequacyBar = el('gdp-adequacy-bar');
@@ -7166,7 +7193,8 @@ function createPressureDropCandidateList(candidates, onSelect) {
 }
 
 function getPressureDropResultStateText(result) {
-  if (result?.state === 'exact') return 'Exact manufacturer source point.';
+  // Every dataset is digitized from a published chart, so a matching point is a digitized coordinate, not a measured table value.
+  if (result?.state === 'exact') return 'Digitized manufacturer chart point (no interpolation).';
   if (result?.state === 'interpolated') return 'Adjacent-point linear interpolation.';
   if (result?.state === 'endpoint_adjusted') return '≈ Limited estimate from final two curve points (≤0.05 L/min; verified chart boundary).';
   if (result?.state === 'out_of_range') return 'Out of source range. No extrapolation.';
@@ -7692,7 +7720,7 @@ function getPressureDropTargetFlowValueText(result) {
 
 function getPressureDropTargetFlowStatusText(result) {
   if (result.unavailableReason) return 'Not comparable';
-  if (result.inRange) return result.interpolationResult.state === 'endpoint_adjusted' ? '≈ Endpoint-adjusted' : (result.interpolationResult.state === 'exact' ? 'Exact' : 'Interpolated');
+  if (result.inRange) return result.interpolationResult.state === 'endpoint_adjusted' ? '≈ Endpoint-adjusted' : (result.interpolationResult.state === 'exact' ? 'Digitized point' : 'Interpolated');
   if (result.interpolationResult.state === 'out_of_range') return 'Out of range';
   if (result.interpolationResult.state === 'no_points') return 'No curve';
   return 'Enter flow';
@@ -8221,7 +8249,7 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     detailBody.className = 'mt-2 space-y-2 break-words text-slate-600 dark:text-slate-300';
     const status = document.createElement('p');
     const statusText = result.inRange
-      ? (result.interpolationResult.state === 'endpoint_adjusted' ? '≈ Estimated at verified chart endpoint (≤0.05 L/min)' : (result.interpolationResult.state === 'exact' ? 'Exact source point' : 'Interpolated'))
+      ? (result.interpolationResult.state === 'endpoint_adjusted' ? '≈ Estimated at verified chart endpoint (≤0.05 L/min)' : (result.interpolationResult.state === 'exact' ? 'Digitized chart point' : 'Interpolated'))
       : (result.interpolationResult.state === 'out_of_range' ? 'Out of range' : getPressureDropTargetFlowValueText(result));
     status.textContent = `Source range: ${result.rangeText || '—'} · ${statusText}`;
     detailBody.appendChild(status);

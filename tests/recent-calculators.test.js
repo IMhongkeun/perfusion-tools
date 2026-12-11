@@ -320,7 +320,7 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
     [['Avalon', 'cannula', 'cannulae', 'ΔP', 'delta P', '캐뉼라', '캐눌라', '압력강하', '압력 강하'], '/cannula-pressure-drop/'],
     [['BSA', 'body surface area'], '/bsa/'],
     [['LBM', 'lean body mass'], '/lbm/'],
-    [['protamine', '/heparin/'], '/heparin/'],
+    [['protamine', '/heparin/', 'activated clotting', 'UFH', '헤파린', '프로타민', '항응고'], '/heparin/'],
     [['time calculator', 'aortic cross clamp'], '/timecalc/'],
     [['unit converter', '/unit-converter/'], '/unit-converter/']
   ]) {
@@ -337,6 +337,9 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
   assert.deepStrictEqual(search('혈액희석'.normalize('NFD')), ['/predicted-hct/'], 'Decomposed Korean input should match composed aliases.');
   assert.deepStrictEqual(search('DO2i\t\noxygen   delivery'), ['/gdp/'], 'Whitespace and mixed search terms should normalize consistently.');
   assert.strictEqual(search('/').length, 11, 'The existing result cap is preserved.');
+  // "act" also appears inside "manufacturer" (cannula description); Heparin must still be the first result.
+  assert.strictEqual(search('ACT')[0], '/heparin/', 'ACT search must lead with the Heparin calculator.');
+  assert.strictEqual(search('act')[0], '/heparin/');
   for (const query of ['not-a-real-tool', '<img src=x onerror=alert(1)>', 'VAVD hemodilution']) {
     assert.deepStrictEqual(search(query), []);
     assert.strictEqual(results.children.length, 1, 'A no-match query clears stale links.');
