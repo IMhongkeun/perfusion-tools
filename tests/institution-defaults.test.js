@@ -123,6 +123,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   const result = api.saveInstitutionDefaults({ targetDo2i: 300 });
   assert.strictEqual(result.ok, false);
   assert.strictEqual(result.storageUnavailable, true);
+  assert.strictEqual(api.clearInstitutionDefaults(['targetDo2i']), false, 'A failed clear reports failure.');
   const noStorage = loadModule();
   assert.strictEqual(noStorage.saveInstitutionDefaults({ targetDo2i: 300 }).storageUnavailable, true);
 }
@@ -198,6 +199,10 @@ assert(mainJs.includes('applyGdpInstitutionDefaults();\n    renderInstitutionDef
 assert(mainJs.includes('applyHeparinInstitutionDefaults();\n  setHepDoseButtons(hepDoseUnit);'));
 assert(/config\.onSaved\(\);\s*config\.onChange\(\);/.test(sliceBetween('function renderInstitutionDefaultsBar', 'const resetButton')),
   'Results are recalculated after saved defaults are re-applied to the inputs.');
+assert(/if \(!clearInstitutionDefaults\(config\.keys\)\)[\s\S]*?return;/.test(sliceBetween('const resetButton', 'function collectInstitutionDefaultInput')),
+  'A failed reset is reported instead of claiming site defaults were restored.');
+assert(/collectInstitutionDefaultInput\(result, 'targetDo2i', targetDO2i\)/.test(sliceBetween('function getGdpInstitutionDefaultsConfig', 'function resetGDP')) &&
+  !/if \(targetDO2i > 0\) collectInstitutionDefaultInput/.test(mainJs), 'A non-positive GDP target is validated, not skipped.');
 assert(sliceBetween('function resetGDP() {', 'bsaManualOverride = false;').includes('applyGdpTargetDefault();'), 'GDP reset returns to the saved target.');
 assert(!/gtag\([^)]*institution|clarity\([^)]*institution/i.test(mainJs), 'Saved defaults are not sent to analytics.');
 

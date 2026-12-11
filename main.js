@@ -2970,7 +2970,10 @@ function renderInstitutionDefaultsBar(config, message = '') {
   const resetButton = container.querySelector('[data-defaults-reset]');
   if (resetButton) {
     resetButton.addEventListener('click', () => {
-      clearInstitutionDefaults(config.keys);
+      if (!clearInstitutionDefaults(config.keys)) {
+        renderInstitutionDefaultsBar(config, 'Could not reset: this browser is blocking local storage. Saved defaults are unchanged.');
+        return;
+      }
       config.applySiteDefaults();
       config.onChange();
       renderInstitutionDefaultsBar(config, 'Site defaults restored.');
@@ -3355,7 +3358,9 @@ function getGdpInstitutionDefaultsConfig() {
     keys: ['targetDo2i', 'gdpBsaMethod'],
     readCurrentValues: () => {
       const result = { values: {}, invalidLabels: [] };
-      if (targetDO2i > 0) collectInstitutionDefaultInput(result, 'targetDo2i', targetDO2i);
+      // A blank or non-positive custom target is 0 here and fails range validation,
+      // so Save is refused instead of silently keeping an older saved target.
+      collectInstitutionDefaultInput(result, 'targetDo2i', targetDO2i);
       collectInstitutionDefaultInput(result, 'gdpBsaMethod', el('bsa-method')?.value);
       return result;
     },
