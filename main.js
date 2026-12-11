@@ -2544,6 +2544,8 @@ function applyHeparinInstitutionDefaults() {
   if (savedValues.heparinDoseUnitsPerKg !== undefined) hepDoseUnit = savedValues.heparinDoseUnitsPerKg;
   if (savedValues.protamineRatio !== undefined) setProtamineRatioSelection(savedValues.protamineRatio);
   if (savedValues.protamineBasis !== undefined) setProtamineBasisSelection(savedValues.protamineBasis);
+  const primeHeparinInput = el('hep2-prime-heparin');
+  if (primeHeparinInput && savedValues.circuitPrimeHeparinUnits !== undefined) primeHeparinInput.value = String(savedValues.circuitPrimeHeparinUnits);
 }
 
 function applyHeparinSiteDefaults() {
@@ -2556,12 +2558,14 @@ function applyHeparinSiteDefaults() {
     ? Array.from(basisSelect.options).find(option => option.defaultSelected) || basisSelect.options[0]
     : null;
   if (siteBasisOption) setProtamineBasisSelection(siteBasisOption.value);
+  const primeHeparinInput = el('hep2-prime-heparin');
+  if (primeHeparinInput) primeHeparinInput.value = primeHeparinInput.defaultValue || '';
 }
 
 function getHeparinInstitutionDefaultsConfig() {
   return {
     containerId: 'hep2-institution-defaults',
-    keys: ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis'],
+    keys: ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits'],
     readCurrentValues: () => {
       const result = { values: {}, invalidLabels: [] };
       collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg', hepDoseUnit);
@@ -2572,6 +2576,9 @@ function getHeparinInstitutionDefaultsConfig() {
       if (mode === 'custom' && String(ratioValue ?? '').trim() === '') result.invalidLabels.push(describeInstitutionDefaultRange('protamineRatio'));
       else collectInstitutionDefaultInput(result, 'protamineRatio', ratioValue);
       collectInstitutionDefaultInput(result, 'protamineBasis', el('hep2-protamine-basis')?.value);
+      const primeHeparinValue = el('hep2-prime-heparin')?.value;
+      if (String(primeHeparinValue ?? '').trim() === '') result.removeKeys = ['circuitPrimeHeparinUnits'];
+      else collectInstitutionDefaultInput(result, 'circuitPrimeHeparinUnits', primeHeparinValue);
       return result;
     },
     applySiteDefaults: applyHeparinSiteDefaults,
@@ -2814,6 +2821,8 @@ const INSTITUTION_DEFAULT_FIELDS = {
   gdpBsaMethod: { label: 'BSA formula', options: ['Mosteller', 'DuBois', 'Haycock', 'Boyd'] },
   heparinDoseUnitsPerKg: { label: 'Heparin initial dose', unit: 'U/kg', options: [250, 300, 350, 400] },
   protamineRatio: { label: 'Protamine ratio', unit: 'mg / 100 U', min: 0.1, max: 2 },
+  // Routine heparin added to the circuit prime. Saving with the field blank removes the saved value.
+  circuitPrimeHeparinUnits: { label: 'Circuit prime heparin', unit: 'U', min: 0, max: 20000 },
   // Only the basis is saved; a custom UFH reference amount is a per-case value and is never stored.
   protamineBasis: {
     label: 'Protamine calculation basis',
@@ -2888,7 +2897,8 @@ function writeInstitutionDefaultValues(values, storage) {
 }
 
 // Merges known keys into the saved defaults. Nothing is written if any value is out of range.
-function saveInstitutionDefaults(partialValues, storage = getInstitutionDefaultsStorage()) {
+// removeKeys: optional fields the user left blank on purpose; they are removed in the same write.
+function saveInstitutionDefaults(partialValues, storage = getInstitutionDefaultsStorage(), removeKeys = []) {
   const invalidKeys = [];
   const accepted = {};
   Object.keys(partialValues || {}).forEach(key => {
@@ -2900,6 +2910,7 @@ function saveInstitutionDefaults(partialValues, storage = getInstitutionDefaults
   if (invalidKeys.length) return { ok: false, invalidKeys };
   if (!storage) return { ok: false, invalidKeys: [], storageUnavailable: true };
   const merged = { ...readInstitutionDefaults(storage).values, ...accepted };
+  (removeKeys || []).forEach(key => { if (!(key in accepted)) delete merged[key]; });
   const ok = writeInstitutionDefaultValues(merged, storage);
   return { ok, invalidKeys: [], storageUnavailable: !ok };
 }
@@ -2978,16 +2989,16 @@ function renderInstitutionDefaultsBar(config, message = '') {
   const saveButton = container.querySelector('[data-defaults-save]');
   if (saveButton) {
     saveButton.addEventListener('click', () => {
-      const { values: currentValues, invalidLabels = [] } = config.readCurrentValues();
+      const { values: currentValues, invalidLabels = [], removeKeys = [] } = config.readCurrentValues();
       if (invalidLabels.length) {
         renderInstitutionDefaultsBar(config, `Not saved: ${invalidLabels.join('; ')}.`);
         return;
       }
-      if (!Object.keys(currentValues).length) {
+      if (!Object.keys(currentValues).length && !removeKeys.length) {
         renderInstitutionDefaultsBar(config, 'Nothing to save yet: enter the values you want as defaults first.');
         return;
       }
-      const result = saveInstitutionDefaults(currentValues);
+      const result = saveInstitutionDefaults(currentValues, undefined, removeKeys);
       if (result.ok) {
         if (typeof config.onSaved === 'function') {
           // onSaved can change visible inputs (e.g. refill a cleared EBV coefficient),

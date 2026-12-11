@@ -52,7 +52,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.deepStrictEqual(Object.keys(INSTITUTION_DEFAULT_FIELDS), [
     'primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent',
     'ebvCoefAdultMale', 'ebvCoefAdultFemale', 'ebvCoefChild', 'ebvCoefInfant', 'ebvCoefNeonate',
-    'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis'
+    'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'circuitPrimeHeparinUnits', 'protamineBasis'
   ]);
   for (const key of Object.keys(INSTITUTION_DEFAULT_FIELDS)) {
     assert(!/height|weight|^hb|hemoglobin|preHct|currentHct|bsaValue/i.test(key), `${key} must not be a patient value`);
@@ -103,6 +103,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   ok('heparinDoseUnitsPerKg', '400', 400); ok('heparinDoseUnitsPerKg', 320, undefined);
   ok('gdpBsaMethod', 'DuBois', 'DuBois'); ok('gdpBsaMethod', 'Gehan', undefined);
   ok('targetDo2i', 'abc', undefined);
+  ok('circuitPrimeHeparinUnits', '5000', 5000); ok('circuitPrimeHeparinUnits', 0, 0); ok('circuitPrimeHeparinUnits', 25000, undefined);
   ok('protamineBasis', 'initial', 'initial'); ok('protamineBasis', 'custom', 'custom'); ok('protamineBasis', 'measured', undefined);
 
   storage.setItem(api.INSTITUTION_DEFAULTS_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: 'x', values: { rbcUnitVolumeMl: 9999, targetDo2i: 320, weightKg: 70 } }));
@@ -203,7 +204,8 @@ function loadModule({ storage = null, elements = {} } = {}) {
       value: 'initial',
       options: ['total', 'initial', 'custom'].map(value => ({ value, defaultSelected: false }))
     }),
-    'hep2-custom-ufh': createElement('hep2-custom-ufh', { value: '25000' })
+    'hep2-custom-ufh': createElement('hep2-custom-ufh', { value: '25000' }),
+    'hep2-prime-heparin': createElement('hep2-prime-heparin', { value: '5000' })
   };
   const context = {
     window: { localStorage: storage },
@@ -223,7 +225,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
 
   elements['hep2-protamine-ratio-custom'].value = '0.75';
   const heparinValues = api.getHeparinInstitutionDefaultsConfig().readCurrentValues().values;
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(heparinValues)), { heparinDoseUnitsPerKg: 300, protamineRatio: 0.75, protamineBasis: 'initial' },
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(heparinValues)), { heparinDoseUnitsPerKg: 300, protamineRatio: 0.75, protamineBasis: 'initial', circuitPrimeHeparinUnits: 5000 },
     'The protamine basis is collected; the custom UFH reference amount (a per-case value) is not.');
 
   api.setProtamineRatioSelection(1);
@@ -238,6 +240,18 @@ function loadModule({ storage = null, elements = {} } = {}) {
   api.applyHeparinSiteDefaults();
   assert.strictEqual(elements['hep2-protamine-basis'].value, 'total', 'Site reset returns to the first (markup default) basis.');
   assert(refreshed.includes('hep2-protamine-basis'), 'The basis summary is refreshed after a programmatic change.');
+
+  // Circuit prime heparin: saved value fills the field; reset empties it; saving it blank removes the saved value.
+  assert.strictEqual(elements['hep2-prime-heparin'].value, '', 'Site reset empties circuit prime heparin.');
+  api.applyHeparinInstitutionDefaults();
+  assert.strictEqual(elements['hep2-prime-heparin'].value, '5000', 'Saved circuit prime heparin is filled in.');
+  elements['hep2-prime-heparin'].value = '';
+  const blankPrime = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
+  assert.deepStrictEqual(Array.from(blankPrime.removeKeys), ['circuitPrimeHeparinUnits']);
+  assert.strictEqual(api.saveInstitutionDefaults(blankPrime.values, undefined, blankPrime.removeKeys).ok, true);
+  const afterBlank = api.readInstitutionDefaults().values;
+  assert.strictEqual(afterBlank.circuitPrimeHeparinUnits, undefined, 'Saving with the field blank removes the saved value.');
+  assert.strictEqual(afterBlank.protamineBasis, 'initial', 'Other saved keys are kept.');
 }
 
 // Wiring: each calculator page has one defaults container, and the pages apply saved values on load.
