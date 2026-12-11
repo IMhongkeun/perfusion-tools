@@ -1765,7 +1765,7 @@ function updatePressureDropReference() {
   selectedModel.textContent = `${match.manufacturer} / ${match.model} / ${match.category} / ${match.size}${match.connectionSite ? ` / ${match.connectionSite}` : ''}`;
   interpNote.textContent = match.interpolationNote || 'Digitized from manufacturer chart; fitted/interpolated pressure drop is approximate.';
   curveMeta.classList.remove('hidden'); sourceWrap.classList.remove('hidden'); rangeWrap.classList.remove('hidden'); panelDataStatusWrap.classList.remove('hidden'); chartWrap.classList.remove('hidden'); interpNote.classList.remove('hidden');
-  sourceLabel.textContent = match.sourceLabel || '—'; sourceUrl.textContent = match.sourceUrl || '—'; testMedium.textContent = `Test medium: ${match.testMedium || '—'}`; dataStatus.textContent = `Data status: ${formattedDataStatus}`; digitizationNote.textContent = `Digitization note: ${match.digitizationNote || '—'}`; if (connectionSite) connectionSite.textContent = `Connection site: ${match.connectionSite || '—'}`; notes.textContent = `Notes: ${match.notes || '—'}`;
+  sourceLabel.textContent = match.sourceLabel || '—'; sourceUrl.textContent = match.sourceUrl ? `${match.sourceUrl}${Number.isInteger(match.sourcePage) ? ` (chart on page ${match.sourcePage})` : ''}` : '—'; testMedium.textContent = `Test medium: ${match.testMedium || '—'}`; dataStatus.textContent = `Data status: ${formattedDataStatus}`; digitizationNote.textContent = `Digitization note: ${match.digitizationNote || '—'}`; if (connectionSite) connectionSite.textContent = `Connection site: ${match.connectionSite || '—'}`; notes.textContent = `Notes: ${match.notes || '—'}`;
   if (productMeta) {
     const metadataText = getPressureDropProductMetadataText(match);
     productMeta.textContent = metadataText ? `Product metadata: ${metadataText}` : '';
@@ -6547,14 +6547,33 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
   const hasPublicSourceUrl = /^https?:\/\//i.test(sourceUrl);
   if (sourceUrl && hasPublicSourceUrl) {
     const link = document.createElement('a');
-    link.href = sourceUrl;
+    link.href = getPressureDropSourceHref(entry);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.className = compact
       ? 'inline-flex w-fit items-center rounded-full border border-accent-500/30 bg-white dark:bg-primary-800 px-2.5 py-1 font-semibold text-accent-600 dark:text-accent-400 hover:border-accent-500/60 hover:text-accent-700 dark:hover:text-accent-300 transition-colors'
       : 'inline-flex text-accent-600 dark:text-accent-400 hover:underline break-all';
-    link.textContent = /\.pdf(?:[?#].*)?$/i.test(sourceUrl) ? 'Open manufacturer PDF' : 'Open source';
+    const provenance = getPressureDropSourceProvenance(entry);
+    const isPdf = /\.pdf(?:[?#].*)?$/i.test(sourceUrl);
+    if (provenance.kind === 'external_host') {
+      link.textContent = isPdf ? 'Open PDF (external host)' : 'Open source (external host)';
+    } else {
+      link.textContent = isPdf ? 'Open manufacturer PDF' : 'Open source';
+    }
     sourceWrap.appendChild(link);
+    const sourcePage = Number(entry.sourcePage);
+    if (isPdf && Number.isInteger(sourcePage) && sourcePage > 0) {
+      const pageNote = document.createElement('div');
+      pageNote.className = 'text-[11px] text-slate-500 dark:text-slate-400';
+      pageNote.textContent = `Chart on page ${sourcePage} of the PDF.`;
+      sourceWrap.appendChild(pageNote);
+    }
+    if (provenance.kind === 'external_host') {
+      const hostNote = document.createElement('div');
+      hostNote.className = 'text-[11px] leading-relaxed text-amber-700 dark:text-amber-300';
+      hostNote.textContent = `Hosted on ${provenance.host}, not on a manufacturer domain. Verify against the manufacturer's current document.`;
+      sourceWrap.appendChild(hostNote);
+    }
   } else if (sourceUrl) {
     const source = document.createElement('div');
     source.className = 'text-slate-500 dark:text-slate-400 break-words';
@@ -6562,7 +6581,15 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
     sourceWrap.appendChild(source);
   }
 
-  if (!hasPublicSourceUrl && options.showMissingPublicLinkNote) {
+  // sourceAvailability "withdrawn": the manufacturer no longer publishes the page/chart the curve was digitized
+  // from, but the product is still sold somewhere. Say so instead of implying a link is merely pending.
+  const isSourceWithdrawn = entry.sourceAvailability === 'withdrawn';
+  if (!hasPublicSourceUrl && isSourceWithdrawn) {
+    const withdrawn = document.createElement('div');
+    withdrawn.className = 'text-[11px] leading-relaxed text-amber-700 dark:text-amber-300';
+    withdrawn.textContent = 'No longer publicly available from the manufacturer. The curve was digitized earlier from the manufacturer\'s published chart; check the current IFU or ask the manufacturer.';
+    sourceWrap.appendChild(withdrawn);
+  } else if (!hasPublicSourceUrl && options.showMissingPublicLinkNote) {
     const helper = document.createElement('div');
     helper.className = 'text-[11px] leading-relaxed text-slate-400 dark:text-slate-500';
     helper.textContent = 'Manufacturer source label is recorded; public PDF link has not been added yet.';
@@ -7882,6 +7909,45 @@ function getPressureDropChartFrLabel(entry) {
   return Number.isFinite(nominalFr) ? `${nominalFr} Fr` : '—';
 }
 
+// Where a dataset's public source link points. Display only: the curve data itself is unchanged.
+// "manufacturer" = a manufacturer domain; "external_host" = any other host (e.g. a distributor or a CDN,
+// which may or may not be operated by the manufacturer); "none" = no public link recorded yet.
+function getPressureDropSourceProvenance(entry) {
+  const manufacturerHosts = ['medtronic.com', 'livanova.com', 'getinge.com'];
+  const sourceUrl = String(entry?.sourceUrl || '').trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return { kind: 'none', host: '' };
+  // Parse the host with a pattern (no URL API) so the same code runs in browsers and test sandboxes.
+  const hostMatch = sourceUrl.match(/^https?:\/\/(?:[^@/?#]*@)?([^/?#:]+)/i);
+  const host = hostMatch ? hostMatch[1].toLowerCase() : '';
+  if (!host) return { kind: 'none', host: '' };
+  const isManufacturerHost = manufacturerHosts.some(domain => host === domain || host.endsWith(`.${domain}`));
+  return { kind: isManufacturerHost ? 'manufacturer' : 'external_host', host };
+}
+
+// Link to the chart page inside a source PDF when the dataset records it (sourcePage = PDF page number).
+// Returns '' when there is no public http(s) link.
+function getPressureDropSourceHref(entry) {
+  const sourceUrl = String(entry?.sourceUrl || '').trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return '';
+  const page = Number(entry?.sourcePage);
+  const isPdf = /\.pdf(?:[?#].*)?$/i.test(sourceUrl);
+  if (!isPdf || !Number.isInteger(page) || page < 1 || sourceUrl.includes('#')) return sourceUrl;
+  return `${sourceUrl}#page=${page}`;
+}
+
+// Groups free-text test media so curves tested in different media can be flagged when compared.
+// Any mention of water/H2O counts as water; everything else (including blank) is "not specified".
+function getPressureDropTestMediumCategory(testMedium) {
+  return /water|h\s*2\s*o/i.test(String(testMedium || '')) ? 'water' : 'unspecified';
+}
+
+function getPressureDropMixedMediumWarning(entries) {
+  const counts = { water: 0, unspecified: 0 };
+  (entries || []).forEach(entry => { counts[getPressureDropTestMediumCategory(entry?.testMedium)] += 1; });
+  if (!counts.water || !counts.unspecified) return '';
+  return `Test media differ: ${counts.water} curve${counts.water === 1 ? '' : 's'} tested in water, ${counts.unspecified} with the medium not specified by the source. Compare with caution.`;
+}
+
 function createPressureDropTargetReference(entries, flow, catalogEntries = entries) {
   const targetFlow = Number.isFinite(flow) && flow > 0 ? flow : NaN;
   const section = document.createElement('section');
@@ -7976,6 +8042,12 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
   });
   table.append(caption, head, body);
   scroll.appendChild(table);
+  const mixedMediumWarning = getPressureDropMixedMediumWarning(entries);
+  const mediumWarning = document.createElement('p');
+  if (mixedMediumWarning) {
+    mediumWarning.className = 'text-xs font-medium text-amber-700 dark:text-amber-300';
+    mediumWarning.textContent = mixedMediumWarning;
+  }
   const limits = document.createElement('p');
   limits.className = 'text-xs text-slate-500 dark:text-slate-400';
   limits.textContent = 'Manufacturer curve |ΔP| magnitudes, not measured circuit pressures or a clinical suitability rating. Test conditions may differ. Source curve ranges describe digitized data coverage, not manufacturer maximum flow ratings. No extrapolation beyond the available curve.';
@@ -7986,7 +8058,8 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
   link.href = '/circuit-pressure/#cp-cannula-reference';
   link.className = 'inline-flex min-h-11 items-center text-sm font-medium text-accent-700 hover:underline dark:text-accent-300';
   link.textContent = 'How does this ΔP relate to measured circuit pressure? →';
-  section.append(scroll, limits, link);
+  if (mixedMediumWarning) section.append(scroll, mediumWarning, limits, link);
+  else section.append(scroll, limits, link);
   return section;
 }
 
@@ -8084,10 +8157,10 @@ function createPressureDropTargetFlowChart(entries, flow, showRawPoints, onRawPo
     status.className = 'shrink-0 rounded-full bg-slate-100 dark:bg-primary-800 px-2 py-0.5 text-[11px]';
     status.textContent = limitLabel ? 'Above verified SKU max' : getPressureDropTargetFlowStatusText(result);
     if (limitLabel) { status.title = limitLabel; status.className += ' text-amber-700 dark:text-amber-300'; }
-    const sourceUrl = String(entry.sourceUrl || '').trim();
-    const source = /^https?:\/\//i.test(sourceUrl) ? document.createElement('a') : null;
+    const sourceHref = getPressureDropSourceHref(entry);
+    const source = sourceHref ? document.createElement('a') : null;
     if (source) {
-      source.href = sourceUrl; source.target = '_blank'; source.rel = 'noopener noreferrer';
+      source.href = sourceHref; source.target = '_blank'; source.rel = 'noopener noreferrer';
       source.className = 'shrink-0 text-accent-700 dark:text-accent-300 underline';
       source.textContent = '↗';
       source.setAttribute('aria-label', `Open catalog source for ${entry.manufacturer} ${entry.model} ${identity}`);
