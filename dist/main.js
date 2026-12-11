@@ -2955,7 +2955,12 @@ function renderInstitutionDefaultsBar(config, message = '') {
       }
       const result = saveInstitutionDefaults(currentValues);
       if (result.ok) {
-        if (typeof config.onSaved === 'function') config.onSaved();
+        if (typeof config.onSaved === 'function') {
+          // onSaved can change visible inputs (e.g. refill a cleared EBV coefficient),
+          // so recalculate to keep the results in step with what is shown.
+          config.onSaved();
+          config.onChange();
+        }
         renderInstitutionDefaultsBar(config, 'Saved. These values will be used on this device next time.');
       }
       else if (result.invalidKeys.length) renderInstitutionDefaultsBar(config, `Not saved: ${result.invalidKeys.map(describeInstitutionDefaultRange).join('; ')}.`);

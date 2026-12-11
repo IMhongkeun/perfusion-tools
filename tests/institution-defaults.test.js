@@ -196,6 +196,8 @@ for (const [page, id] of [['predicted-hct', 'hct-institution-defaults'], ['gdp',
 assert(mainJs.includes('applyHctInstitutionDefaults();\n    renderInstitutionDefaultsBar(getHctInstitutionDefaultsConfig());'));
 assert(mainJs.includes('applyGdpInstitutionDefaults();\n    renderInstitutionDefaultsBar(getGdpInstitutionDefaultsConfig());'));
 assert(mainJs.includes('applyHeparinInstitutionDefaults();\n  setHepDoseButtons(hepDoseUnit);'));
+assert(/config\.onSaved\(\);\s*config\.onChange\(\);/.test(sliceBetween('function renderInstitutionDefaultsBar', 'const resetButton')),
+  'Results are recalculated after saved defaults are re-applied to the inputs.');
 assert(sliceBetween('function resetGDP() {', 'bsaManualOverride = false;').includes('applyGdpTargetDefault();'), 'GDP reset returns to the saved target.');
 assert(!/gtag\([^)]*institution|clarity\([^)]*institution/i.test(mainJs), 'Saved defaults are not sent to analytics.');
 
