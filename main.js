@@ -2511,6 +2511,7 @@ function setProtamineRatioSelection(ratio) {
   }
   const wrap = el('hep2-protamine-ratio-custom-wrap');
   if (wrap) wrap.classList.toggle('hidden', select.value !== 'custom');
+  refreshInstitutionDefaultSelectSummary(select);
 }
 
 function applyHeparinInstitutionDefaults() {
@@ -2534,7 +2535,11 @@ function getHeparinInstitutionDefaultsConfig() {
       const result = { values: {}, invalidLabels: [] };
       collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg', hepDoseUnit);
       const mode = el('hep2-protamine-ratio-mode')?.value || '';
-      collectInstitutionDefaultInput(result, 'protamineRatio', mode === 'custom' ? el('hep2-protamine-ratio-custom')?.value : mode);
+      const ratioValue = mode === 'custom' ? el('hep2-protamine-ratio-custom')?.value : mode;
+      // A blank custom ratio is invalid here (the page cannot calculate with it), so refuse the save
+      // rather than silently keeping an older saved ratio.
+      if (mode === 'custom' && String(ratioValue ?? '').trim() === '') result.invalidLabels.push(describeInstitutionDefaultRange('protamineRatio'));
+      else collectInstitutionDefaultInput(result, 'protamineRatio', ratioValue);
       return result;
     },
     applySiteDefaults: applyHeparinSiteDefaults,
@@ -2987,6 +2992,12 @@ function collectInstitutionDefaultInput(target, key, rawValue) {
   const value = sanitizeInstitutionDefaultValue(key, rawValue);
   if (value === undefined) target.invalidLabels.push(describeInstitutionDefaultRange(key));
   else target.values[key] = value;
+}
+
+// Programmatic select changes do not fire 'change', so refresh the mobile selection summary
+// (the text shown under long select labels) when it exists on the page.
+function refreshInstitutionDefaultSelectSummary(select) {
+  if (select && typeof refreshMobileSelectionSummary === 'function') refreshMobileSelectionSummary(select);
 }
 
 function hasGdpCalculatorDom() {
@@ -3788,6 +3799,7 @@ function updateEbvPatientTypeLabels(selectId) {
       ? option.dataset.siteLabel
       : option.dataset.siteLabel.replace(/\(\d+ mL\/kg\)/, `(${savedCoef} mL/kg, your default)`);
   });
+  refreshInstitutionDefaultSelectSummary(select);
 }
 
 // Fills the EBV coefficient box with the saved coefficient for the selected patient type.

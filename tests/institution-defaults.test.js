@@ -188,6 +188,39 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.deepStrictEqual(Array.from(invalid.invalidLabels), ['Prime volume must be 0–3000 mL']);
 }
 
+// Heparin: blank custom protamine ratio refuses the save; programmatic ratio changes refresh the mobile summary.
+{
+  const storage = createStorage();
+  const refreshed = [];
+  const ratioOptions = ['0.6', '0.8', '1.0', 'custom'].map(value => ({ value, defaultSelected: value === '0.8' }));
+  const elements = {
+    'hep2-protamine-ratio-mode': createElement('hep2-protamine-ratio-mode', { value: 'custom', options: ratioOptions }),
+    'hep2-protamine-ratio-custom': createElement('hep2-protamine-ratio-custom', { value: '' }),
+    'hep2-protamine-ratio-custom-wrap': createElement('hep2-protamine-ratio-custom-wrap', { classList: { toggle() {} } })
+  };
+  const context = {
+    window: { localStorage: storage },
+    document: { getElementById: (id) => elements[id] || null },
+    refreshMobileSelectionSummary: (select) => refreshed.push(select.id),
+    console
+  };
+  vm.createContext(context);
+  const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
+  const heparinDefaults = sliceBetween('const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG', 'function initHeparinManagement');
+  vm.runInContext(`let hepDoseUnit = 300;\n${domHelpers}\n${heparinDefaults}\nthis.api = { saveInstitutionDefaults, readInstitutionDefaults, getHeparinInstitutionDefaultsConfig, setProtamineRatioSelection };`, context);
+  const api = context.api;
+
+  const blank = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
+  assert.deepStrictEqual(Array.from(blank.invalidLabels), ['Protamine ratio must be 0.1–2 mg / 100 U'], 'A blank custom ratio is reported, not skipped.');
+
+  elements['hep2-protamine-ratio-custom'].value = '0.75';
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(api.getHeparinInstitutionDefaultsConfig().readCurrentValues().values)), { heparinDoseUnitsPerKg: 300, protamineRatio: 0.75 });
+
+  api.setProtamineRatioSelection(1);
+  assert.strictEqual(elements['hep2-protamine-ratio-mode'].value, '1.0');
+  assert.deepStrictEqual(refreshed, ['hep2-protamine-ratio-mode'], 'The ratio summary is refreshed after a programmatic change.');
+}
+
 // Wiring: each calculator page has one defaults container, and the pages apply saved values on load.
 for (const [page, id] of [['predicted-hct', 'hct-institution-defaults'], ['gdp', 'gdp-institution-defaults'], ['heparin', 'hep2-institution-defaults']]) {
   const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
