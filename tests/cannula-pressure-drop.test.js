@@ -2738,6 +2738,29 @@ const publicSource = pressureDescendants(publicConditions, node => node.tagName 
 assert.strictEqual(publicSource.rel, 'noopener noreferrer');
 assert.strictEqual(publicSource.target, '_blank');
 assert(!publicConditions.textContent.includes('public PDF link has not been added yet'));
+// Source provenance: a link on a non-manufacturer host is labelled as such (display only; data unchanged).
+assert(publicConditions.textContent.includes('Open PDF (external host)'));
+assert(publicConditions.textContent.includes('Hosted on example.com, not on a manufacturer domain.'));
+for (const [url, host] of [['https://imko.ru/catalog.pdf', 'imko.ru'], ['https://d2wzb2yxq0vcns.cloudfront.net/a.pdf', 'd2wzb2yxq0vcns.cloudfront.net']]) {
+  const external = targetRuntime.createPressureDropTargetReference([{ ...avalon16, sourceUrl: url }], 0.5);
+  assert(external.textContent.includes(`Hosted on ${host}, not on a manufacturer domain.`), `${host} is flagged as an external host`);
+}
+for (const url of ['https://www.medtronic.com/catalog.pdf', 'https://www.livanova.com/brochure.pdf', 'https://www.getinge.com/x.pdf']) {
+  const manufacturer = targetRuntime.createPressureDropTargetReference([{ ...avalon16, sourceUrl: url }], 0.5);
+  assert(manufacturer.textContent.includes('Open manufacturer PDF'), `${url} is a manufacturer domain`);
+  assert(!manufacturer.textContent.includes('not on a manufacturer domain'));
+}
+const lookalike = targetRuntime.createPressureDropTargetReference([{ ...avalon16, sourceUrl: 'https://medtronic.com.example.io/x.pdf' }], 0.5);
+assert(lookalike.textContent.includes('not on a manufacturer domain'), 'A look-alike domain is not treated as the manufacturer.');
+
+// Mixed test media in one comparison are flagged; same-medium comparisons are not.
+assert(!targetReference.textContent.includes('Test media differ'), 'Both Avalon curves were tested in water.');
+const mixedMedia = targetRuntime.createPressureDropTargetReference([
+  avalon16, { ...avalon13, testMedium: 'Manufacturer graph; medium not specified' }
+], 0.5);
+assert(mixedMedia.textContent.includes('Test media differ: 1 curve tested in water, 1 with the medium not specified by the source.'));
+const singleUnspecified = targetRuntime.createPressureDropTargetReference([{ ...avalon13, testMedium: '' }], 0.5);
+assert(!singleUnspecified.textContent.includes('Test media differ'));
 const modelOptions = targetRuntime.getPressureDropTargetFlowModelOptions(pressureDropData.filter(entry => entry.manufacturer === 'Getinge / Maquet'));
 assert(modelOptions.some(option => option.value === avalonModel && option.label === 'Avalon Elite · Dual-lumen ECMO'));
 const collisionOptions = targetRuntime.getPressureDropTargetFlowModelOptions([

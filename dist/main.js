@@ -6553,8 +6553,20 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
     link.className = compact
       ? 'inline-flex w-fit items-center rounded-full border border-accent-500/30 bg-white dark:bg-primary-800 px-2.5 py-1 font-semibold text-accent-600 dark:text-accent-400 hover:border-accent-500/60 hover:text-accent-700 dark:hover:text-accent-300 transition-colors'
       : 'inline-flex text-accent-600 dark:text-accent-400 hover:underline break-all';
-    link.textContent = /\.pdf(?:[?#].*)?$/i.test(sourceUrl) ? 'Open manufacturer PDF' : 'Open source';
+    const provenance = getPressureDropSourceProvenance(entry);
+    const isPdf = /\.pdf(?:[?#].*)?$/i.test(sourceUrl);
+    if (provenance.kind === 'external_host') {
+      link.textContent = isPdf ? 'Open PDF (external host)' : 'Open source (external host)';
+    } else {
+      link.textContent = isPdf ? 'Open manufacturer PDF' : 'Open source';
+    }
     sourceWrap.appendChild(link);
+    if (provenance.kind === 'external_host') {
+      const hostNote = document.createElement('div');
+      hostNote.className = 'text-[11px] leading-relaxed text-amber-700 dark:text-amber-300';
+      hostNote.textContent = `Hosted on ${provenance.host}, not on a manufacturer domain. Verify against the manufacturer's current document.`;
+      sourceWrap.appendChild(hostNote);
+    }
   } else if (sourceUrl) {
     const source = document.createElement('div');
     source.className = 'text-slate-500 dark:text-slate-400 break-words';
@@ -7882,6 +7894,34 @@ function getPressureDropChartFrLabel(entry) {
   return Number.isFinite(nominalFr) ? `${nominalFr} Fr` : '—';
 }
 
+// Where a dataset's public source link points. Display only: the curve data itself is unchanged.
+// "manufacturer" = a manufacturer domain; "external_host" = any other host (e.g. a distributor or a CDN,
+// which may or may not be operated by the manufacturer); "none" = no public link recorded yet.
+function getPressureDropSourceProvenance(entry) {
+  const manufacturerHosts = ['medtronic.com', 'livanova.com', 'getinge.com'];
+  const sourceUrl = String(entry?.sourceUrl || '').trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return { kind: 'none', host: '' };
+  // Parse the host with a pattern (no URL API) so the same code runs in browsers and test sandboxes.
+  const hostMatch = sourceUrl.match(/^https?:\/\/(?:[^@/?#]*@)?([^/?#:]+)/i);
+  const host = hostMatch ? hostMatch[1].toLowerCase() : '';
+  if (!host) return { kind: 'none', host: '' };
+  const isManufacturerHost = manufacturerHosts.some(domain => host === domain || host.endsWith(`.${domain}`));
+  return { kind: isManufacturerHost ? 'manufacturer' : 'external_host', host };
+}
+
+// Groups free-text test media so curves tested in different media can be flagged when compared.
+// Any mention of water/H2O counts as water; everything else (including blank) is "not specified".
+function getPressureDropTestMediumCategory(testMedium) {
+  return /water|h\s*2\s*o/i.test(String(testMedium || '')) ? 'water' : 'unspecified';
+}
+
+function getPressureDropMixedMediumWarning(entries) {
+  const counts = { water: 0, unspecified: 0 };
+  (entries || []).forEach(entry => { counts[getPressureDropTestMediumCategory(entry?.testMedium)] += 1; });
+  if (!counts.water || !counts.unspecified) return '';
+  return `Test media differ: ${counts.water} curve${counts.water === 1 ? '' : 's'} tested in water, ${counts.unspecified} with the medium not specified by the source. Compare with caution.`;
+}
+
 function createPressureDropTargetReference(entries, flow, catalogEntries = entries) {
   const targetFlow = Number.isFinite(flow) && flow > 0 ? flow : NaN;
   const section = document.createElement('section');
@@ -7976,6 +8016,12 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
   });
   table.append(caption, head, body);
   scroll.appendChild(table);
+  const mixedMediumWarning = getPressureDropMixedMediumWarning(entries);
+  const mediumWarning = document.createElement('p');
+  if (mixedMediumWarning) {
+    mediumWarning.className = 'text-xs font-medium text-amber-700 dark:text-amber-300';
+    mediumWarning.textContent = mixedMediumWarning;
+  }
   const limits = document.createElement('p');
   limits.className = 'text-xs text-slate-500 dark:text-slate-400';
   limits.textContent = 'Manufacturer curve |ΔP| magnitudes, not measured circuit pressures or a clinical suitability rating. Test conditions may differ. Source curve ranges describe digitized data coverage, not manufacturer maximum flow ratings. No extrapolation beyond the available curve.';
@@ -7986,7 +8032,8 @@ function createPressureDropTargetReference(entries, flow, catalogEntries = entri
   link.href = '/circuit-pressure/#cp-cannula-reference';
   link.className = 'inline-flex min-h-11 items-center text-sm font-medium text-accent-700 hover:underline dark:text-accent-300';
   link.textContent = 'How does this ΔP relate to measured circuit pressure? →';
-  section.append(scroll, limits, link);
+  if (mixedMediumWarning) section.append(scroll, mediumWarning, limits, link);
+  else section.append(scroll, limits, link);
   return section;
 }
 
