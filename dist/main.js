@@ -10423,6 +10423,28 @@ function initCalculatorAnalytics() {
   });
 }
 
+// Mobile Heparin section links move focus/scroll only. Intercept native hashes
+// so these structural interactions do not change URL-based analytics eligibility.
+function initHeparinSectionNavigation() {
+  const navigation = el('heparin-section-nav');
+  if (!navigation || navigation.dataset.sectionNavigationInitialized === 'true') return;
+  navigation.dataset.sectionNavigationInitialized = 'true';
+  const allowedTargets = new Set(['#hep2-pre-title', '#hep2-during-title', '#hep2-post-title']);
+
+  navigation.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[data-heparin-section-link]');
+    if (!link || !navigation.contains(link)) return;
+    const targetId = link.getAttribute('href');
+    if (!allowedTargets.has(targetId)) return;
+    const target = el(targetId.slice(1));
+    if (!target) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: getPreferredScrollBehavior(), block: 'start' });
+  });
+}
+
 // Mobile layout helpers only: no clinical inputs are stored or transmitted.
 function refreshMobileSelectionSummary(select) {
   const summary = el(`${select.id}-selection-summary`);
@@ -10898,6 +10920,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   if (hasHeparinCalculator) {
     initHeparinManagement();
+    initHeparinSectionNavigation();
   }
 
   if (hasGdpCalculator) {

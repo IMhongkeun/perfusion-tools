@@ -2,9 +2,9 @@
 
 ## Scope and baseline
 
-Audited main `b94b8a70bcf75cae7bf0f38bede1d448942ea9c0`, including merged input-safety PR #234 and analytics/privacy PR #235. The remaining open PR #206 concerns sidebar category counts and is unrelated. This PR changes only GDP/Hct input parsing/validation, associated regression tests, this report, and generated main.js/service worker outputs. It does not merge or deploy production.
+Audited main `b94b8a70bcf75cae7bf0f38bede1d448942ea9c0`, including merged input-safety PR #234 and analytics/privacy PR #235. The remaining open PR #206 concerns sidebar category counts and is unrelated. The P1 portion changes GDP/Hct input parsing/validation, associated regression tests, this report, and generated outputs. The requested P2-1 Heparin mobile section navigation is included in the same PR and documented below. It does not merge or deploy production.
 
-Clinical formulas, EBV coefficients/patient types, default product assumptions, Q10, temperature/target limits, units, manufacturer datasets, HTML/CSS/layout, SEO and analytics/privacy gates remain unchanged. Source comparisons confirmed the entire Hct math block, shared CaO2/DO2i functions, and GDP Q10/computation block are unchanged.
+Clinical formulas, EBV coefficients/patient types, default product assumptions, Q10, temperature/target limits, units, manufacturer datasets, GDP/Hct HTML/CSS/layout, SEO and analytics/privacy gates remain unchanged. P2-1 adds only the Heparin section links and focus/scroll offsets described below. Source comparisons confirmed the entire Hct math block, shared CaO2/DO2i functions, and GDP Q10/computation block are unchanged.
 
 This is regression work on the model that is actually implemented on main. It is not a redesign of that model. There is no HF O/X toggle: on-pump RBC addition and HF/UF removal are independent inputs. The equivalent test conditions use removal 0 mL versus removal equal to the added product volume. Shipped product defaults remain 300 mL/unit and 60% Hct. The 250 mL / 66% fixture is an explicitly entered synthetic test product, not a new default. Pre-CPB prime and separately entered RBC product volumes remain additive under the existing documented model.
 
@@ -53,3 +53,14 @@ Blank optional values still mean zero where the existing model specifies that be
 ## Monitoring follow-up
 
 Priming instrumentation was already corrected in #235; no duplicate Priming change is made here. This audit does not explain historical month-to-month usage or claim a measured conversion/usability improvement. December 2026 is incomplete on the audit date. Compare full-month figures after month end, annotate the #234/#235 and P1 rollout dates if this PR is later released, and separate traffic/instrumentation changes from actual use. Monthly start/complete event ratios are not matched user-level conversion rates.
+
+
+## P2-1: Heparin mobile section navigation (same PR)
+
+Added a mobile-only three-column shortcut row above the existing Heparin workflow sections: Initial UFH, During CPB, Protamine. Each link targets an existing section heading, has a minimum 44px tap height, and participates in normal keyboard navigation. The existing bottom calculator nav and desktop layout remain in place; the shortcut row itself is not fixed or sticky.
+
+Normal activation transfers focus to the destination heading and scrolls it below the fixed header using the existing header-height variable. Reduced-motion preference selects immediate scrolling. JavaScript prevents the normal hash change so structural navigation does not alter URL-based analytics eligibility; the native fragment links remain a no-JavaScript fallback and modified-click behavior is preserved. No calculator inputs/results are read, reset or stored, and no events are added for these links. Heparin/protamine formulas, dosing defaults, thresholds, safety copy and calculation listeners are unchanged.
+
+Extended the existing mobile navigation regression suite to verify all three destinations, focus/scroll order, reduced motion, initialization deduplication, missing targets, unrelated/modified clicks, desktop-hidden markup, fixed-header offsets, tap height and separation from the bottom route nav. All 44 test commands and the standard build pass with synchronized generated output. Source comparisons confirm the Heparin planning, update and initialization functions are unchanged.
+
+Patched-preview browser verification of the shortcut addition is pending. Physical mobile/touch/virtual-keyboard checks are not yet verified. P2-2 search instrumentation is not included.
