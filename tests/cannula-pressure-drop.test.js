@@ -712,12 +712,12 @@ assert(!pressureDropData.some(entry => /^Uploaded /.test(entry.sourceUrl)), 'No 
 const livaNovaProductPageEntries = pressureDropData.filter(entry => entry.manufacturer === 'LivaNova' &&
   /^https:\/\/www\.livanova\.com\/cannulae\/en-(?:gb|us)\/adult\/.+\/[a-z0-9-]+$/i.test(entry.sourceUrl) &&
   entry.sourceUrl.toLowerCase().endsWith(`/${String(entry.cannulaOrderCode).toLowerCase()}`));
-assert.strictEqual(livaNovaProductPageEntries.length, 21, 'Order-code product pages: straight bullet 5 (incl. existing V122-24), lighthouse 11, suture ring 3, long needle 2.');
+assert.strictEqual(livaNovaProductPageEntries.length, 20, 'Order-code product pages: straight bullet 5 (incl. existing V122-24), lighthouse 10 (18–36 Fr), suture ring 3, long needle 2.');
 assert(livaNovaProductPageEntries.every(entry => entry.sourcePage === undefined), 'HTML product pages carry no PDF page anchor.');
 assert(!pressureDropData.some(entry => (entry.sourceUrl || '').includes('website-files.com')), 'No dataset links the Webflow catalogue copy.');
 const unlinkedCodes = pressureDropData.filter(entry => !entry.sourceUrl).map(entry => entry.cannulaOrderCode).sort();
-assert.deepStrictEqual(unlinkedCodes, ['RV-41012', 'RV-41016', 'RV-41038', 'V900-02'], 'Only codes without a verified product page stay unlinked.');
-// Those four are still sold, but the manufacturer no longer publishes the chart they were digitized from.
+assert.deepStrictEqual(unlinkedCodes, ['RV-41012', 'RV-41014', 'RV-41016', 'RV-41038', 'V900-02'], 'Only codes without a working product page stay unlinked.');
+// Those five are still sold, but the manufacturer no longer publishes the chart they were digitized from.
 assert(pressureDropData.filter(entry => !entry.sourceUrl).every(entry => entry.sourceAvailability === 'withdrawn'));
 assert(pressureDropData.every(entry => entry.sourceAvailability === undefined || (entry.sourceAvailability === 'withdrawn' && !entry.sourceUrl)),
   'sourceAvailability is only used for unlinked datasets.');
