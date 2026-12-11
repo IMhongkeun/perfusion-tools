@@ -34,3 +34,36 @@ Object.entries(expectedLinks).forEach(([page, expected]) => {
 });
 
 console.log('All CPB workflow internal-link tests passed.');
+
+// Contextual content links must resolve to existing topics and work in both directions.
+const referenceTopics = {
+  gdp: ['temp'],
+  'predicted-hct': ['muf'],
+  timecalc: ['acp', 'rcp', 'tca'],
+  'unit-converter': ['acp', 'rcp']
+};
+const referenceHtml = fs.readFileSync(path.join(root, 'quick-reference/index.html'), 'utf8');
+const toolBlock = referenceHtml.match(/<section data-clinical-tool-links[\s\S]*?<\/section>/)?.[0];
+assert(toolBlock, 'Clinical Reference must provide contextual return links.');
+assert.strictEqual((referenceHtml.match(/data-clinical-tool-links/g) || []).length, 1);
+assert.deepStrictEqual([...toolBlock.matchAll(/href="(\/[a-z-]+\/)"/g)].map(match => match[1]),
+  Object.keys(referenceTopics).map(slug => `/${slug}/`), 'Return links must match the explicitly related tools without duplicates.');
+for (const [slug, topics] of Object.entries(referenceTopics)) {
+  const source = fs.readFileSync(path.join(root, slug, 'index.html'), 'utf8');
+  assert.strictEqual(source, fs.readFileSync(path.join(root, 'dist', slug, 'index.html'), 'utf8'));
+  const block = source.match(/<section data-clinical-reference-links[\s\S]*?<\/section>/)?.[0];
+  assert(block, `${slug} needs a contextual reference block.`);
+  assert.strictEqual((source.match(/data-clinical-reference-links/g) || []).length, 1);
+  assert.deepStrictEqual([...block.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
+    topics.map(topic => `/quick-reference/#${topic}`), `${slug} must use the supported topic deep links.`);
+  assert(!/<(?:input|button|select|form|script|style)\b/.test(block + toolBlock), 'Content linking adds no calculator controls or executable code.');
+  assert(!block.includes('data-route'), 'Topic links must retain full document navigation and their fragments.');
+  for (const topic of topics) {
+    assert(referenceHtml.includes(`data-quick-ref-topic="${topic}"`), `Missing reference topic ${topic}.`);
+    assert(toolBlock.includes(`href="#${topic}"`), `Return context must identify ${topic}.`);
+  }
+  assert((block.match(/min-h-11/g) || []).length === topics.length, 'Topic links need 44px tap targets.');
+}
+assert(referenceHtml.includes('Interval records and unit conversions do not establish clinical targets or safe durations.'));
+assert(fs.readFileSync(path.join(root, 'timecalc/index.html'), 'utf8').includes('Recorded durations do not establish safe perfusion or circulatory-arrest limits.'));
+console.log('Calculator and Clinical Reference topic links resolve in both directions.');
