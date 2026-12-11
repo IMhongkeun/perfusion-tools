@@ -2495,6 +2495,56 @@ function updateHeparinUI() {
   if (placeholder) placeholder.classList.add('hidden');
 }
 
+const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG = 300;
+
+function setProtamineRatioSelection(ratio) {
+  const select = el('hep2-protamine-ratio-mode');
+  if (!select || !select.options) return;
+  const customInput = el('hep2-protamine-ratio-custom');
+  const preset = Array.from(select.options).find(option => option.value !== 'custom' && parseFloat(option.value) === ratio);
+  if (preset) {
+    select.value = preset.value;
+    if (customInput) customInput.value = '';
+  } else {
+    select.value = 'custom';
+    if (customInput) customInput.value = String(ratio);
+  }
+  const wrap = el('hep2-protamine-ratio-custom-wrap');
+  if (wrap) wrap.classList.toggle('hidden', select.value !== 'custom');
+}
+
+function applyHeparinInstitutionDefaults() {
+  const savedValues = readInstitutionDefaults().values;
+  if (savedValues.heparinDoseUnitsPerKg !== undefined) hepDoseUnit = savedValues.heparinDoseUnitsPerKg;
+  if (savedValues.protamineRatio !== undefined) setProtamineRatioSelection(savedValues.protamineRatio);
+}
+
+function applyHeparinSiteDefaults() {
+  hepDoseUnit = HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG;
+  const select = el('hep2-protamine-ratio-mode');
+  const siteOption = select && select.options ? Array.from(select.options).find(option => option.defaultSelected) : null;
+  setProtamineRatioSelection(siteOption ? parseFloat(siteOption.value) : 0.8);
+}
+
+function getHeparinInstitutionDefaultsConfig() {
+  return {
+    containerId: 'hep2-institution-defaults',
+    keys: ['heparinDoseUnitsPerKg', 'protamineRatio'],
+    readCurrentValues: () => {
+      const result = { values: {}, invalidLabels: [] };
+      collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg', hepDoseUnit);
+      const mode = el('hep2-protamine-ratio-mode')?.value || '';
+      collectInstitutionDefaultInput(result, 'protamineRatio', mode === 'custom' ? el('hep2-protamine-ratio-custom')?.value : mode);
+      return result;
+    },
+    applySiteDefaults: applyHeparinSiteDefaults,
+    onChange: () => {
+      setHepDoseButtons(hepDoseUnit);
+      updateHeparinUI();
+    }
+  };
+}
+
 function initHeparinManagement() {
   // Avoid double-binding listeners if this initializer runs more than once (e.g., repeated hash navigation)
   if (initHeparinManagement.initialized) {
@@ -2503,6 +2553,7 @@ function initHeparinManagement() {
   }
   initHeparinManagement.initialized = true;
 
+  applyHeparinInstitutionDefaults();
   setHepDoseButtons(hepDoseUnit);
 
   document.querySelectorAll('[data-hep-dose]').forEach(btn => {
@@ -2617,6 +2668,7 @@ function initHeparinManagement() {
   });
   toggleProtamineCustom();
   updateProtamineBasisUi();
+  renderInstitutionDefaultsBar(getHeparinInstitutionDefaultsConfig());
 
   updateHeparinUI();
 }
@@ -2714,6 +2766,219 @@ function showInputWarning(warningId, message) {
   if (!warningEl.classList) return;
   if (message) warningEl.classList.remove('hidden');
   else warningEl.classList.add('hidden');
+}
+
+// -----------------------------
+// Institution defaults (saved only in this browser)
+// -----------------------------
+// Protocol values that differ between hospitals (RBC unit volume/Hct, EBV coefficients, prime, target DO2i,
+// heparin dose, protamine ratio). They are saved only when the user presses "Save", only in this browser,
+// and only for the keys listed below, so patient values (height, weight, Hb, Hct) can never be stored.
+// With nothing saved, every calculator keeps its documented site defaults.
+// The accepted ranges only reject implausible entries; they are not clinical limits.
+const INSTITUTION_DEFAULTS_STORAGE_KEY = 'perfusiontools.institutionDefaults';
+const INSTITUTION_DEFAULTS_SCHEMA_VERSION = 1;
+const INSTITUTION_DEFAULT_FIELDS = {
+  primeVolumeMl: { label: 'Prime volume', unit: 'mL', min: 0, max: 3000 },
+  rbcUnitVolumeMl: { label: 'RBC unit volume', unit: 'mL', min: 100, max: 500 },
+  rbcUnitHctPercent: { label: 'RBC product Hct', unit: '%', min: 40, max: 90 },
+  ebvCoefAdultMale: { label: 'EBV adult male', unit: 'mL/kg', min: 40, max: 120 },
+  ebvCoefAdultFemale: { label: 'EBV adult female', unit: 'mL/kg', min: 40, max: 120 },
+  ebvCoefChild: { label: 'EBV child', unit: 'mL/kg', min: 40, max: 120 },
+  ebvCoefInfant: { label: 'EBV infant', unit: 'mL/kg', min: 40, max: 120 },
+  ebvCoefNeonate: { label: 'EBV neonate', unit: 'mL/kg', min: 40, max: 120 },
+  targetDo2i: { label: 'Target DO₂i', unit: 'mL/min/m²', min: 200, max: 600 },
+  gdpBsaMethod: { label: 'BSA formula', options: ['Mosteller', 'DuBois', 'Haycock', 'Boyd'] },
+  heparinDoseUnitsPerKg: { label: 'Heparin initial dose', unit: 'U/kg', options: [250, 300, 350, 400] },
+  protamineRatio: { label: 'Protamine ratio', unit: 'mg / 100 U', min: 0.1, max: 2 }
+};
+const EBV_COEF_DEFAULT_KEYS = {
+  adult_m: 'ebvCoefAdultMale',
+  adult_f: 'ebvCoefAdultFemale',
+  child: 'ebvCoefChild',
+  infant: 'ebvCoefInfant',
+  neonate: 'ebvCoefNeonate'
+};
+
+function getInstitutionDefaultsStorage() {
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch (_) {
+    // Storage can be blocked (privacy mode, embedded views); calculators keep site defaults.
+    return null;
+  }
+}
+
+// Returns the value if it is acceptable for the key, otherwise undefined.
+function sanitizeInstitutionDefaultValue(key, value) {
+  const field = INSTITUTION_DEFAULT_FIELDS[key];
+  if (!field) return undefined;
+  if (field.options) {
+    const match = field.options.find(option => String(option) === String(value));
+    return match === undefined ? undefined : match;
+  }
+  const numberValue = typeof value === 'number' ? value : (String(value ?? '').trim() === '' ? NaN : Number(value));
+  if (!Number.isFinite(numberValue) || numberValue < field.min || numberValue > field.max) return undefined;
+  return numberValue;
+}
+
+function readInstitutionDefaults(storage = getInstitutionDefaultsStorage()) {
+  const empty = { values: {}, savedAt: null };
+  if (!storage) return empty;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(storage.getItem(INSTITUTION_DEFAULTS_STORAGE_KEY) || 'null');
+  } catch (_) {
+    return empty;
+  }
+  if (!parsed || parsed.version !== INSTITUTION_DEFAULTS_SCHEMA_VERSION || typeof parsed.values !== 'object' || !parsed.values) return empty;
+  const values = {};
+  Object.keys(INSTITUTION_DEFAULT_FIELDS).forEach(key => {
+    const value = sanitizeInstitutionDefaultValue(key, parsed.values[key]);
+    if (value !== undefined) values[key] = value;
+  });
+  return { values, savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : null };
+}
+
+function writeInstitutionDefaultValues(values, storage) {
+  if (!storage) return false;
+  try {
+    if (!Object.keys(values).length) {
+      storage.removeItem(INSTITUTION_DEFAULTS_STORAGE_KEY);
+    } else {
+      storage.setItem(INSTITUTION_DEFAULTS_STORAGE_KEY, JSON.stringify({
+        version: INSTITUTION_DEFAULTS_SCHEMA_VERSION,
+        savedAt: new Date().toISOString(),
+        values
+      }));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Merges known keys into the saved defaults. Nothing is written if any value is out of range.
+function saveInstitutionDefaults(partialValues, storage = getInstitutionDefaultsStorage()) {
+  const invalidKeys = [];
+  const accepted = {};
+  Object.keys(partialValues || {}).forEach(key => {
+    if (!INSTITUTION_DEFAULT_FIELDS[key]) return;
+    const value = sanitizeInstitutionDefaultValue(key, partialValues[key]);
+    if (value === undefined) invalidKeys.push(key);
+    else accepted[key] = value;
+  });
+  if (invalidKeys.length) return { ok: false, invalidKeys };
+  if (!storage) return { ok: false, invalidKeys: [], storageUnavailable: true };
+  const merged = { ...readInstitutionDefaults(storage).values, ...accepted };
+  const ok = writeInstitutionDefaultValues(merged, storage);
+  return { ok, invalidKeys: [], storageUnavailable: !ok };
+}
+
+function clearInstitutionDefaults(keys, storage = getInstitutionDefaultsStorage()) {
+  if (!storage) return false;
+  const remaining = { ...readInstitutionDefaults(storage).values };
+  (keys || []).forEach(key => { delete remaining[key]; });
+  return writeInstitutionDefaultValues(remaining, storage);
+}
+
+function getInstitutionDefault(key) {
+  return readInstitutionDefaults().values[key];
+}
+
+function formatInstitutionDefault(key, value) {
+  const field = INSTITUTION_DEFAULT_FIELDS[key];
+  if (!field) return '';
+  const unitText = !field.unit ? '' : (field.unit === '%' ? '%' : ` ${field.unit}`);
+  // Show ratios as 1.0 / 0.85 rather than 1 / 0.85.
+  const valueText = key === 'protamineRatio' ? (Number.isInteger(value * 10) ? value.toFixed(1) : value.toFixed(2)) : value;
+  return `${field.label} ${valueText}${unitText}`;
+}
+
+function describeInstitutionDefaultRange(key) {
+  const field = INSTITUTION_DEFAULT_FIELDS[key];
+  if (!field) return '';
+  if (field.options) return `${field.label} must be one of ${field.options.join(', ')}`;
+  return `${field.label} must be ${field.min}–${field.max} ${field.unit}`;
+}
+
+// Local calendar date (YYYY-MM-DD) of the last save, or '' when unknown.
+function formatInstitutionDefaultsSavedDate(savedAt) {
+  const date = savedAt ? new Date(savedAt) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function escapeInstitutionDefaultsText(text) {
+  return String(text).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+}
+
+// Renders the "my defaults" bar for one calculator page.
+// config.keys: keys this page uses; config.readCurrentValues(): { values, invalidLabels } from the page inputs;
+// config.applySiteDefaults(): puts the page back on site defaults; config.onChange(): recalculates.
+function renderInstitutionDefaultsBar(config, message = '') {
+  const container = el(config.containerId);
+  if (!container || typeof container.querySelector !== 'function') return;
+  const { values, savedAt } = readInstitutionDefaults();
+  const savedEntries = config.keys.filter(key => values[key] !== undefined);
+  const savedDate = formatInstitutionDefaultsSavedDate(savedAt);
+  const statusText = savedEntries.length
+    ? `Using your saved defaults${savedDate ? ` (saved ${savedDate})` : ''}: ${savedEntries.map(key => formatInstitutionDefault(key, values[key])).join(' · ')}.`
+    : 'Site defaults in use. Save your institution\'s values to reuse them on this device.';
+  const boxClass = savedEntries.length
+    ? 'border-accent-500/60 bg-accent-500/5 dark:bg-accent-500/10'
+    : 'border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-800/40';
+  container.innerHTML = `
+    <div class="rounded-xl border ${boxClass} p-3 text-xs space-y-2" data-institution-defaults-bar>
+      <p class="font-semibold text-primary-900 dark:text-white">Institution defaults</p>
+      <p data-defaults-status class="text-slate-700 dark:text-slate-200">${escapeInstitutionDefaultsText(statusText)}</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-defaults-save class="min-h-[44px] rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-accent-700 dark:text-accent-400 hover:border-accent-500">Save current values as my defaults</button>
+        ${savedEntries.length ? '<button type="button" data-defaults-reset class="min-h-[44px] rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:border-accent-500">Reset to site defaults</button>' : ''}
+      </div>
+      <p class="text-slate-500 dark:text-slate-400">Saved only in this browser on this device. Patient values are never saved.</p>
+      <p data-defaults-message class="font-medium text-accent-700 dark:text-accent-400" aria-live="polite">${escapeInstitutionDefaultsText(message)}</p>
+    </div>`;
+
+  const saveButton = container.querySelector('[data-defaults-save]');
+  if (saveButton) {
+    saveButton.addEventListener('click', () => {
+      const { values: currentValues, invalidLabels = [] } = config.readCurrentValues();
+      if (invalidLabels.length) {
+        renderInstitutionDefaultsBar(config, `Not saved: ${invalidLabels.join('; ')}.`);
+        return;
+      }
+      if (!Object.keys(currentValues).length) {
+        renderInstitutionDefaultsBar(config, 'Nothing to save yet: enter the values you want as defaults first.');
+        return;
+      }
+      const result = saveInstitutionDefaults(currentValues);
+      if (result.ok) {
+        if (typeof config.onSaved === 'function') config.onSaved();
+        renderInstitutionDefaultsBar(config, 'Saved. These values will be used on this device next time.');
+      }
+      else if (result.invalidKeys.length) renderInstitutionDefaultsBar(config, `Not saved: ${result.invalidKeys.map(describeInstitutionDefaultRange).join('; ')}.`);
+      else renderInstitutionDefaultsBar(config, 'Could not save: this browser is blocking local storage.');
+    });
+  }
+  const resetButton = container.querySelector('[data-defaults-reset]');
+  if (resetButton) {
+    resetButton.addEventListener('click', () => {
+      clearInstitutionDefaults(config.keys);
+      config.applySiteDefaults();
+      config.onChange();
+      renderInstitutionDefaultsBar(config, 'Site defaults restored.');
+    });
+  }
+}
+
+// Collects a page input into a defaults object, reporting out-of-range entries by label.
+function collectInstitutionDefaultInput(target, key, rawValue) {
+  if (String(rawValue ?? '').trim() === '') return;
+  const value = sanitizeInstitutionDefaultValue(key, rawValue);
+  if (value === undefined) target.invalidLabels.push(describeInstitutionDefaultRange(key));
+  else target.values[key] = value;
 }
 
 function hasGdpCalculatorDom() {
@@ -3042,6 +3307,62 @@ function updateGDP() {
   if (statusDetail) statusDetail.textContent = detail;
 }
 
+const GDP_SITE_DEFAULT_TARGET_DO2I = 280;
+const GDP_TARGET_PRESETS = [260, 280, 300, 360];
+
+// Target DO2i to start from: the saved institution default, otherwise the site default (280).
+function applyGdpTargetDefault() {
+  const savedTarget = getInstitutionDefault('targetDo2i');
+  const target = savedTarget !== undefined ? savedTarget : GDP_SITE_DEFAULT_TARGET_DO2I;
+  const customInput = el('target-custom');
+  targetDO2i = target;
+  if (GDP_TARGET_PRESETS.includes(target)) {
+    targetMode = 'preset';
+    if (customInput) customInput.value = '';
+  } else {
+    targetMode = 'custom';
+    if (customInput) customInput.value = String(target);
+  }
+}
+
+function applyGdpInstitutionDefaults() {
+  applyGdpTargetDefault();
+  const savedMethod = getInstitutionDefault('gdpBsaMethod');
+  const methodSelect = el('bsa-method');
+  if (methodSelect && savedMethod !== undefined) methodSelect.value = savedMethod;
+}
+
+function applyGdpSiteDefaults() {
+  targetDO2i = GDP_SITE_DEFAULT_TARGET_DO2I;
+  targetMode = 'preset';
+  const customInput = el('target-custom');
+  if (customInput) customInput.value = '';
+  const methodSelect = el('bsa-method');
+  if (methodSelect && methodSelect.options) {
+    const siteOption = Array.from(methodSelect.options).find(option => option.defaultSelected) || methodSelect.options[0];
+    if (siteOption) methodSelect.value = siteOption.value;
+  }
+}
+
+function getGdpInstitutionDefaultsConfig() {
+  return {
+    containerId: 'gdp-institution-defaults',
+    keys: ['targetDo2i', 'gdpBsaMethod'],
+    readCurrentValues: () => {
+      const result = { values: {}, invalidLabels: [] };
+      if (targetDO2i > 0) collectInstitutionDefaultInput(result, 'targetDo2i', targetDO2i);
+      collectInstitutionDefaultInput(result, 'gdpBsaMethod', el('bsa-method')?.value);
+      return result;
+    },
+    applySiteDefaults: applyGdpSiteDefaults,
+    onChange: () => {
+      lastChangedId = 'bsa-method';
+      updateTargetDisplay();
+      updateGDP();
+    }
+  };
+}
+
 function resetGDP() {
   ['h_cm', 'w_kg', 'bsa', 'flow', 'hb', 'pao2'].forEach(id => {
     const n = el(id);
@@ -3049,10 +3370,8 @@ function resetGDP() {
   });
   const sao2El = el('sao2');
   if (sao2El) sao2El.value = '100';
-  const customInput = el('target-custom');
-  if (customInput) customInput.value = '';
-  targetDO2i = 280;
-  targetMode = 'preset';
+  // Reset returns to the user's saved target DO2i when one exists, otherwise to the site default.
+  applyGdpTargetDefault();
   bsaManualOverride = false;
   const cao2El = el('cao2');
   if (cao2El) cao2El.value = '';
@@ -3444,6 +3763,98 @@ function applyDefaultEbvCoef(pttype) {
   const coefInput = el('ebv_coef');
   if (!coefInput) return;
   coefInput.value = ebvCoef(pttype);
+}
+
+// Shows a saved coefficient in the patient-type options, e.g. "Adult — Male (68 mL/kg, your default)".
+function updateEbvPatientTypeLabels(selectId) {
+  const select = el(selectId);
+  if (!select || !select.options) return;
+  const savedValues = readInstitutionDefaults().values;
+  Array.from(select.options).forEach(option => {
+    if (!option.dataset.siteLabel) option.dataset.siteLabel = option.textContent;
+    const key = EBV_COEF_DEFAULT_KEYS[option.value];
+    const savedCoef = key ? savedValues[key] : undefined;
+    option.textContent = savedCoef === undefined
+      ? option.dataset.siteLabel
+      : option.dataset.siteLabel.replace(/\(\d+ mL\/kg\)/, `(${savedCoef} mL/kg, your default)`);
+  });
+}
+
+// Fills the EBV coefficient box with the saved coefficient for the selected patient type.
+// A coefficient the user typed is never overwritten; an auto-filled one follows the patient type.
+function syncEbvCoefWithInstitutionDefault(selectId, inputId) {
+  const select = el(selectId);
+  const input = el(inputId);
+  if (!select || !input) return;
+  const key = EBV_COEF_DEFAULT_KEYS[select.value];
+  const savedCoef = key ? getInstitutionDefault(key) : undefined;
+  const isAutoFilled = input.dataset.institutionDefault === 'true';
+  if (input.value !== '' && !isAutoFilled) return;
+  if (savedCoef !== undefined) {
+    input.value = String(savedCoef);
+    input.dataset.institutionDefault = 'true';
+  } else if (isAutoFilled) {
+    input.value = '';
+    delete input.dataset.institutionDefault;
+  }
+}
+
+const HCT_INSTITUTION_DEFAULT_INPUTS = [
+  ['prime', 'primeVolumeMl'], ['onpump_prime', 'primeVolumeMl'],
+  ['rbc_unit_vol', 'rbcUnitVolumeMl'], ['onpump_rbc_unit_vol', 'rbcUnitVolumeMl'],
+  ['rbc_hct', 'rbcUnitHctPercent'], ['onpump_rbc_hct', 'rbcUnitHctPercent']
+];
+
+function applyHctInstitutionDefaults() {
+  const savedValues = readInstitutionDefaults().values;
+  HCT_INSTITUTION_DEFAULT_INPUTS.forEach(([id, key]) => {
+    const input = el(id);
+    if (input && savedValues[key] !== undefined) input.value = String(savedValues[key]);
+  });
+  ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
+  syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
+  syncEbvCoefWithInstitutionDefault('onpump_pttype', 'onpump_ebv_coef');
+}
+
+function applyHctSiteDefaults() {
+  // defaultValue is the value written in the page markup, i.e. the documented site default.
+  HCT_INSTITUTION_DEFAULT_INPUTS.forEach(([id]) => {
+    const input = el(id);
+    if (input) input.value = input.defaultValue;
+  });
+  ['ebv_coef', 'onpump_ebv_coef'].forEach(id => {
+    const input = el(id);
+    if (input && input.dataset.institutionDefault === 'true') {
+      input.value = '';
+      delete input.dataset.institutionDefault;
+    }
+  });
+  ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
+}
+
+function readHctInstitutionDefaultInputs() {
+  const isOnPumpMode = (el('hct_mode')?.value || 'pre') === 'onpump';
+  const ids = isOnPumpMode
+    ? { prime: 'onpump_prime', rbcVolume: 'onpump_rbc_unit_vol', rbcHct: 'onpump_rbc_hct', coef: 'onpump_ebv_coef', patientType: 'onpump_pttype' }
+    : { prime: 'prime', rbcVolume: 'rbc_unit_vol', rbcHct: 'rbc_hct', coef: 'ebv_coef', patientType: 'pttype' };
+  const result = { values: {}, invalidLabels: [] };
+  collectInstitutionDefaultInput(result, 'primeVolumeMl', el(ids.prime)?.value);
+  collectInstitutionDefaultInput(result, 'rbcUnitVolumeMl', el(ids.rbcVolume)?.value);
+  collectInstitutionDefaultInput(result, 'rbcUnitHctPercent', el(ids.rbcHct)?.value);
+  const coefKey = EBV_COEF_DEFAULT_KEYS[el(ids.patientType)?.value];
+  if (coefKey) collectInstitutionDefaultInput(result, coefKey, el(ids.coef)?.value);
+  return result;
+}
+
+function getHctInstitutionDefaultsConfig() {
+  return {
+    containerId: 'hct-institution-defaults',
+    keys: ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', ...Object.values(EBV_COEF_DEFAULT_KEYS)],
+    readCurrentValues: readHctInstitutionDefaultInputs,
+    applySiteDefaults: applyHctSiteDefaults,
+    onSaved: applyHctInstitutionDefaults,
+    onChange: () => updateHct()
+  };
 }
 
 // -----------------------------
@@ -10886,7 +11297,19 @@ window.addEventListener('DOMContentLoaded', () => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
     });
-    ['hct_mode', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'target_hct', 'onpump_pttype'].forEach(id => {
+    // A typed EBV coefficient is the user's own value, so stop treating it as an auto-filled institution default.
+    ['ebv_coef', 'onpump_ebv_coef'].forEach(id => {
+      const coefInput = el(id);
+      if (coefInput) coefInput.addEventListener('input', () => { delete coefInput.dataset.institutionDefault; });
+    });
+    const onPumpPatientTypeSelect = el('onpump_pttype');
+    if (onPumpPatientTypeSelect) {
+      onPumpPatientTypeSelect.addEventListener('change', () => {
+        syncEbvCoefWithInstitutionDefault('onpump_pttype', 'onpump_ebv_coef');
+        updateHct();
+      });
+    }
+    ['hct_mode', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'target_hct'].forEach(id => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
       if (x) x.addEventListener('change', updateHct);
@@ -10914,10 +11337,15 @@ window.addEventListener('DOMContentLoaded', () => {
         setHctMode(modeButtons[nextIdx].dataset.hctMode);
       });
     });
+    applyHctInstitutionDefaults();
+    renderInstitutionDefaultsBar(getHctInstitutionDefaultsConfig());
     setHctMode(el('hct_mode')?.value || 'pre');
     const pttypeSelect = el('pttype');
     if (pttypeSelect) {
-      pttypeSelect.addEventListener('change', updateHct);
+      pttypeSelect.addEventListener('change', () => {
+        syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
+        updateHct();
+      });
     }
   }
 
@@ -11025,6 +11453,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   if (hasGdpCalculator) {
+    applyGdpInstitutionDefaults();
+    renderInstitutionDefaultsBar(getGdpInstitutionDefaultsConfig());
     updateTargetDisplay();
     updateGDP();
   }
