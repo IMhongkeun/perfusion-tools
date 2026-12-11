@@ -52,7 +52,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.deepStrictEqual(Object.keys(INSTITUTION_DEFAULT_FIELDS), [
     'primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent',
     'ebvCoefAdultMale', 'ebvCoefAdultFemale', 'ebvCoefChild', 'ebvCoefInfant', 'ebvCoefNeonate',
-    'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio'
+    'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis'
   ]);
   for (const key of Object.keys(INSTITUTION_DEFAULT_FIELDS)) {
     assert(!/height|weight|^hb|hemoglobin|preHct|currentHct|bsaValue/i.test(key), `${key} must not be a patient value`);
@@ -103,6 +103,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   ok('heparinDoseUnitsPerKg', '400', 400); ok('heparinDoseUnitsPerKg', 320, undefined);
   ok('gdpBsaMethod', 'DuBois', 'DuBois'); ok('gdpBsaMethod', 'Gehan', undefined);
   ok('targetDo2i', 'abc', undefined);
+  ok('protamineBasis', 'initial', 'initial'); ok('protamineBasis', 'custom', 'custom'); ok('protamineBasis', 'measured', undefined);
 
   storage.setItem(api.INSTITUTION_DEFAULTS_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: 'x', values: { rbcUnitVolumeMl: 9999, targetDo2i: 320, weightKg: 70 } }));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(api.readInstitutionDefaults().values)), { targetDo2i: 320 }, 'Invalid and unknown stored values are dropped on read.');
@@ -112,6 +113,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(api.readInstitutionDefaults().values)), {});
   assert.strictEqual(api.formatInstitutionDefault('protamineRatio', 1), 'Protamine ratio 1.0 mg / 100 U');
   assert.strictEqual(api.formatInstitutionDefault('rbcUnitHctPercent', 55), 'RBC product Hct 55%');
+  assert.strictEqual(api.formatInstitutionDefault('protamineBasis', 'initial'), 'Protamine calculation basis: Initial systemic UFH bolus');
   assert.strictEqual(api.formatInstitutionDefaultsSavedDate('nonsense'), '');
 }
 
@@ -196,7 +198,12 @@ function loadModule({ storage = null, elements = {} } = {}) {
   const elements = {
     'hep2-protamine-ratio-mode': createElement('hep2-protamine-ratio-mode', { value: 'custom', options: ratioOptions }),
     'hep2-protamine-ratio-custom': createElement('hep2-protamine-ratio-custom', { value: '' }),
-    'hep2-protamine-ratio-custom-wrap': createElement('hep2-protamine-ratio-custom-wrap', { classList: { toggle() {} } })
+    'hep2-protamine-ratio-custom-wrap': createElement('hep2-protamine-ratio-custom-wrap', { classList: { toggle() {} } }),
+    'hep2-protamine-basis': createElement('hep2-protamine-basis', {
+      value: 'initial',
+      options: ['total', 'initial', 'custom'].map(value => ({ value, defaultSelected: false }))
+    }),
+    'hep2-custom-ufh': createElement('hep2-custom-ufh', { value: '25000' })
   };
   const context = {
     window: { localStorage: storage },
@@ -207,18 +214,30 @@ function loadModule({ storage = null, elements = {} } = {}) {
   vm.createContext(context);
   const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
   const heparinDefaults = sliceBetween('const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG', 'function initHeparinManagement');
-  vm.runInContext(`let hepDoseUnit = 300;\n${domHelpers}\n${heparinDefaults}\nthis.api = { saveInstitutionDefaults, readInstitutionDefaults, getHeparinInstitutionDefaultsConfig, setProtamineRatioSelection };`, context);
+  vm.runInContext(`let hepDoseUnit = 300;\n${domHelpers}\n${heparinDefaults}\nthis.api = { saveInstitutionDefaults, readInstitutionDefaults, getHeparinInstitutionDefaultsConfig, setProtamineRatioSelection,
+    applyHeparinInstitutionDefaults, applyHeparinSiteDefaults };`, context);
   const api = context.api;
 
   const blank = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
   assert.deepStrictEqual(Array.from(blank.invalidLabels), ['Protamine ratio must be 0.1–2 mg / 100 U'], 'A blank custom ratio is reported, not skipped.');
 
   elements['hep2-protamine-ratio-custom'].value = '0.75';
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(api.getHeparinInstitutionDefaultsConfig().readCurrentValues().values)), { heparinDoseUnitsPerKg: 300, protamineRatio: 0.75 });
+  const heparinValues = api.getHeparinInstitutionDefaultsConfig().readCurrentValues().values;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(heparinValues)), { heparinDoseUnitsPerKg: 300, protamineRatio: 0.75, protamineBasis: 'initial' },
+    'The protamine basis is collected; the custom UFH reference amount (a per-case value) is not.');
 
   api.setProtamineRatioSelection(1);
   assert.strictEqual(elements['hep2-protamine-ratio-mode'].value, '1.0');
   assert.deepStrictEqual(refreshed, ['hep2-protamine-ratio-mode'], 'The ratio summary is refreshed after a programmatic change.');
+
+  assert.strictEqual(api.saveInstitutionDefaults(heparinValues).ok, true);
+  assert(!/25000/.test(storage.raw('perfusiontools.institutionDefaults')), 'The custom UFH reference amount is never stored.');
+  elements['hep2-protamine-basis'].value = 'total';
+  api.applyHeparinInstitutionDefaults();
+  assert.strictEqual(elements['hep2-protamine-basis'].value, 'initial', 'The saved basis is applied.');
+  api.applyHeparinSiteDefaults();
+  assert.strictEqual(elements['hep2-protamine-basis'].value, 'total', 'Site reset returns to the first (markup default) basis.');
+  assert(refreshed.includes('hep2-protamine-basis'), 'The basis summary is refreshed after a programmatic change.');
 }
 
 // Wiring: each calculator page has one defaults container, and the pages apply saved values on load.

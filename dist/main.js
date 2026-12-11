@@ -2514,10 +2514,36 @@ function setProtamineRatioSelection(ratio) {
   refreshInstitutionDefaultSelectSummary(select);
 }
 
+// Shows the custom UFH field and the help text that match the selected protamine basis.
+function updateProtamineBasisUi() {
+  const basis = el('hep2-protamine-basis')?.value || 'total';
+  const customWrap = el('hep2-custom-ufh-wrap');
+  const help = el('hep2-protamine-basis-help');
+  if (customWrap) customWrap.classList.toggle('hidden', basis !== 'custom');
+  if (help) {
+    if (basis === 'initial') {
+      help.textContent = 'Uses the first systemic UFH bolus as the reference amount. This may reduce protamine exposure, but does not account for later additional UFH or measured residual heparin.';
+    } else if (basis === 'custom') {
+      help.textContent = 'Use when local protocol, heparin concentration monitoring, Hepcon/HMS, anti-Xa, or clinical assessment provides a preferred UFH reference amount.';
+    } else {
+      help.textContent = 'Uses total entered UFH exposure as the protamine reference. Simple and common, but may overestimate reversal needs when CPB duration is long.';
+    }
+  }
+}
+
+function setProtamineBasisSelection(basis) {
+  const select = el('hep2-protamine-basis');
+  if (!select || !select.options) return;
+  if (!Array.from(select.options).some(option => option.value === basis)) return;
+  select.value = basis;
+  refreshInstitutionDefaultSelectSummary(select);
+}
+
 function applyHeparinInstitutionDefaults() {
   const savedValues = readInstitutionDefaults().values;
   if (savedValues.heparinDoseUnitsPerKg !== undefined) hepDoseUnit = savedValues.heparinDoseUnitsPerKg;
   if (savedValues.protamineRatio !== undefined) setProtamineRatioSelection(savedValues.protamineRatio);
+  if (savedValues.protamineBasis !== undefined) setProtamineBasisSelection(savedValues.protamineBasis);
 }
 
 function applyHeparinSiteDefaults() {
@@ -2525,12 +2551,17 @@ function applyHeparinSiteDefaults() {
   const select = el('hep2-protamine-ratio-mode');
   const siteOption = select && select.options ? Array.from(select.options).find(option => option.defaultSelected) : null;
   setProtamineRatioSelection(siteOption ? parseFloat(siteOption.value) : 0.8);
+  const basisSelect = el('hep2-protamine-basis');
+  const siteBasisOption = basisSelect && basisSelect.options
+    ? Array.from(basisSelect.options).find(option => option.defaultSelected) || basisSelect.options[0]
+    : null;
+  if (siteBasisOption) setProtamineBasisSelection(siteBasisOption.value);
 }
 
 function getHeparinInstitutionDefaultsConfig() {
   return {
     containerId: 'hep2-institution-defaults',
-    keys: ['heparinDoseUnitsPerKg', 'protamineRatio'],
+    keys: ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis'],
     readCurrentValues: () => {
       const result = { values: {}, invalidLabels: [] };
       collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg', hepDoseUnit);
@@ -2540,11 +2571,13 @@ function getHeparinInstitutionDefaultsConfig() {
       // rather than silently keeping an older saved ratio.
       if (mode === 'custom' && String(ratioValue ?? '').trim() === '') result.invalidLabels.push(describeInstitutionDefaultRange('protamineRatio'));
       else collectInstitutionDefaultInput(result, 'protamineRatio', ratioValue);
+      collectInstitutionDefaultInput(result, 'protamineBasis', el('hep2-protamine-basis')?.value);
       return result;
     },
     applySiteDefaults: applyHeparinSiteDefaults,
     onChange: () => {
       setHepDoseButtons(hepDoseUnit);
+      updateProtamineBasisUi();
       updateHeparinUI();
     }
   };
@@ -2636,21 +2669,6 @@ function initHeparinManagement() {
   const toggleProtamineCustom = () => {
     const wrap = el('hep2-protamine-ratio-custom-wrap');
     if (wrap) wrap.classList.toggle('hidden', (el('hep2-protamine-ratio-mode')?.value || '') !== 'custom');
-  };
-  const updateProtamineBasisUi = () => {
-    const basis = el('hep2-protamine-basis')?.value || 'total';
-    const customWrap = el('hep2-custom-ufh-wrap');
-    const help = el('hep2-protamine-basis-help');
-    if (customWrap) customWrap.classList.toggle('hidden', basis !== 'custom');
-    if (help) {
-      if (basis === 'initial') {
-        help.textContent = 'Uses the first systemic UFH bolus as the reference amount. This may reduce protamine exposure, but does not account for later additional UFH or measured residual heparin.';
-      } else if (basis === 'custom') {
-        help.textContent = 'Use when local protocol, heparin concentration monitoring, Hepcon/HMS, anti-Xa, or clinical assessment provides a preferred UFH reference amount.';
-      } else {
-        help.textContent = 'Uses total entered UFH exposure as the protamine reference. Simple and common, but may overestimate reversal needs when CPB duration is long.';
-      }
-    }
   };
   ['hep2-protamine-ratio-mode', 'hep2-protamine-basis'].forEach(id => {
     const node = el(id);
@@ -2795,7 +2813,13 @@ const INSTITUTION_DEFAULT_FIELDS = {
   targetDo2i: { label: 'Target DO₂i', unit: 'mL/min/m²', min: 200, max: 600 },
   gdpBsaMethod: { label: 'BSA formula', options: ['Mosteller', 'DuBois', 'Haycock', 'Boyd'] },
   heparinDoseUnitsPerKg: { label: 'Heparin initial dose', unit: 'U/kg', options: [250, 300, 350, 400] },
-  protamineRatio: { label: 'Protamine ratio', unit: 'mg / 100 U', min: 0.1, max: 2 }
+  protamineRatio: { label: 'Protamine ratio', unit: 'mg / 100 U', min: 0.1, max: 2 },
+  // Only the basis is saved; a custom UFH reference amount is a per-case value and is never stored.
+  protamineBasis: {
+    label: 'Protamine calculation basis',
+    options: ['total', 'initial', 'custom'],
+    optionLabels: { total: 'Total UFH administered', initial: 'Initial systemic UFH bolus', custom: 'Custom UFH reference' }
+  }
 };
 const EBV_COEF_DEFAULT_KEYS = {
   adult_m: 'ebvCoefAdultMale',
@@ -2896,14 +2920,19 @@ function formatInstitutionDefault(key, value) {
   if (!field) return '';
   const unitText = !field.unit ? '' : (field.unit === '%' ? '%' : ` ${field.unit}`);
   // Show ratios as 1.0 / 0.85 rather than 1 / 0.85.
-  const valueText = key === 'protamineRatio' ? (Number.isInteger(value * 10) ? value.toFixed(1) : value.toFixed(2)) : value;
+  let valueText = value;
+  if (key === 'protamineRatio') valueText = Number.isInteger(value * 10) ? value.toFixed(1) : value.toFixed(2);
+  else if (field.optionLabels && field.optionLabels[value]) return `${field.label}: ${field.optionLabels[value]}`;
   return `${field.label} ${valueText}${unitText}`;
 }
 
 function describeInstitutionDefaultRange(key) {
   const field = INSTITUTION_DEFAULT_FIELDS[key];
   if (!field) return '';
-  if (field.options) return `${field.label} must be one of ${field.options.join(', ')}`;
+  if (field.options) {
+    const optionTexts = field.options.map(option => (field.optionLabels && field.optionLabels[option]) || option);
+    return `${field.label} must be one of ${optionTexts.join(', ')}`;
+  }
   return `${field.label} must be ${field.min}–${field.max} ${field.unit}`;
 }
 
