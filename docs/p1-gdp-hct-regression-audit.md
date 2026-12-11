@@ -1,0 +1,54 @@
+# P1 GDP / Predicted Hct regression audit — 2026-12-11
+
+## Scope and baseline
+
+Audited main `b94b8a70bcf75cae7bf0f38bede1d448942ea9c0`, including merged input-safety PR #234 and analytics/privacy PR #235. The remaining open PR #206 concerns sidebar category counts and is unrelated. This PR changes only GDP/Hct input parsing/validation, associated regression tests, this report, and generated main.js/service worker outputs. It does not merge or deploy production.
+
+Clinical formulas, EBV coefficients/patient types, default product assumptions, Q10, temperature/target limits, units, manufacturer datasets, HTML/CSS/layout, SEO and analytics/privacy gates remain unchanged. Source comparisons confirmed the entire Hct math block, shared CaO2/DO2i functions, and GDP Q10/computation block are unchanged.
+
+This is regression work on the model that is actually implemented on main. It is not a redesign of that model. There is no HF O/X toggle: on-pump RBC addition and HF/UF removal are independent inputs. The equivalent test conditions use removal 0 mL versus removal equal to the added product volume. Shipped product defaults remain 300 mL/unit and 60% Hct. The 250 mL / 66% fixture is an explicitly entered synthetic test product, not a new default. Pre-CPB prime and separately entered RBC product volumes remain additive under the existing documented model.
+
+## Confirmed defects and changes
+
+| Trigger | Baseline behavior | Fixed behavior |
+| --- | --- | --- |
+| GDP current flow -1 L/min, BSA 1.8, Hb 8, SaO2 100, PaO2 200 | Displays current DO2i -63 while status says No data; no visible flow warning | Current DO2i/difference/gauge cleared, field warning shown; valid 4.44 L/min selected-target planning remains available |
+| GDP required values are non-finite/native badInput, or derived arithmetic overflows | Non-finite numbers can reach result rendering | Clear invalid results and identify finite-number errors; preserve warning-only handling for finite out-of-range clinical entries from #234 |
+| Hct numeric input contains an incomplete exponent such as e | Native value is empty with validity.badInput=true; optional RBC units become zero or invalid EBV coefficient becomes the patient-type fallback | Preserve invalid state through the existing finite-number validators; show Check inputs and clear invalid result/alternative cards |
+| On-pump Net I/O contains only - | Treats incomplete text as 0 and displays Estimated result | Preserve typing but report invalid/incomplete input; no numerical result until corrected |
+| Target Hct contains native badInput | Treats it as an empty target | Report invalid target and clear alternative cards; keep an otherwise valid planned adjustment result |
+
+GDP negative-flow and Hct malformed-number/incomplete-sign defects were reproduced in a real browser on the baseline Cloudflare preview `516ed8bc`. Synthetic fixtures only. The new tests failed on the unmodified source before the fix (negative DO2i and Estimated result for malformed RBC units), then passed after the parsing/validation changes.
+
+Blank optional values still mean zero where the existing model specifies that behavior. Blank optional EBV coefficients still use the selected patient-type coefficient. Blank required priming values still require entry, while explicit prime 0 remains valid. Negative Net I/O remains a valid prior-removal input; negative planned additions/removals continue to use the existing validation rules. Scientific notation that is a complete finite number remains valid.
+
+## Regression coverage
+
+| Workflow | Checks and independent expectations | Status |
+| --- | --- | --- |
+| GDP automatic/manual BSA | All existing formula choices; manual override, cleared override, dimension changes, reset | VM pass; baseline browser smoke |
+| GDP valid unit example | BSA 1.8, Hb 8 g/dL, SaO2 100%, PaO2 200 mmHg, flow 4.5 L/min -> CaO2 11.34, current DO2i 284, selected target 280, difference +4, target flow 4.44 L/min | VM pass; baseline browser reproduced |
+| GDP Q10 separation | Current DO2i 261 / target 280 / difference -19 remains identical at 37 and 28 C; target flow 4.44, 28 C reference flow 2.19; presets/custom targets and temperature sweep preserved | VM pass |
+| GDP invalid/optional flow | Negative, zero, non-finite and native badInput clear current result; blank flow stays optional; corrected values restore output without changing target-flow estimate | New regressions pass |
+| GDP required values | Empty, zero, negative, native badInput, non-finite; valid finite values outside warning ranges still calculate; reset clears stale output | Existing and extended regressions pass |
+| Hct pre-CPB | Patient-type defaults/custom EBV coefficient; zero/blank prime distinction; RBC product validation and mass-balance oracles | Existing regressions pass |
+| Hct on-pump | Explicit 70 kg, 70 mL/kg, prime 1200, Net I/O 0, measured Hct 25%, one 250 mL unit at 66% -> current volume 6100; no removal -> final 6350, Hct 26.6%; removal 250 -> final 6100, Hct 27.7% | New independent workflow regressions pass |
+| Prior removal and mode changes | Net I/O -500 with product/removal 250 -> current/final 5600, Hct 27.9%; pre/on-pump mode roundtrip preserves entries/results | New regressions pass |
+| Target Hct alternatives | Alternatives derive from current state, do not add to planned adjustments; RBC-only/neutral-HF/UF-only retain existing math, equal/lower/impossible target rules | Existing and extended regressions pass |
+| Hct malformed numbers | Native badInput across required/optional pre/on-pump inputs, EBV coefficient fallback, incomplete Net I/O, invalid target, recovery to valid inputs | New regressions pass |
+| Invalid result clearing | No NaN/Infinity displayed; invalid planned volume hides stale results/cards; invalid alternative target leaves valid planned result usable | Existing and extended regressions pass |
+| Shared wiring/privacy | Existing input listeners, route/mode analytics readiness/deduplication, preview exclusion, Clarity clinical-route block | Full regression suite pass; no telemetry changes |
+| Mobile layout and interaction | Existing markup/styles preserved; patched browser narrow-width and keyboard checks | Pending patched-preview verification |
+
+## Validation
+
+- `npm run build`: passed; tracked dist/main.js and content-hashed dist/sw.js generated by the established build.
+- `npm test`: all 44 test commands passed, including the merged input-range warning suite.
+- `git diff --check`: passed.
+- No new dependency, framework, test runner, or package-script change.
+- Baseline browser reproductions are complete. Patched-preview browser verification is pending before final review readiness. Browser observations and VM assertions are distinguished above.
+- No GA4/Clarity dashboard settings or recordings were accessed or changed. P0's remaining vendor-side validation is separate from this P1 change.
+
+## Monitoring follow-up
+
+Priming instrumentation was already corrected in #235; no duplicate Priming change is made here. This audit does not explain historical month-to-month usage or claim a measured conversion/usability improvement. December 2026 is incomplete on the audit date. Compare full-month figures after month end, annotate the #234/#235 and P1 rollout dates if this PR is later released, and separate traffic/instrumentation changes from actual use. Monthly start/complete event ratios are not matched user-level conversion rates.

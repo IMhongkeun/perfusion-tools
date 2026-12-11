@@ -346,4 +346,66 @@ assert(
 assert(!updateBsaSource.includes("el('bsa-method').value"), 'unsafe direct BSA method access must not regress');
 assert(mainJs.includes('const hasGdpCalculator = hasGdpCalculatorDom();'), 'shared startup must use the GDP DOM capability guard');
 
+// Optional current flow is different from an invalid supplied flow. Target-flow
+// planning remains usable without a current flow, but negative/non-finite/native
+// badInput values must not produce a current DO2i or hide the input warning.
+for (const [value, badInput] of [['-1', false], ['0', false], ['1e309', false], ['', true]]) {
+  const elements = makeValidGdpElements();
+  const { api } = loadRuntime(elements);
+  api.updateGDP();
+  assert(elements['current-do2i'].innerHTML.startsWith('339 '));
+  elements.flow.value = value;
+  elements.flow.validity = { badInput };
+  api.updateGDP();
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—', `Invalid flow ${value} must clear current DO2i`);
+  assert.strictEqual(elements['gdp-target-difference'].innerHTML, '—');
+  assert.strictEqual(elements['gdp-status-text'].textContent, 'No data');
+  assert.strictEqual(elements['gdp-adequacy-bar'].style.width, '0%');
+  assert(elements['gdp-warning'].textContent.includes('Current flow'));
+  assert(!elements['gdp-warning'].classList.contains('hidden'));
+  assert(elements['required-flow'].innerHTML.startsWith('3.72 '), 'Valid target-flow planning is independent of invalid current flow.');
+  elements.flow.value = '';
+  elements.flow.validity.badInput = false;
+  api.updateGDP();
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—');
+  assert(elements['gdp-warning'].classList.contains('hidden'), 'An intentionally blank optional flow must not warn.');
+  elements.flow.value = '4.5';
+  api.updateGDP();
+  assert(elements['current-do2i'].innerHTML.startsWith('339 '), 'A corrected flow restores the current result.');
+}
+
+for (const id of ['bsa', 'hb', 'sao2', 'pao2']) {
+  for (const nativeBadInput of [false, true]) {
+    const elements = makeValidGdpElements();
+    const { api } = loadRuntime(elements);
+    api.updateGDP();
+    api.setManualOverride(true);
+    api.setLastChangedId(id);
+    elements[id].value = nativeBadInput ? '' : '1e309';
+    elements[id].validity = { badInput: nativeBadInput };
+    api.updateGDP();
+    for (const resultId of ['current-do2i', 'cao2-result', 'required-flow', 'temp-reference-flow']) {
+      assert.strictEqual(elements[resultId].innerHTML, '—', `${id} invalid input must clear ${resultId}`);
+    }
+    assert(elements['gdp-warning'].textContent.includes('finite'), `${id} should identify an invalid number, not a missing value.`);
+  }
+}
+{
+  const elements = makeValidGdpElements();
+  elements.hb.value = '1e308';
+  const { api } = loadRuntime(elements);
+  api.updateGDP();
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—', 'Finite input that overflows the derived estimate must not render Infinity.');
+  assert(elements['gdp-warning'].textContent.includes('finite'));
+}
+
+{
+  const elements = makeValidGdpElements();
+  elements.hb.value = '1e307';
+  const { api } = loadRuntime(elements);
+  api.updateGDP();
+  assert.strictEqual(elements['current-do2i'].innerHTML, '—');
+  assert(elements['gdp-warning'].textContent.includes('finite DO₂i'));
+}
+
 console.log('All GDP/BSA initialization regression tests passed.');

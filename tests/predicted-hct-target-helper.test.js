@@ -337,7 +337,7 @@ function run() {
   assert(mainJs.includes('function parseSignedNetIoValue(value)'), 'Runtime should parse signed Net I/O text safely');
   assert(mainJs.includes("trimmedValue === '' || trimmedValue === '-'"), 'Runtime should preserve temporary minus typing state');
   assert(mainJs.includes('function toggleOnPumpNetIoSign()'), 'Runtime should provide a sign toggle handler');
-  assert(mainJs.includes("return parseSignedNetIoValue(el('onpump_net_io_change')?.value) || 0;"), 'Runtime should read the signed Net I/O value directly');
+  assert(mainJs.includes('const parsedValue = parseSignedNetIoValue(rawValue);'), 'Runtime should validate the signed Net I/O value directly');
   assert(!mainJs.includes('onpump_net_io_direction'), 'Runtime should not use a Net I/O direction selector');
 
   console.log('All predicted Hct target helper tests passed.');

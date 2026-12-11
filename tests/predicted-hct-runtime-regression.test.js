@@ -627,6 +627,112 @@ function runStateTransitionTests(exports) {
   assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '30.0%');
 }
 
+function runMalformedDomInputTests() {
+  const preFields = ['wt_hct', 'pre_hct', 'prime', 'rbc_units', 'ebv_coef', 'rbc_unit_vol', 'rbc_hct'];
+  for (const id of preFields) {
+    const runtime = loadRuntime();
+    setValues(runtime, { hct_mode: 'pre', wt_hct: 70, pre_hct: 40, prime: 1200, rbc_units: 1 });
+    runtime.updateHct();
+    const input = runtime.elements[id];
+    const previousValue = input.value;
+    input.value = '';
+    input.validity = { badInput: true };
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements.pred_hct.innerHTML, '—', `${id}: native badInput must not become zero/default`);
+    assert.strictEqual(runtime.elements['hct-pre-result-status'].textContent, 'Check inputs');
+    assertNoInvalidTokens(runtime);
+    input.value = previousValue;
+    input.validity.badInput = false;
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements['hct-pre-result-status'].textContent, 'Estimated result');
+  }
+  for (const id of ['onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct',
+    'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed']) {
+    const runtime = loadRuntime();
+    setValues(runtime, { hct_mode: 'onpump', onpump_weight: 70, current_hct: 25, target_hct: 30 });
+    runtime.updateHct();
+    const input = runtime.elements[id];
+    const previousValue = input.value;
+    input.value = '';
+    input.validity = { badInput: true };
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—', `${id}: native badInput must not become zero/default`);
+    assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Check inputs');
+    assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+    assertNoInvalidTokens(runtime);
+    input.value = previousValue;
+    input.validity.badInput = false;
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Estimated result');
+  }
+  const runtime = loadRuntime();
+  setValues(runtime, { hct_mode: 'onpump', onpump_weight: 70, current_hct: 25, target_hct: 30 });
+  for (const invalidText of ['-', 'not-a-number']) {
+    runtime.elements.onpump_net_io_change.value = invalidText;
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—', 'Incomplete/invalid signed input must not be calculated as 0.');
+    assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Check inputs');
+    assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+  }
+  runtime.elements.onpump_net_io_change.value = '-500';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '5,500 mL');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '25.0%');
+  runtime.elements.onpump_net_io_change.value = '';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '6,000 mL', 'Blank optional net I/O retains the existing zero default.');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '25.0%');
+}
+
+function runRbcAndRemovalWorkflowTests() {
+  const runtime = loadRuntime();
+  // Explicit test-product inputs are not changes to the shipped 300 mL / 60% defaults.
+  setValues(runtime, { hct_mode: 'onpump', onpump_weight: 70, onpump_ebv_coef: 70,
+    onpump_prime: 1200, onpump_net_io_change: 0, current_hct: 25, onpump_fluids: 0,
+    onpump_rbc_units: 1, onpump_rbc_unit_vol: 250, onpump_rbc_hct: 66,
+    onpump_removed: 0, target_hct: 27 });
+  runtime.updateHct();
+  const expectedCells = 6100 * 0.25 + 250 * 0.66;
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '6,100 mL');
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '6,350 mL');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, `${(expectedCells / 6350 * 100).toFixed(1)}%`);
+  const initialTargets = ['target_rbc_only', 'target_rbc_neutral', 'target_hfuf_only']
+    .map(id => runtime.elements[id].innerHTML);
+  runtime.elements.onpump_removed.value = '250';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '6,100 mL');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, `${(expectedCells / 6100 * 100).toFixed(1)}%`);
+  assert.deepStrictEqual(['target_rbc_only', 'target_rbc_neutral', 'target_hfuf_only']
+    .map(id => runtime.elements[id].innerHTML), initialTargets,
+    'Target helper scenarios are alternatives from the current state, not additive to planned changes.');
+  runtime.elements.onpump_net_io_change.value = '-500';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '5,600 mL');
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '5,600 mL');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, `${((5600 * 0.25 + 165) / 5600 * 100).toFixed(1)}%`);
+  runtime.elements.onpump_removed.value = '5850';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—');
+  assert(runtime.elements.onpump_result_message.textContent.includes('Final volume'));
+  assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+  runtime.elements.onpump_removed.value = '250';
+  runtime.updateHct();
+  const beforeModeSwitch = runtime.elements.pred_hct_result.innerHTML;
+  runtime.setHctMode('pre');
+  runtime.setHctMode('onpump');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, beforeModeSwitch);
+  assert.strictEqual(runtime.elements.onpump_net_io_change.value, '-500');
+  assert.strictEqual(runtime.elements.onpump_removed.value, '250');
+  runtime.elements.target_hct.value = '';
+  runtime.elements.target_hct.validity = { badInput: true };
+  runtime.updateHct();
+  assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+  assert(runtime.elements['target-hct-message'].textContent.includes('finite'));
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, beforeModeSwitch,
+    'An invalid alternative target must not invalidate an otherwise valid planned adjustment.');
+  assertNoInvalidTokens(runtime);
+}
+
 function runRangeWarningTests() {
   const runtime = loadRuntime();
   const elements = runtime.elements;
@@ -788,6 +894,8 @@ function run() {
   runStateTransitionTests(exports);
   runResultStateDisplayTests();
   runRangeWarningTests();
+  runMalformedDomInputTests();
+  runRbcAndRemovalWorkflowTests();
   runParityTests();
   console.log('All predicted Hct runtime regression tests passed.');
 }

@@ -2890,21 +2890,43 @@ function updateGDP() {
 
   const warningEl = el('gdp-warning');
   const requiredFieldChecks = [
-    ['BSA', inputs.bsaVal, results.bsa],
-    ['Hemoglobin', inputs.hbVal, results.hb],
-    ['SaO₂', inputs.sao2Val, results.sao2],
-    ['PaO₂', inputs.pao2Val, results.pao2]
+    ['BSA', inputs.bsaVal, results.bsa, el('bsa')],
+    ['Hemoglobin', inputs.hbVal, results.hb, el('hb')],
+    ['SaO₂', inputs.sao2Val, results.sao2, el('sao2')],
+    ['PaO₂', inputs.pao2Val, results.pao2, el('pao2')]
   ];
   const isBlankInput = (rawValue) => String(rawValue ?? '').trim() === '';
-  const requiredMissing = requiredFieldChecks.filter(([, rawValue]) => isBlankInput(rawValue)).map(([label]) => label);
+  const requiredMissing = requiredFieldChecks
+    .filter(([, rawValue, , input]) => isBlankInput(rawValue) && !input?.validity?.badInput)
+    .map(([label]) => label);
+  const invalidNumberFields = requiredFieldChecks
+    .filter(([, rawValue, parsedValue, input]) => input?.validity?.badInput ||
+      (!isBlankInput(rawValue) && !Number.isFinite(parsedValue)))
+    .map(([label]) => label);
   // A typed 0 (or negative) is not blank, so name it explicitly instead of leaving the missing list empty.
   const nonPositiveFields = requiredFieldChecks
-    .filter(([, rawValue, parsedValue]) => !isBlankInput(rawValue) && !(parsedValue > 0))
+    .filter(([, rawValue, parsedValue, input]) => !input?.validity?.badInput &&
+      !isBlankInput(rawValue) && Number.isFinite(parsedValue) && !(parsedValue > 0))
     .map(([label]) => label);
   if (!targetDO2i) requiredMissing.push('Target DO₂i');
   const requiredMessages = [];
   if (requiredMissing.length) requiredMessages.push(`Enter required fields: ${requiredMissing.join(', ')}.`);
   if (nonPositiveFields.length) requiredMessages.push(`${nonPositiveFields.join(', ')} must be greater than 0.`);
+  if (invalidNumberFields.length) requiredMessages.push(`${invalidNumberFields.join(', ')} must be finite numbers.`);
+  if (!requiredMessages.length && (!Number.isFinite(results.cao2) || !Number.isFinite(results.requiredFlow))) {
+    requiredMessages.push('Inputs are too large to calculate a finite result. Check the entered values.');
+  }
+  // Blank current flow is optional. A supplied invalid flow must not be shown as
+  // a negative/non-finite DO2i, while valid target-flow planning remains usable.
+  const flowInput = el('flow');
+  const flowHasInput = !isBlankInput(inputs.flowVal) || flowInput?.validity?.badInput;
+  const hasValidFlowInput = flowHasInput && !flowInput?.validity?.badInput &&
+    Number.isFinite(results.flow) && results.flow > 0;
+  const hasValidCurrentFlow = hasValidFlowInput && Number.isFinite(results.currentDO2i);
+  const flowValidationMessage = flowHasInput && !hasValidFlowInput
+    ? 'Current flow must be a finite number greater than 0.'
+    : hasValidFlowInput && !hasValidCurrentFlow
+      ? 'Current flow and oxygen-content inputs must produce a finite DO₂i. Check the entered values.' : '';
 
   const statusText = el('gdp-status-text');
   const statusDetail = el('gdp-status-detail');
@@ -2938,7 +2960,11 @@ function updateGDP() {
     return;
   }
 
-  if (warningEl) warningEl.classList.add('hidden');
+  if (warningEl) {
+    warningEl.textContent = flowValidationMessage;
+    if (flowValidationMessage) warningEl.classList.remove('hidden');
+    else warningEl.classList.add('hidden');
+  }
 
   updateGdpTemperatureDisplay(results.temperatureC, results.vo2Fraction);
   setText('cao2-result', results.cao2 ? `${results.cao2.toFixed(2)} <span class="text-xs font-medium text-slate-300">mL O₂/dL</span>` : '—');
@@ -2948,7 +2974,7 @@ function updateGDP() {
   setText('normothermia-do2-floor', results.baseTarget ? `${Math.round(results.baseTarget)} mL/min/m²` : '—');
   setText('corrected-flow-table', results.tempAdjustedReferenceFlow ? `${results.tempAdjustedReferenceFlow.toFixed(2)} L/min` : '—');
   setText('corrected-do2-floor', results.tempAdjustedDo2Reference ? `${Math.round(results.tempAdjustedDo2Reference)} mL/min/m²` : '—');
-  setText('current-do2i', results.currentDO2i ? `${Math.round(results.currentDO2i)} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>` : '—');
+  setText('current-do2i', hasValidCurrentFlow && results.currentDO2i > 0 ? `${Math.round(results.currentDO2i)} <span class="text-xs font-medium text-slate-300">mL/min/m²</span>` : '—');
 
   let statusLabel = 'No data';
   let detail = 'Enter current pump flow to evaluate DO₂i.';
@@ -2958,7 +2984,7 @@ function updateGDP() {
   const lowerTarget = results.recommendedMin;
   const upperTarget = results.recommendedMax;
 
-  if (results.currentDO2i > 0) {
+  if (hasValidCurrentFlow && results.currentDO2i > 0) {
     // Compare the displayed integers so the difference agrees with the visible values.
     const displayedDifference = Math.round(results.currentDO2i) - Math.round(results.baseTarget);
     const comparisonLabel = displayedDifference < 0 ? 'Below selected target'
@@ -3052,18 +3078,29 @@ function toggleOnPumpNetIoSign() {
 }
 
 function getOnPumpNetIoChange() {
-  return parseSignedNetIoValue(el('onpump_net_io_change')?.value) || 0;
+  const rawValue = String(el('onpump_net_io_change')?.value ?? '').trim();
+  if (rawValue === '') return 0;
+  const parsedValue = parseSignedNetIoValue(rawValue);
+  return parsedValue === null ? NaN : parsedValue;
 }
 
 function readOptionalNumericInputValue(id) {
   const node = el(id);
   if (!node) return undefined;
+  // Native number inputs expose incomplete exponents/signs as value='' with
+  // badInput=true. They must not become an optional zero or EBV fallback.
+  if (node.validity?.badInput) return NaN;
   const rawValue = String(node.value ?? '').trim();
   if (rawValue === '') return undefined;
   const parsedValue = Number(rawValue);
   return Number.isFinite(parsedValue) ? parsedValue : NaN;
 }
 
+
+function readHctNumericInputValue(id) {
+  const value = readOptionalNumericInputValue(id);
+  return value === undefined ? 0 : value;
+}
 
 function clearTargetHctOutputs(message = 'Enter a target Hct to compare adjustment scenarios.') {
   const messageEl = el('target-hct-message');
@@ -3150,17 +3187,17 @@ function updateHct() {
   if (isOnPumpMode) {
     const r = computeOnPumpHctAdjustment({
       patientType: el('onpump_pttype')?.value,
-      weightKg: num('onpump_weight'),
+      weightKg: readHctNumericInputValue('onpump_weight'),
       ebvCoefValue: readOptionalNumericInputValue('onpump_ebv_coef'),
       // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
       primeVolume: readOptionalNumericInputValue('onpump_prime'),
-      currentHct: num('current_hct'),
+      currentHct: readHctNumericInputValue('current_hct'),
       netIoChange: getOnPumpNetIoChange(),
-      addedCrystalloid: num('onpump_fluids'),
-      rbcUnits: num('onpump_rbc_units'),
-      rbcUnitVol: num('onpump_rbc_unit_vol'),
-      rbcUnitHct: num('onpump_rbc_hct'),
-      ultrafiltrationRemoved: num('onpump_removed')
+      addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
+      rbcUnits: readHctNumericInputValue('onpump_rbc_units'),
+      rbcUnitVol: readHctNumericInputValue('onpump_rbc_unit_vol'),
+      rbcUnitHct: readHctNumericInputValue('onpump_rbc_hct'),
+      ultrafiltrationRemoved: readHctNumericInputValue('onpump_removed')
     });
     if (leftLabelEl) leftLabelEl.textContent = 'Current Vol';
     if (rightLabelEl) rightLabelEl.textContent = 'Final Vol';
@@ -3186,7 +3223,7 @@ function updateHct() {
       resultMessageEl.classList.toggle('hidden', !r.validationMessage);
     }
     if (resultValuesEl) resultValuesEl.classList.toggle('hidden', !!r.validationMessage);
-    setText('current_hct_result', r.validationMessage ? '—' : formatFiniteHct(num('current_hct')));
+    setText('current_hct_result', r.validationMessage ? '—' : formatFiniteHct(readHctNumericInputValue('current_hct')));
     setText('pred_hct_result', r.predictedHct === null ? '—' : formatFiniteHct(r.predictedHct));
     setText('hct_change', r.hctChange === null ? '' : `(${r.hctChange >= 0 ? '+' : ''}${r.hctChange.toFixed(1)} pt)`);
     setText('current_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.currentTotalVolume)} mL`);
@@ -3198,15 +3235,15 @@ function updateHct() {
   const pttype = el('pttype').value;
   const payload = {
     pttype,
-    weight: num('wt_hct'),
-    pre: num('pre_hct'),
+    weight: readHctNumericInputValue('wt_hct'),
+    pre: readHctNumericInputValue('pre_hct'),
     // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
     prime: readOptionalNumericInputValue('prime'),
     fluids: 0,
     removed: 0,
-    rbcUnits: num('rbc_units'),
-    rbcUnitVol: num('rbc_unit_vol'),
-    rbcHct: num('rbc_hct'),
+    rbcUnits: readHctNumericInputValue('rbc_units'),
+    rbcUnitVol: readHctNumericInputValue('rbc_unit_vol'),
+    rbcHct: readHctNumericInputValue('rbc_hct'),
     ebvCoefValue: readOptionalNumericInputValue('ebv_coef')
   };
   const r = computePredictedHct(payload);
@@ -3271,7 +3308,7 @@ function updateTargetHctHelper(onPumpResult) {
   const dilutionCardEl = el('target-dilution-card');
   if (!messageEl || !cardsEl) return;
 
-  const targetHct = num('target_hct');
+  const targetHct = readHctNumericInputValue('target_hct');
   if (onPumpResult.invalidInput || onPumpResult.invalidCurrentVolume || onPumpResult.invalidFinalVolume) {
     const targetMessage = onPumpResult.invalidInput
       ? onPumpResult.validationMessage
