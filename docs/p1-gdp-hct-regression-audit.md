@@ -26,19 +26,19 @@ Blank optional values still mean zero where the existing model specifies that be
 
 | Workflow | Checks and independent expectations | Status |
 | --- | --- | --- |
-| GDP automatic/manual BSA | All existing formula choices; manual override, cleared override, dimension changes, reset | VM pass; baseline browser smoke |
-| GDP valid unit example | BSA 1.8, Hb 8 g/dL, SaO2 100%, PaO2 200 mmHg, flow 4.5 L/min -> CaO2 11.34, current DO2i 284, selected target 280, difference +4, target flow 4.44 L/min | VM pass; baseline browser reproduced |
-| GDP Q10 separation | Current DO2i 261 / target 280 / difference -19 remains identical at 37 and 28 C; target flow 4.44, 28 C reference flow 2.19; presets/custom targets and temperature sweep preserved | VM pass |
-| GDP invalid/optional flow | Negative, zero, non-finite and native badInput clear current result; blank flow stays optional; corrected values restore output without changing target-flow estimate | New regressions pass |
-| GDP required values | Empty, zero, negative, native badInput, non-finite; valid finite values outside warning ranges still calculate; reset clears stale output | Existing and extended regressions pass |
-| Hct pre-CPB | Patient-type defaults/custom EBV coefficient; zero/blank prime distinction; RBC product validation and mass-balance oracles | Existing regressions pass |
+| GDP automatic/manual BSA | All existing formula choices; manual override, cleared override, dimension changes, reset | VM pass; desktop initialization checked |
+| GDP valid unit example | BSA 1.8, Hb 8 g/dL, SaO2 100%, PaO2 200 mmHg, flow 4.5 L/min -> CaO2 11.34, current DO2i 284, selected target 280, difference +4, target flow 4.44 L/min | VM pass; patched desktop browser pass |
+| GDP Q10 separation | Current DO2i 261 / target 280 / difference -19 remains identical at 37 and 28 C; target flow 4.44, 28 C reference flow 2.19; presets/custom targets and temperature sweep preserved | VM pass; patched desktop 28 C case pass |
+| GDP invalid/optional flow | Negative, zero, non-finite and native badInput clear current result; blank flow stays optional; corrected values restore output without changing target-flow estimate | New regressions and patched desktop browser pass |
+| GDP required values | Empty, zero, negative, native badInput, non-finite; valid finite values outside warning ranges still calculate; reset clears stale output | Existing and extended regressions pass; representative patched desktop workflows pass |
+| Hct pre-CPB | Patient-type defaults/custom EBV coefficient; zero/blank prime distinction; RBC product validation and mass-balance oracles | Existing regressions and patched desktop browser pass |
 | Hct on-pump | Explicit 70 kg, 70 mL/kg, prime 1200, Net I/O 0, measured Hct 25%, one 250 mL unit at 66% -> current volume 6100; no removal -> final 6350, Hct 26.6%; removal 250 -> final 6100, Hct 27.7% | New independent workflow regressions pass |
-| Prior removal and mode changes | Net I/O -500 with product/removal 250 -> current/final 5600, Hct 27.9%; pre/on-pump mode roundtrip preserves entries/results | New regressions pass |
-| Target Hct alternatives | Alternatives derive from current state, do not add to planned adjustments; RBC-only/neutral-HF/UF-only retain existing math, equal/lower/impossible target rules | Existing and extended regressions pass |
-| Hct malformed numbers | Native badInput across required/optional pre/on-pump inputs, EBV coefficient fallback, incomplete Net I/O, invalid target, recovery to valid inputs | New regressions pass |
-| Invalid result clearing | No NaN/Infinity displayed; invalid planned volume hides stale results/cards; invalid alternative target leaves valid planned result usable | Existing and extended regressions pass |
-| Shared wiring/privacy | Existing input listeners, route/mode analytics readiness/deduplication, preview exclusion, Clarity clinical-route block | Full regression suite pass; no telemetry changes |
-| Mobile layout and interaction | Existing markup/styles preserved; patched browser narrow-width and keyboard checks | Pending patched-preview verification |
+| Prior removal and mode changes | Net I/O -500 with product/removal 250 -> current/final 5600, Hct 27.9%; pre/on-pump mode roundtrip preserves entries/results | New regressions and patched desktop browser pass |
+| Target Hct alternatives | Alternatives derive from current state, do not add to planned adjustments; RBC-only/neutral-HF/UF-only retain existing math, equal/lower/impossible target rules | Existing and extended regressions pass; representative patched desktop workflows pass |
+| Hct malformed numbers | Native badInput across required/optional pre/on-pump inputs, EBV coefficient fallback, incomplete Net I/O, invalid target, recovery to valid inputs | New regressions and patched desktop browser pass |
+| Invalid result clearing | No NaN/Infinity displayed; invalid planned volume hides stale results/cards; invalid alternative target leaves valid planned result usable | Existing and extended regressions pass; representative patched desktop workflows pass |
+| Shared wiring/privacy | Existing input listeners, route/mode analytics readiness/deduplication, preview exclusion, Clarity clinical-route block | Full regression suite pass; patched browser shows no analytics vendor scripts on preview |
+| Mobile layout and interaction | Existing markup/styles and mobile-related tests preserved | Automated tests pass; physical mobile/touch/virtual-keyboard verification not performed |
 
 ## Validation
 
@@ -46,7 +46,8 @@ Blank optional values still mean zero where the existing model specifies that be
 - `npm test`: all 44 test commands passed, including the merged input-range warning suite.
 - `git diff --check`: passed.
 - No new dependency, framework, test runner, or package-script change.
-- Baseline browser reproductions are complete. Patched-preview browser verification is pending before final review readiness. Browser observations and VM assertions are distinguished above.
+- Baseline and patched desktop browser verification are complete. Tested the exact patched preview `https://ef76cc26.perfusion-tools.pages.dev` at commit `9ffb2652b0e2fc158e9b52e49e04de92565bb7cb`. Verified native malformed inputs, GDP negative/blank flow and recovery, 28 C reference separation, reset, pre-CPB blank/zero prime, RBC/HF volume comparisons, incomplete/negative Net I/O, invalid alternative target, and pre/on-pump mode roundtrip. Source body masking remained true and no GA4/Clarity vendor scripts were inserted on preview.
+- The supported browser surface provided a 1357 CSS-pixel desktop viewport. A browser zoom shortcut did not change it; no unsupported viewport/emulation API was substituted. Existing mobile layout/navigation tests pass and no HTML/CSS was changed, but narrow-viewport, physical-device touch and virtual-keyboard behavior remain manual follow-up checks. Do not report desktop verification as a mobile-device pass.
 - No GA4/Clarity dashboard settings or recordings were accessed or changed. P0's remaining vendor-side validation is separate from this P1 change.
 
 ## Monitoring follow-up
