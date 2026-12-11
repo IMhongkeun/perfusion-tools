@@ -717,6 +717,10 @@ assert(livaNovaProductPageEntries.every(entry => entry.sourcePage === undefined)
 assert(!pressureDropData.some(entry => (entry.sourceUrl || '').includes('website-files.com')), 'No dataset links the Webflow catalogue copy.');
 const unlinkedCodes = pressureDropData.filter(entry => !entry.sourceUrl).map(entry => entry.cannulaOrderCode).sort();
 assert.deepStrictEqual(unlinkedCodes, ['RV-41012', 'RV-41016', 'RV-41038', 'V900-02'], 'Only codes without a verified product page stay unlinked.');
+// Those four are still sold, but the manufacturer no longer publishes the chart they were digitized from.
+assert(pressureDropData.filter(entry => !entry.sourceUrl).every(entry => entry.sourceAvailability === 'withdrawn'));
+assert(pressureDropData.every(entry => entry.sourceAvailability === undefined || (entry.sourceAvailability === 'withdrawn' && !entry.sourceUrl)),
+  'sourceAvailability is only used for unlinked datasets.');
 assert(
   !/<meta\s+name=["'](?:robots|googlebot)["'][^>]*noindex/i.test(pressureDropPageHtml),
   'Cannula pressure-drop page should not include robots/googlebot noindex metadata.'
@@ -2740,6 +2744,9 @@ assert.strictEqual(avalonSourceLinks.length, 2);
 assert(avalonSourceLinks.every(link => link.href.endsWith('.pdf#page=2') && link.textContent === 'Open manufacturer PDF'));
 const noLinkReference = targetRuntime.createPressureDropTargetReference([{ ...avalon13, sourceUrl: '', sourcePage: 2 }], 0.5);
 assert(noLinkReference.textContent.includes('public PDF link has not been added yet'), 'Missing links still show the note.');
+const withdrawnReference = targetRuntime.createPressureDropTargetReference([{ ...avalon13, sourceUrl: '', sourceAvailability: 'withdrawn' }], 0.5);
+assert(withdrawnReference.textContent.includes('No longer publicly available from the manufacturer.'));
+assert(!withdrawnReference.textContent.includes('has not been added yet'), 'Withdrawn sources are not described as a pending link.');
 assert(!noLinkReference.textContent.includes('Chart on page'), 'A page number without a link is not shown.');
 assert(targetReference.textContent.includes('At target flow: 0.5 L/min'));
 assert(targetReference.textContent.includes('not measured circuit pressures'));

@@ -30,7 +30,7 @@ Notes:
 
 - The Medtronic `sourceLabel` text still cites 2020 catalogue page numbers (for example MC2 "p. 39"); the `sourcePage` anchors follow the current PDF at the linked URL.
 - The site owner recalls that the LivaNova curves were digitized from the livanova.com product-page performance charts, so datasets link the product page for their order code. The 2024 catalogue charts (18–36 Fr for the lighthouse tip) were used only to cross-check the stored curves.
-- RV-41012, RV-41016, RV-41038 (lighthouse tip) and V900-02 (bullet tip with suture ring, 32 Fr) have no product page that could be verified on livanova.com, so they stay unlinked.
+- RV-41012, RV-41016, RV-41038 (lighthouse tip) and V900-02 (bullet tip with suture ring, 32 Fr) are listed in LivaNova safety information and older catalogues, but their product pages no longer open on livanova.com and they are not in the 2024 catalogue. The datasets are kept (the product is still in use) and marked `sourceAvailability: "withdrawn"`; the site says the source is no longer publicly available and points to the current IFU or the manufacturer.
 - The Medtronic NextGen portfolio brochure (3 datasets) was not supplied, so it has no page anchor.
 
 ## Still open
@@ -43,7 +43,7 @@ Notes:
 | LivaNova | LivaNova Adult Cannulae - Minimally Invasive Cardiac Surgery Cannulae brochure | 2 | replantmed.hu |
 | LivaNova | LivaNova Aortic Arch Cannulae brochure | 9 | d2wzb2yxq0vcns.cloudfront.net |
 
-### No public link
+### No public link (`sourceAvailability: "withdrawn"`)
 
 | Manufacturer | Product | Size | Order code |
 |---|---|---|---|

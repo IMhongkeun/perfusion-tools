@@ -6581,7 +6581,15 @@ function getPressureDropSourceNode(entry, compact = false, options = {}) {
     sourceWrap.appendChild(source);
   }
 
-  if (!hasPublicSourceUrl && options.showMissingPublicLinkNote) {
+  // sourceAvailability "withdrawn": the manufacturer no longer publishes the page/chart the curve was digitized
+  // from, but the product is still sold somewhere. Say so instead of implying a link is merely pending.
+  const isSourceWithdrawn = entry.sourceAvailability === 'withdrawn';
+  if (!hasPublicSourceUrl && isSourceWithdrawn) {
+    const withdrawn = document.createElement('div');
+    withdrawn.className = 'text-[11px] leading-relaxed text-amber-700 dark:text-amber-300';
+    withdrawn.textContent = 'No longer publicly available from the manufacturer. The curve was digitized earlier from the manufacturer\'s published chart; check the current IFU or ask the manufacturer.';
+    sourceWrap.appendChild(withdrawn);
+  } else if (!hasPublicSourceUrl && options.showMissingPublicLinkNote) {
     const helper = document.createElement('div');
     helper.className = 'text-[11px] leading-relaxed text-slate-400 dark:text-slate-500';
     helper.textContent = 'Manufacturer source label is recorded; public PDF link has not been added yet.';
