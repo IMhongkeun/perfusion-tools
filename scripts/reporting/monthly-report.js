@@ -302,10 +302,16 @@ function canonicalDestination(destination) {
   while (!fs.existsSync(existing)) { suffix.unshift(path.basename(existing)); const parent = path.dirname(existing); if (parent === existing) fail('OUTPUT_PATH'); existing = parent; }
   return path.join(fs.realpathSync(existing), ...suffix);
 }
-function writeReport(report, directory) {
+function checkOutputDirectory(directory) {
   const target = canonicalDestination(directory);
   const relative = path.relative(fs.realpathSync(repositoryRoot), target);
   if (!relative || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))) fail('OUTPUT_INSIDE_REPOSITORY');
+  if (fs.existsSync(target)) fail('OUTPUT_EXISTS');
+  if (!fs.statSync(path.dirname(target)).isDirectory()) fail('OUTPUT_PARENT');
+  return target;
+}
+function writeReport(report, directory) {
+  const target = checkOutputDirectory(directory);
   // A new exclusive directory prevents replacement, mixing months or following output symlinks.
   fs.mkdirSync(target, { mode: 0o700 });
   fs.writeFileSync(path.join(target, 'report.html'), renderHtml(report), { flag: 'wx', mode: 0o600 });
@@ -331,4 +337,4 @@ if (require.main === module) {
   try { runCli(process.argv.slice(2)); }
   catch (error) { process.stderr.write(`${error instanceof ReportError ? error.message : '보고서 처리 실패 [IO]'}\n`); process.exitCode = 1; }
 }
-module.exports = { validateInput, parseInput, buildReport, renderHtml, renderCsv, writeReport, monthRange, previousMonth, ReportError };
+module.exports = { validateInput, parseInput, buildReport, renderHtml, renderCsv, writeReport, checkOutputDirectory, monthRange, previousMonth, ReportError };

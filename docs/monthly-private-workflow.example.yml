@@ -1,0 +1,40 @@
+# TEMPLATE ONLY: install in a separate PRIVATE operations repository after
+# read-only authentication and a successful full-month manual run are verified.
+name: Private PerfusionTools monthly report
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 5 * *' # 5th, 09:00 Asia/Seoul (00:00 UTC); execution may be delayed
+permissions:
+  contents: read
+jobs:
+  report:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: IMhongkeun/perfusion-tools
+          ref: REPLACE_WITH_REVIEWED_COMMIT_SHA
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare private output parent
+        run: mkdir -m 700 "$RUNNER_TEMP/perfusion-monthly"
+      - name: Collect closed calendar months
+        id: collect
+        env:
+          GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
+          GSC_SITE_URL: ${{ vars.GSC_SITE_URL }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
+        run: node scripts/reporting/google-monthly.js --out-root "$RUNNER_TEMP/perfusion-monthly"
+      - name: Keep aggregates in this private repository only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-monthly-report
+          path: ${{ runner.temp }}/perfusion-monthly/
+          if-no-files-found: ignore
+          retention-days: 14
