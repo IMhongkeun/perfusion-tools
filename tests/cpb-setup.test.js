@@ -1,0 +1,126 @@
+'use strict';
+
+// CPB Setup prototype (steps 1–3): page wiring and the plan calculations, which must reuse
+// the site's existing formulas rather than new ones.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const mainJs = read('main.js');
+const html = read('cpb-setup/index.html');
+
+// Returns the source of a top-level `function name(` or `const name =` block, by brace matching.
+function extract(name) {
+  const starts = [`function ${name}(`, `const ${name} =`];
+  const start = starts.map((marker) => mainJs.indexOf(`\n${marker}`)).filter((index) => index >= 0)[0];
+  assert(start !== undefined, `Missing ${name} in main.js`);
+  // Skip a function's parameter list (it may hold default objects or destructuring) before finding the body.
+  let open = mainJs.indexOf('{', start);
+  if (mainJs.startsWith('\nfunction', start)) {
+    let parens = 0;
+    let i = mainJs.indexOf('(', start);
+    for (; i < mainJs.length; i += 1) {
+      if (mainJs[i] === '(') parens += 1;
+      if (mainJs[i] === ')') parens -= 1;
+      if (parens === 0) break;
+    }
+    open = mainJs.indexOf('{', i);
+  }
+  let depth = 0;
+  for (let i = open; i < mainJs.length; i += 1) {
+    if (mainJs[i] === '{') depth += 1;
+    if (mainJs[i] === '}') depth -= 1;
+    if (depth === 0) {
+      const end = mainJs[i + 1] === ';' ? i + 2 : i + 1;
+      return mainJs.slice(start, end);
+    }
+  }
+  throw new Error(`Unbalanced braces for ${name}`);
+}
+
+// --- Page: a noindex prototype that is not linked from navigation or the sitemap yet ---
+assert(html.includes('<meta name="robots" content="noindex, nofollow" />'), 'Prototype must be noindex');
+assert(html.includes('<link rel="canonical" href="https://perfusiontools.com/cpb-setup/" />'));
+assert(!require('../sitemap-paths').includes('/cpb-setup/'), 'Prototype stays out of the sitemap');
+assert(!/id="(side|mob|nav)-cpb-setup"/.test(html) && !mainJs.includes("'/cpb-setup/', label"), 'Prototype is not in the navigation');
+assert(!html.includes('aria-current'), 'No other page is marked current on the prototype');
+assert(read('scripts/build.js').includes("'cpb-setup'"), 'Build copies the page');
+assert.strictEqual(read('dist/cpb-setup/index.html'), html, 'dist copy is in sync');
+assert(mainJs.includes("else if (path.includes('cpb-setup')) { key = 'cpb-setup'; }"), 'Router does not fall back to Home');
+assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"));
+
+// Every element the page script looks up exists exactly once in the page.
+const initSource = extract('initCpbSetupPage');
+const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]));
+assert(ids.size > 30, 'Expected the page script to reference its elements');
+for (const id of ids) {
+  assert.strictEqual(html.split(`id="${id}"`).length - 1, 1, `#${id} must exist once in cpb-setup/index.html`);
+}
+for (const step of ['patient', 'hct', 'flow']) {
+  assert(html.includes(`data-cs-toggle="${step}"`) && html.includes(`id="cs-body-${step}"`), `Step ${step} has a header and a body`);
+}
+// Steppers point at live inputs that exist.
+for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(match[1]) || html.includes(`id="${match[1]}"`));
+
+// Privacy: the page never writes patient values; the only write is the RBC unit default.
+assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');
+assert.strictEqual((initSource.match(/saveInstitutionDefaults\(/g) || []).length, 1);
+assert(initSource.includes('saveInstitutionDefaults({ rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct })'));
+assert(!/gtag|clarity/.test(initSource), 'No analytics calls with clinical values');
+
+// --- Calculations reuse the site's formulas ---
+const context = { Math, Number, console };
+vm.createContext(context);
+vm.runInContext([
+  'clamp', 'isFiniteNumber', 'BSA', 'computeBSA', 'calcCaO2', 'calcDO2i', 'calcRequiredFlowLmin', 'PATIENT_TYPE_COEFS', 'ebvCoef',
+  'createHctErrorResult', 'firstValidationMessage', 'validateHctPositiveNumber', 'validateHctNonNegativeNumber',
+  'validateHctFiniteNumber', 'validateHctPercent', 'calculatePreCpbHct', 'computeOnPumpHctAdjustment',
+  'CPB_SETUP_HCT_TO_HB_DIVISOR', 'computeCpbSetupPlan', 'computeCpbSetupLiveDo2'
+].map((name) => (name === 'CPB_SETUP_HCT_TO_HB_DIVISOR' ? 'const CPB_SETUP_HCT_TO_HB_DIVISOR = 3;' : extract(name))).join('\n')
+  + '\nthis.api = { computeCpbSetupPlan, computeCpbSetupLiveDo2, computeOnPumpHctAdjustment };', context);
+assert(mainJs.includes('const CPB_SETUP_HCT_TO_HB_DIVISOR = 3;'), 'Hb ≈ Hct ÷ 3');
+const { computeCpbSetupPlan, computeCpbSetupLiveDo2 } = context.api;
+const close = (actual, expected, digits, label) => assert(Math.abs(actual - expected) < Math.pow(10, -digits), `${label}: ${actual} vs ${expected}`);
+
+const base = {
+  patientType: 'adult_m', heightCm: 170, weightKg: 72, bsaMethod: 'Mosteller', preCpbHct: 38, primeVolumeMl: 1200,
+  ebvCoefValue: 70, primeRbcUnits: 0, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, targetDo2i: 280, sao2: 100, pao2: 250
+};
+const plan = computeCpbSetupPlan(base);
+const bsa = Math.sqrt(170 * 72 / 3600); // Mosteller
+const hct = 38 * 5040 / (5040 + 1200); // EBV 72 kg × 70 mL/kg = 5040 mL
+const hb = hct / 3;
+const cao2 = 1.34 * hb * 1 + 0.0031 * 250;
+close(plan.bsa, bsa, 6, 'BSA');
+close(plan.bmi, 72 / (1.7 * 1.7), 6, 'BMI');
+close(plan.ebvMl, 5040, 6, 'EBV');
+close(plan.hct, hct, 6, 'Predicted Hct');
+close(plan.hb, hb, 6, 'Hb');
+close(plan.plannedFlow, 280 * bsa / (cao2 * 10), 6, 'Planned flow');
+assert.strictEqual(plan.hct.toFixed(1), '30.7');
+assert.strictEqual(plan.plannedFlow.toFixed(2), '3.56');
+
+// The BSA formula and RBC in the prime follow the inputs.
+close(computeCpbSetupPlan({ ...base, bsaMethod: 'DuBois' }).bsa, 0.007184 * Math.pow(170, 0.725) * Math.pow(72, 0.425), 6, 'DuBois');
+const withRbc = computeCpbSetupPlan({ ...base, primeRbcUnits: 1, rbcUnitVolumeMl: 280, rbcUnitHctPercent: 55 });
+close(withRbc.hct, (5040 * 0.38 + 280 * 0.55) / (5040 + 1200 + 280) * 100, 6, 'Hct with one RBC unit in the prime');
+
+// Missing inputs give no numbers rather than zeros.
+const empty = computeCpbSetupPlan({ ...base, heightCm: null, preCpbHct: null });
+assert.strictEqual(empty.bsa, null);
+assert.strictEqual(empty.hct, null);
+assert.strictEqual(empty.plannedFlow, null);
+assert.strictEqual(computeCpbSetupPlan({ ...base, targetDo2i: null }).plannedFlow, null);
+
+// Live check: DO2i from flow, Hb and PaO2 with the GDP formula; flow needed for the target at that Hb.
+const live = computeCpbSetupLiveDo2({ flowLmin: 3.6, hb: 10.2, sao2: 100, pao2: 200, bsa, targetDo2i: 280 });
+const liveCao2 = 1.34 * 10.2 + 0.0031 * 200;
+close(live.do2i, (3.6 / bsa) * liveCao2 * 10, 6, 'Live DO2i');
+close(live.flowForTarget, 280 * bsa / (liveCao2 * 10), 6, 'Flow for target');
+assert.strictEqual(live.atTarget, live.do2i >= 280);
+assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 0, hb: 10, sao2: 100, pao2: 200, bsa, targetDo2i: 280 }), null);
+
+console.log('CPB setup tests passed.');
