@@ -66,7 +66,7 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 const initSource = extract('initCpbSetupPage');
 const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
   'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
-  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup']);
+  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -313,5 +313,40 @@ assert(initSource.includes('renderCannulation(liveFlow);'), 'Cannula ΔP follows
 // Graft connectors: 1/4" and 3/8" only (1/2" does not fit 8–10 mm grafts), 8 and 10 mm grafts.
 assert(mainJs.includes(`const CPB_SETUP_GRAFT_CONNECTORS = [{ label: '1/4"', inch: 0.25 }, { label: '3/8"', inch: 0.375 }];`));
 assert(mainJs.includes('const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];'));
+
+// --- Steps 5–6: heparin and protamine reuse the Heparin Management rules ---
+const hepContext = { Math, Number, console };
+vm.createContext(hepContext);
+vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
+const { computeCpbSetupProtamine } = hepContext.api;
+const prot = (args) => JSON.parse(JSON.stringify(computeCpbSetupProtamine(args)));
+// 21,600 U given + 5,000 additional + 5,000 prime = 31,600 U total; × 0.8 / 100 = 252.8 mg (≈ 250 mg).
+let pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 21600, additional: 5000, prime: 5000, customReference: null });
+close(pr.mg, 252.8, 9, 'Total UFH protamine'); assert.strictEqual(pr.rounded, 250); assert.strictEqual(pr.reference, 31600);
+close(pr.byBasis.initial, 172.8, 9, 'Initial-bolus protamine'); assert.strictEqual(pr.byBasis.custom, null);
+pr = prot({ basis: 'custom', ratio: 1.0, initialGiven: null, additional: 0, prime: 0, customReference: 20000 });
+close(pr.mg, 200, 9, 'Custom reference protamine'); assert.strictEqual(pr.needsGiven, false);
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: null, additional: 5000, prime: 5000 });
+assert.strictEqual(pr.mg, null, 'No total without the initial UFH given'); assert.strictEqual(pr.needsGiven, true);
+pr = prot({ basis: 'initial', ratio: null, initialGiven: 20000 });
+assert.strictEqual(pr.mg, null); assert.strictEqual(pr.ratioValid, false);
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: -5000, prime: null });
+close(pr.mg, 160, 9, 'Negative or blank extras count as 0');
+// Same formula text as the Heparin Management page (UFH reference ÷ 100 × ratio, 25 mg rounding).
+assert(mainJs.includes('const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;'));
+assert(mainJs.includes('const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);'));
+// Heparin bolus uses the Heparin Management plan; children are dosed on TBW; the plan is never used as UFH given unless copied.
+assert(initSource.includes('computeHeparinPlan({ heightCm, weightKg, sex, doseUnit: dose, weightStrategy: strategy, bsaMethod })'));
+assert(initSource.includes("const strategy = pediatric ? 'tbw' : (el('cs-hep-strategy')?.value || 'auto');"));
+assert(initSource.includes("initialGiven: numberValue('cs-hep-given')"));
+assert(initSource.includes("setValue('cs-hep-given', plannedBolus)"), 'Planned bolus copied only on request');
+// Saved institution defaults feed the steps; New case returns to them and clears the UFH given.
+for (const key of ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']) assert(initSource.includes(`saved.${key}`), `${key} default used`);
+assert(initSource.includes("['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));"));
+assert(initSource.includes('PRIME_HEPARIN_DEFAULT_NOTE'), 'Saved prime heparin note as on the Heparin page');
+for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {
+  assert(caseApi.CPB_SETUP_CASE_FIELDS.includes(id), `${id} kept with the case`);
+}
+assert(!html.includes('Coming next'), 'All six steps are in place');
 
 console.log('CPB setup tests passed.');
