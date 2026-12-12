@@ -216,6 +216,7 @@ vm.runInContext(['isFiniteNumber', 'normalizePressureDropSeries', 'normalizePres
   'PRESSURE_DROP_EXACT_FLOW_TOLERANCE', 'PRESSURE_DROP_ENDPOINT_MAX_GAP_L_MIN', 'PRESSURE_DROP_ENDPOINT_EPSILON',
   'getValidPressureDropPoints', 'findExactPressureDropPoint', 'getPressureDropVerifiedEndpointFlow', 'interpolatePressureDrop',
   'interpolatePressureDropForEntry', 'CPB_SETUP_ARTERIAL_SITES', 'CPB_SETUP_VENOUS_SITES', 'CPB_SETUP_CANNULA_KIND_LABELS',
+  'CPB_SETUP_PEDIATRIC_KINDS', 'CPB_SETUP_UPPER_VENOUS_SITES', 'cpbSetupHasUpperSplit',
   'CPB_SETUP_CANNULA_GROUPS', 'CPB_SETUP_GRAFT_CONNECTORS', 'CPB_SETUP_GRAFT_SIZES_MM', 'CPB_SETUP_DEFAULT_SVC_SPLIT',
   'cpbSetupCannulaGroupFor', 'cpbSetupCannulaSizeLabel', 'cpbSetupCannulaFr', 'cpbSetupCannulaMedium', 'cpbSetupCannulaKey',
   'buildCpbSetupCannulaCatalog', 'cpbSetupCannulaDeltaP', 'cpbSetupVenousShares', 'cpbSetupVenousConfigLabel',
@@ -224,16 +225,17 @@ vm.runInContext(['isFiniteNumber', 'normalizePressureDropSeries', 'normalizePres
 const cann = cannContext.api;
 const normalized = cannulaData.map(cann.normalizePressureDropEntry);
 const catalog = cann.buildCpbSetupCannulaCatalog(normalized);
-// Every listed group matches real data; nothing pediatric, jugular/ECMO, aortic root or cardioplegia is listed.
+// Every listed group matches real data; no jugular/ECMO, aortic root or cardioplegia cannula is listed.
 assert.strictEqual(catalog.length, cann.CPB_SETUP_CANNULA_GROUPS.length, 'Every cannula group matches data entries');
 const listed = catalog.flatMap(group => group.options.map(option => option.entry));
-assert(listed.length >= 150, `Expected most adult CPB cannulas to be listed (${listed.length})`);
+assert(listed.length >= 140, `Expected most adult CPB cannulas to be listed (${listed.length})`);
 for (const entry of listed) {
-  assert(!/Pediatric|Jugular|Avalon|Aortic Root|Coronary Ostia|Retrograde/i.test(entry.model), `${entry.model} is not a CPB site cannula`);
+  assert(!/Jugular|Avalon|Aortic Root|Coronary Ostia|Retrograde/i.test(entry.model), `${entry.model} is not a CPB site cannula`);
 }
 for (const entry of normalized) {
-  if (/^(Arterial Femoral|Aortic Arch|Optiflow|EOPA|Select|MC2|DLP Single|DLP Right|DLP Malleable)/.test(entry.model)) {
-    assert(listed.includes(entry), `${entry.model} ${entry.size} should be listed`);
+  if (/^(Arterial Femoral|Aortic Arch|Optiflow|EOPA|Select|MC2|DLP Single|DLP Right|DLP Malleable|DLP Pediatric|Bio-Medicus NextGen Pediatric)/.test(entry.model)) {
+    // A variant merged into a same-size, same-curve button is listed through its twin.
+    assert(listed.includes(entry) || catalog.some(group => group.options.some(option => option.codes.includes(entry.cannulaOrderCode))), `${entry.model} ${entry.size} should be listed`);
   }
 }
 // Medtronic comes first within every kind.
@@ -259,8 +261,18 @@ assert.strictEqual(cann.cpbSetupCannulaFr('28/36 Fr'), 28);
 assert.strictEqual(cann.cpbSetupCannulaFr('PVL 2155'), null);
 // Site lists: SVC never lists femoral cannulas; RA lists two-stage only; femoral veins list femoral venous only.
 const siteKinds = Object.fromEntries(cann.CPB_SETUP_VENOUS_SITES.map(site => [site.id, site.kinds]));
-assert(!siteKinds.svc.includes('ven-femoral') && JSON.stringify(siteKinds.ra) === '["ven-twostage"]' && JSON.stringify(siteKinds.rfv) === '["ven-femoral"]');
+assert(!siteKinds.svc.includes('ven-femoral') && JSON.stringify(siteKinds.ra) === '["ven-twostage"]' && JSON.stringify(siteKinds.rfv) === '["ven-femoral","ven-ped-perc"]');
 assert(siteKinds.ivc.includes('ven-femoral'));
+// Rt IJV drains the SVC: adult femoral arterial cannulas, pediatric NextGen arterial or venous; femoral veins also take pediatric venous.
+assert.deepStrictEqual(JSON.parse(JSON.stringify(siteKinds.rijv)), ['art-femoral', 'art-ped-femoral', 'ven-ped-perc']);
+assert(siteKinds.rfv.includes('ven-ped-perc') && siteKinds.lfv.includes('ven-ped-perc'));
+const artKinds = Object.fromEntries(cann.CPB_SETUP_ARTERIAL_SITES.map(site => [site.id, site.kinds]));
+assert(artKinds.asc.includes('art-ped-aortic') && artKinds.rfa.includes('art-ped-femoral'));
+// Pediatric one-piece arterial variants (vented / non-vented, 1/4" / 3/16") share one curve per size: one button each.
+const dlpPed = catalog.find(group => group.id === 'mdt-dlp-ped-arterial');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(dlpPed.options.map(option => option.label))), ['6 Fr', '8 Fr', '10 Fr', '12 Fr', '14 Fr', '16 Fr']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(dlpPed.options[0].codes)), ['77006', '77106', '77206', '77306']);
+assert(initSource.includes("['child', 'infant', 'neonate'].includes(el('cs-pttype')?.value)"), 'Pediatric cannulas listed first for children');
 // ΔP is the Cannula Pressure Drop page's reading: same function, no value outside the curve.
 const eopa22 = normalized.find(entry => entry.model === 'EOPA Arterial Cannulae' && entry.size === '22 Fr');
 const pagePoints = cann.getPressureDropSeries(eopa22)[0].points;
@@ -277,6 +289,8 @@ assert.deepStrictEqual(shares(['svc', 'ivc'], 35), { svc: 0.35, ivc: 0.65 });
 const femShares = shares(['svc', 'rfv', 'lfv'], 40);
 close(femShares.svc, 0.4, 9, 'SVC share'); close(femShares.rfv, 0.3, 9, 'RFV share'); close(femShares.lfv, 0.3, 9, 'LFV share');
 assert.deepStrictEqual(shares(['rfv', 'lfv']), { rfv: 0.5, lfv: 0.5 });
+assert.deepStrictEqual(shares(['rijv', 'rfv'], 35), { rijv: 0.35, rfv: 0.65 }, 'Rt IJV takes the upper share like the SVC');
+assert.strictEqual(cann.cpbSetupVenousConfigLabel(['rijv', 'rfv']), 'Rt IJV + femoral v.');
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'ivc']), 'Bicaval (SVC + IVC)');
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'rfv']), 'Bicaval (SVC + femoral v.)');
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['ra']), 'RA two-stage');

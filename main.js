@@ -10687,31 +10687,40 @@ function computeCpbSetupLiveDo2({ flowLmin, hb, sao2, pao2, bsa, targetDo2i }) {
 // Sites are placed on a 300 × 460 anatomy drawing (patient's right on the left of the picture).
 // kinds = which cannula groups are listed for the site; access = direct cannulation and/or via a side graft.
 const CPB_SETUP_ARTERIAL_SITES = [
-  { id: 'asc', label: 'Ascending aorta', short: 'Asc. aorta', x: 151, y: 138, kinds: ['art-aortic'], access: ['direct'] },
+  { id: 'asc', label: 'Ascending aorta', short: 'Asc. aorta', x: 151, y: 138, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct'] },
   { id: 'arch', label: 'Arch graft side branch (TAR)', short: 'Arch graft', x: 165, y: 99, kinds: ['art-aortic'], access: ['graft'] },
-  { id: 'innom', label: 'Innominate artery', short: 'Innominate a.', x: 145, y: 101, kinds: ['art-aortic'], access: ['direct', 'graft'] },
-  { id: 'raxa', label: 'Right axillary artery', short: 'Rt axillary a.', x: 102, y: 100, kinds: ['art-aortic'], access: ['direct', 'graft'] },
-  { id: 'laxa', label: 'Left axillary artery', short: 'Lt axillary a.', x: 200, y: 100, kinds: ['art-aortic'], access: ['direct', 'graft'] },
-  { id: 'rfa', label: 'Right femoral artery', short: 'Rt femoral a.', x: 124, y: 392, kinds: ['art-femoral'], access: ['direct', 'graft'] },
-  { id: 'lfa', label: 'Left femoral artery', short: 'Lt femoral a.', x: 180, y: 392, kinds: ['art-femoral'], access: ['direct', 'graft'] }
+  { id: 'innom', label: 'Innominate artery', short: 'Innominate a.', x: 145, y: 101, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
+  { id: 'raxa', label: 'Right axillary artery', short: 'Rt axillary a.', x: 102, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
+  { id: 'laxa', label: 'Left axillary artery', short: 'Lt axillary a.', x: 200, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
+  { id: 'rfa', label: 'Right femoral artery', short: 'Rt femoral a.', x: 124, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] },
+  { id: 'lfa', label: 'Left femoral artery', short: 'Lt femoral a.', x: 180, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] }
 ];
 // SVC takes straight or angled single-stage cannulas (no femoral cannulas); RA takes two-/multi-stage;
-// IVC also takes femoral venous cannulas; femoral veins take femoral venous cannulas only.
+// IVC also takes femoral venous cannulas; femoral veins take femoral venous cannulas (and pediatric venous).
+// Rt IJV drains the SVC percutaneously (e.g. MICS): adults use a femoral arterial cannula for drainage,
+// children a pediatric arterial or venous cannula.
 const CPB_SETUP_VENOUS_SITES = [
   { id: 'ra', label: 'Right atrium (two-stage)', short: 'RA', x: 135, y: 167, kinds: ['ven-twostage'], access: ['direct'] },
   { id: 'svc', label: 'Superior vena cava', short: 'SVC', x: 138, y: 124, kinds: ['ven-straight', 'ven-angled'], access: ['direct'] },
+  { id: 'rijv', label: 'Right internal jugular vein (to SVC)', short: 'Rt IJV', x: 130, y: 74, kinds: ['art-femoral', 'art-ped-femoral', 'ven-ped-perc'], access: ['direct'] },
   { id: 'ivc', label: 'Inferior vena cava', short: 'IVC', x: 139, y: 222, kinds: ['ven-straight', 'ven-angled', 'ven-femoral'], access: ['direct'] },
-  { id: 'rfv', label: 'Right femoral vein', short: 'Rt femoral v.', x: 136, y: 404, kinds: ['ven-femoral'], access: ['direct'] },
-  { id: 'lfv', label: 'Left femoral vein', short: 'Lt femoral v.', x: 167, y: 404, kinds: ['ven-femoral'], access: ['direct'] }
+  { id: 'rfv', label: 'Right femoral vein', short: 'Rt femoral v.', x: 136, y: 404, kinds: ['ven-femoral', 'ven-ped-perc'], access: ['direct'] },
+  { id: 'lfv', label: 'Left femoral vein', short: 'Lt femoral v.', x: 167, y: 404, kinds: ['ven-femoral', 'ven-ped-perc'], access: ['direct'] }
 ];
 const CPB_SETUP_CANNULA_KIND_LABELS = {
-  'art-aortic': 'Aortic', 'art-femoral': 'Femoral', 'ven-twostage': 'Two/multi-stage',
-  'ven-straight': 'Straight', 'ven-angled': 'Angled', 'ven-femoral': 'Femoral venous'
+  'art-aortic': 'Aortic', 'art-femoral': 'Femoral arterial', 'ven-twostage': 'Two/multi-stage',
+  'ven-straight': 'Straight', 'ven-angled': 'Angled', 'ven-femoral': 'Femoral venous',
+  'art-ped-aortic': 'Pediatric', 'art-ped-femoral': 'Pediatric arterial', 'ven-ped-perc': 'Pediatric venous'
 };
-// Adult CPB cannulas from the Cannula Pressure Drop data, grouped for site lists. Medtronic first (used
-// in most centres), then LivaNova and Getinge. Pediatric, jugular/dual-lumen ECMO, aortic root and
-// cardioplegia cannulas are not listed here.
+const CPB_SETUP_PEDIATRIC_KINDS = ['art-ped-aortic', 'art-ped-femoral', 'ven-ped-perc'];
+const CPB_SETUP_UPPER_VENOUS_SITES = ['svc', 'rijv'];
+// CPB cannulas from the Cannula Pressure Drop data, grouped for site lists. Medtronic first (used in most
+// centres), then LivaNova and Getinge. Jugular/dual-lumen ECMO, aortic root and cardioplegia cannulas are
+// not listed here.
 const CPB_SETUP_CANNULA_GROUPS = [
+  { id: 'mdt-dlp-ped-arterial', manufacturer: 'Medtronic', model: 'DLP Pediatric One-piece Arterial Cannula', name: 'DLP pediatric one-piece arterial', kind: 'art-ped-aortic' },
+  { id: 'mdt-nextgen-ped-fa', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Pediatric Arterial Cannula', name: 'Bio-Medicus NextGen pediatric arterial', kind: 'art-ped-femoral' },
+  { id: 'mdt-nextgen-ped-fv', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Pediatric Venous Cannula', name: 'Bio-Medicus NextGen pediatric venous', kind: 'ven-ped-perc' },
   { id: 'mdt-eopa3d', manufacturer: 'Medtronic', model: 'EOPA 3D Arterial Cannulae', name: 'EOPA 3D', kind: 'art-aortic' },
   { id: 'mdt-select3d', manufacturer: 'Medtronic', model: 'Select 3D II Arterial Cannulae', name: 'Select 3D II', kind: 'art-aortic' },
   { id: 'mdt-eopa', manufacturer: 'Medtronic', model: 'EOPA Arterial Cannulae', name: 'EOPA', kind: 'art-aortic' },
@@ -10791,8 +10800,20 @@ function buildCpbSetupCannulaCatalog(items) {
     const label = cpbSetupCannulaSizeLabel(entry.size);
     target.options.push({ key: cpbSetupCannulaKey(entry), label, fr: cpbSetupCannulaFr(label), medium: cpbSetupCannulaMedium(entry), entry });
   });
+  const curveOf = (entry) => JSON.stringify((getPressureDropSeries(entry)[0] || {}).points || []);
   groups.forEach(group => {
-    // Two products with the same size in one group are told apart by their order code.
+    // Variants of one size with the same curve (e.g. vented / non-vented connectors) share one button,
+    // which lists their order codes; variants with different curves are told apart by order code.
+    const merged = [];
+    group.options.forEach(option => {
+      const twin = merged.find(other => other.label === option.label && curveOf(other.entry) === curveOf(option.entry));
+      if (twin) {
+        if (option.entry.cannulaOrderCode) twin.codes.push(option.entry.cannulaOrderCode);
+      } else {
+        merged.push({ ...option, codes: option.entry.cannulaOrderCode ? [option.entry.cannulaOrderCode] : [] });
+      }
+    });
+    group.options = merged;
     group.options.forEach(option => {
       if (group.options.filter(other => other.label === option.label).length > 1 && option.entry.cannulaOrderCode) {
         option.label = `${option.label} · ${option.entry.cannulaOrderCode}`;
@@ -10811,19 +10832,25 @@ function cpbSetupCannulaDeltaP(entry, flowLmin) {
   return interpolatePressureDropForEntry(entry, series ? series.points : [], flowLmin);
 }
 
-// Share of the total flow drained by each venous cannula. With an SVC cannula and others, the SVC takes
-// splitPercent and the rest share the remainder equally; otherwise all selected cannulas share equally.
+// Share of the total flow drained by each venous cannula. With an upper (SVC or Rt IJV) cannula and a
+// lower one, the upper cannula(s) take splitPercent and the lower ones share the rest; otherwise all
+// selected cannulas share equally.
+function cpbSetupHasUpperSplit(venIds) {
+  const ids = Array.isArray(venIds) ? venIds : [];
+  return ids.some(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id)) && ids.some(id => !CPB_SETUP_UPPER_VENOUS_SITES.includes(id));
+}
+
 function cpbSetupVenousShares(venIds, splitPercent = CPB_SETUP_DEFAULT_SVC_SPLIT) {
   const ids = Array.isArray(venIds) ? venIds : [];
   const shares = {};
   if (!ids.length) return shares;
   if (ids.length === 1) { shares[ids[0]] = 1; return shares; }
-  const hasSvcSplit = ids.includes('svc');
   const split = Math.min(90, Math.max(10, Number(splitPercent) || CPB_SETUP_DEFAULT_SVC_SPLIT)) / 100;
-  const others = ids.filter(id => id !== 'svc');
+  const upper = ids.filter(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id));
+  const lower = ids.filter(id => !CPB_SETUP_UPPER_VENOUS_SITES.includes(id));
   ids.forEach(id => {
-    if (!hasSvcSplit) shares[id] = 1 / ids.length;
-    else shares[id] = id === 'svc' ? split : (1 - split) / others.length;
+    if (!cpbSetupHasUpperSplit(ids)) shares[id] = 1 / ids.length;
+    else shares[id] = upper.includes(id) ? split / upper.length : (1 - split) / lower.length;
   });
   return shares;
 }
@@ -10835,6 +10862,7 @@ function cpbSetupVenousConfigLabel(venIds) {
   if (has('ra') && ids.length === 1) return 'RA two-stage';
   if (has('svc') && has('ivc') && ids.length === 2) return 'Bicaval (SVC + IVC)';
   if (has('svc') && ids.length === 2 && (has('rfv') || has('lfv'))) return 'Bicaval (SVC + femoral v.)';
+  if (has('rijv') && ids.length === 2 && (has('rfv') || has('lfv'))) return 'Rt IJV + femoral v.';
   if (ids.every(id => id === 'rfv' || id === 'lfv')) return 'Femoral venous';
   return ids.map(id => CPB_SETUP_VENOUS_SITES.find(site => site.id === id)?.short || id).join(' + ');
 }
@@ -10974,7 +11002,7 @@ function initCpbSetupPage() {
     return {
       text: `${prefix}${found.group.name} ${found.option.label} · ${dp}`,
       short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} · ${dp}`,
-      medium: found.option.medium, option: found.option
+      medium: found.option.medium, option: { ...found.option, groupKind: found.group.kind }
     };
   };
 
@@ -11114,6 +11142,9 @@ function initCpbSetupPage() {
       selected.appendChild(change);
     }
     block.appendChild(selected);
+    if (role === 'ven' && pick && pick.option && /^art-/.test(pick.option.groupKind || '')) {
+      block.appendChild(make('span', 'cs-note', 'Arterial cannula used for drainage: its curve was measured in the forward (arterial) direction.'));
+    }
     if (!listOpen) return block;
 
     const list = make('div', 'cs-cann-list');
@@ -11153,11 +11184,18 @@ function initCpbSetupPage() {
       list.appendChild(make('p', 'cs-note', cannUi.failed ? 'Cannula data could not be loaded. Check the connection and reopen the page.' : 'Loading cannula data…'));
     } else {
       const kinds = filter === 'all' ? site.kinds : [filter];
-      cannUi.catalog.filter(group => kinds.includes(group.kind)).forEach(group => {
+      // Pediatric cannulas come first for a child, infant or neonate and last for an adult.
+      const pediatricPatient = ['child', 'infant', 'neonate'].includes(el('cs-pttype')?.value);
+      const groups = cannUi.catalog.filter(group => kinds.includes(group.kind));
+      const isPediatric = (group) => CPB_SETUP_PEDIATRIC_KINDS.includes(group.kind);
+      groups.filter(group => isPediatric(group) === pediatricPatient).concat(groups.filter(group => isPediatric(group) !== pediatricPatient)).forEach(group => {
         addGroup(group.name, `${group.manufacturer} · ${group.medium}`, group.options.map(option => {
           const result = cpbSetupCannulaDeltaP(option.entry, flowLmin);
           const detail = result.state === 'no_flow' ? '–' : (result.value === null ? 'out of range' : `${result.state === 'endpoint_adjusted' ? '≈' : ''}${result.value.toFixed(1)}`);
-          return sizeButton(option.key, option.label, detail, `${group.name} ${option.label}, ΔP ${detail}`, { 'data-out': String(result.state !== 'no_flow' && result.value === null) });
+          const codes = option.codes && option.codes.length > 1 ? ` (${option.codes.join(', ')})` : '';
+          const button = sizeButton(option.key, option.label, detail, `${group.name} ${option.label}${codes}, ΔP ${detail}`, { 'data-out': String(result.state !== 'no_flow' && result.value === null) });
+          if (codes) button.title = `Same curve: ${option.codes.join(', ')}`;
+          return button;
         }));
       });
     }
@@ -11175,7 +11213,9 @@ function initCpbSetupPage() {
       ? keepUnits(`ΔP at the live flow ${Number(flowLmin).toFixed(2)} L/min (step 3) · manufacturer curves, not blood`)
       : 'Set a flow in step 3 to read cannula ΔP.');
     const shares = cpbSetupVenousShares(cannula.ven, cannula.split);
-    const hasSvcSplit = cannula.ven.includes('svc') && cannula.ven.length > 1;
+    const hasSvcSplit = cpbSetupHasUpperSplit(cannula.ven);
+    const upperLabel = cannula.ven.filter(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id))
+      .map(id => CPB_SETUP_VENOUS_SITES.find(site => site.id === id).short).join(' + ');
     const config = cpbSetupVenousConfigLabel(cannula.ven);
     setText('cs-ven-config', cannula.ven.length ? config : 'one or more');
     const splitPanel = el('cs-ven-split');
@@ -11183,9 +11223,9 @@ function initCpbSetupPage() {
     const shareNote = el('cs-ven-share-note');
     if (shareNote && shareNote.classList) shareNote.classList.toggle('hidden', !(cannula.ven.length > 1 && !hasSvcSplit));
     if (svcSplit && document.activeElement !== svcSplit) svcSplit.value = String(cannula.split);
-    setText('cs-svc-split-value', `SVC ${cannula.split}% · lower ${100 - cannula.split}%`);
+    setText('cs-svc-split-value', `${upperLabel || 'SVC'} ${cannula.split}% · lower ${100 - cannula.split}%`);
     setText('cs-split-flows', hasFlow
-      ? keepUnits(`SVC ${(flowLmin * cannula.split / 100).toFixed(2)} L/min · lower ${(flowLmin * (100 - cannula.split) / 100).toFixed(2)} L/min · each cannula's ΔP uses its share`)
+      ? keepUnits(`${upperLabel || 'SVC'} ${(flowLmin * cannula.split / 100).toFixed(2)} L/min · lower ${(flowLmin * (100 - cannula.split) / 100).toFixed(2)} L/min · each cannula's ΔP uses its share`)
       : 'Each venous cannula\'s ΔP uses its share of the flow.');
 
     // Rebuild the site blocks, keeping keyboard focus on the same control.
