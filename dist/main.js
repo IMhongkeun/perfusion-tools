@@ -10999,7 +10999,8 @@ function initCpbSetupPage() {
   if (newCase) {
     newCase.addEventListener('click', () => {
       ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-ebv-coef', 'cs-cur-hct'].forEach(id => setValue(id, ''));
-      ['cs-prime-rbc-units', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, 0));
+      setValue('cs-prime-rbc-units', '');
+      ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, 0));
       setValue('cs-pttype', 'adult_m');
       applyProtocolDefaults();
       clearCpbSetupCase();
