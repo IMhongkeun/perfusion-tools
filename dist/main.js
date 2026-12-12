@@ -11779,12 +11779,18 @@ function initCpbSetupPage() {
       else fallback();
     });
   }
+  // Every print (this button, Ctrl/Cmd+P or the browser menu) prints the current case summary.
+  const preparePrint = () => {
+    const printNode = el('cs-print');
+    if (!printNode) return;
+    if (printNode.parentNode !== document.body) document.body.appendChild(printNode);
+    setText('cs-print', summaryText());
+  };
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeprint', preparePrint);
   const printButton = el('cs-print-summary');
   if (printButton) {
     printButton.addEventListener('click', () => {
-      const printNode = el('cs-print');
-      if (printNode && printNode.parentNode !== document.body) document.body.appendChild(printNode);
-      setText('cs-print', summaryText());
+      preparePrint();
       window.print();
     });
   }
