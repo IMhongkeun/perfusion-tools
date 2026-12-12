@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "month": "2026-11",
+  "synthetic": true,
+  "sources": [
+    {
+      "source": "gsc", "period": "current", "status": "complete", "timeZone": "America/Los_Angeles",
+      "productionOnly": true, "coverage": "all_routes", "startDate": "2026-11-01", "endDate": "2026-11-30",
+      "metrics": { "clicks": 110, "impressions": 1000, "averagePosition": 8.2 },
+      "pages": [{ "key": "/gdp/", "metrics": { "clicks": 10, "impressions": 100, "averagePosition": 5 } }],
+      "devices": [{ "key": "mobile", "metrics": { "clicks": 70, "impressions": 700 } }]
+    },
+    {
+      "source": "gsc", "period": "previous", "status": "complete", "timeZone": "America/Los_Angeles",
+      "productionOnly": true, "coverage": "all_routes", "startDate": "2026-10-01", "endDate": "2026-10-31",
+      "metrics": { "clicks": 100, "impressions": 1000, "averagePosition": 9 },
+      "pages": [{ "key": "/gdp/", "metrics": { "clicks": 5, "impressions": 50, "averagePosition": 7 } }]
+    },
+    {
+      "source": "ga4", "period": "current", "status": "complete", "timeZone": "Asia/Seoul",
+      "productionOnly": true, "coverage": "all_routes", "startDate": "2026-11-01", "endDate": "2026-11-30",
+      "metrics": { "activeUsers": 17, "sessions": 32, "views": 50, "calculatorStarts": 20, "calculatorCompletes": 25, "resultCopies": 2, "pwaInstalls": 1, "searches": 8, "searchNoResults": 2, "searchSelections": 3 },
+      "calculators": [
+        { "key": "priming_volume", "metrics": { "starts": 4, "completes": 3, "startUsers": 3, "completeUsers": 2 } },
+        { "key": "predicted_hct", "mode": "onpump", "metrics": { "starts": 2, "completes": 3 } }
+      ],
+      "pages": [{ "key": "/priming-volume/", "metrics": { "views": 8, "activeUsers": 5 } }],
+      "devices": [{ "key": "mobile", "metrics": { "activeUsers": 12, "sessions": 20 } }],
+      "tools": [{ "key": "circuit_pressure", "metrics": { "selections": 1 } }]
+    },
+    {
+      "source": "ga4", "period": "previous", "status": "complete", "timeZone": "Asia/Seoul",
+      "productionOnly": true, "coverage": "all_routes", "startDate": "2026-10-01", "endDate": "2026-10-31",
+      "metrics": { "activeUsers": 15, "sessions": 30, "views": 45, "calculatorStarts": 10, "calculatorCompletes": 8, "searches": 0, "searchNoResults": 0 },
+      "calculators": [{ "key": "priming_volume", "metrics": { "starts": 3, "completes": 2 } }]
+    },
+    {
+      "source": "clarity", "period": "current", "status": "complete", "timeZone": "UTC",
+      "productionOnly": true, "coverage": "selected_routes", "routes": ["/", "/quick-reference/"],
+      "startDate": "2026-11-01", "endDate": "2026-11-30",
+      "metrics": { "sessions": 40, "deadClickPercent": 12.5, "rageClickPercent": 0 }
+    },
+    {
+      "source": "clarity", "period": "previous", "status": "complete", "timeZone": "UTC",
+      "productionOnly": true, "coverage": "selected_routes", "routes": ["/", "/quick-reference/"],
+      "startDate": "2026-10-01", "endDate": "2026-10-31",
+      "metrics": { "sessions": 30, "deadClickPercent": 10 }
+    }
+  ],
+  "changes": []
+}
