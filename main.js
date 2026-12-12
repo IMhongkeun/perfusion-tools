@@ -10883,7 +10883,14 @@ function initCpbSetupPage() {
       const input = el(id);
       if (input) {
         input.disabled = value === null;
-        if (value !== null && document.activeElement !== input) input.value = String(value);
+        if (value !== null && document.activeElement !== input) {
+          // Widen the slider when a value (e.g. a neonatal flow) falls outside its range, so the thumb matches the number used.
+          const min = Number(input.min);
+          const max = Number(input.max);
+          if (Number.isFinite(min) && value < min) input.min = String(value);
+          if (Number.isFinite(max) && value > max) input.max = String(value);
+          input.value = String(value);
+        }
       }
       setText(`${id}-value`, value === null ? '–' : Number(value).toFixed(digits));
     });
@@ -10894,13 +10901,18 @@ function initCpbSetupPage() {
     if (liveResult) {
       const status = el('cs-live-status');
       if (status) {
-        status.textContent = `DO₂i ${Math.round(liveResult.do2i)} · ${liveResult.atTarget ? 'at or above' : 'below'} target ${targetDo2i}`;
-        status.className = `cs-status ${liveResult.atTarget ? 'cs-status-ok' : 'cs-status-low'}`;
+        // No target, no above/below judgement: show the DO₂i alone.
+        const hasTarget = liveResult.atTarget !== null;
+        status.textContent = hasTarget
+          ? `DO₂i ${Math.round(liveResult.do2i)} · ${liveResult.atTarget ? 'at or above' : 'below'} target ${targetDo2i}`
+          : `DO₂i ${Math.round(liveResult.do2i)}`;
+        status.className = `cs-status ${!hasTarget ? 'bg-slate-100 text-slate-700 dark:bg-primary-700 dark:text-slate-100' : liveResult.atTarget ? 'cs-status-ok' : 'cs-status-low'}`;
       }
-      setText('cs-live-result', `Flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)}\u00a0L/min`);
+      setText('cs-live-result', liveResult.flowForTarget !== null ? `Flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)}\u00a0L/min` : 'Enter a target DO₂i to compare.');
       if (bar && bar.style) {
         bar.style.width = `${Math.min(100, Math.max(0, liveResult.do2i / barMax * 100))}%`;
-        bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500'}`;
+        const barColor = liveResult.atTarget === null ? 'bg-slate-400' : liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500';
+        bar.className = `absolute inset-y-0 left-0 rounded-full ${barColor}`;
       }
     } else {
       const status = el('cs-live-status');
@@ -10908,7 +10920,10 @@ function initCpbSetupPage() {
       setText('cs-live-result', 'Needs BSA, flow, Hb, SaO₂ and PaO₂.');
       if (bar && bar.style) bar.style.width = '0%';
     }
-    if (mark && mark.style && targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
+    if (mark && mark.style) {
+      mark.style.display = targetDo2i > 0 ? '' : 'none';
+      if (targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
+    }
     setText('cs-summary-flow', plan.plannedFlow ? keepUnits(`Target ${targetDo2i} → ${plan.plannedFlow.toFixed(2)} L/min${liveResult ? ` · live DO₂i ${Math.round(liveResult.do2i)}` : ''}`) : 'Needs BSA and Hct');
 
     // Summary panel

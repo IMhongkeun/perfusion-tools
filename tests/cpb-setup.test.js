@@ -79,6 +79,10 @@ for (const id of ['cs-live-flow', 'cs-live-hb', 'cs-live-pao2']) {
   assert(html.includes(`id="${id}-value"`), `${id} shows its value`);
 }
 assert(!html.includes('data-cs-step='), 'No +/− stepper buttons remain');
+assert(/id="cs-live-flow" type="range" min="0\.1"/.test(html), 'Flow slider reaches neonatal flows');
+assert(mainJs.includes('if (Number.isFinite(min) && value < min) input.min = String(value);'), 'Slider widens to fit an out-of-range value');
+assert(mainJs.includes("liveResult.atTarget !== null"), 'No above/below label without a target');
+assert(mainJs.includes("mark.style.display = targetDo2i > 0 ? '' : 'none';"), 'Target mark hidden without a target');
 for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(match[1]) || html.includes(`id="${match[1]}"`));
 
 // Review fixes: a cleared live field gives no result (not the plan value); New case resets oxygenation;
