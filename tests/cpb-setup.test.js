@@ -17,6 +17,16 @@ function extract(name) {
   const starts = [`function ${name}(`, `const ${name} =`];
   const start = starts.map((marker) => mainJs.indexOf(`\n${marker}`)).filter((index) => index >= 0)[0];
   assert(start !== undefined, `Missing ${name} in main.js`);
+  // A one-line constant without a block ends at its semicolon.
+  const semicolon = mainJs.indexOf(';\n', start);
+  const firstBrace = mainJs.indexOf('{', start);
+  const firstBracket = mainJs.indexOf('[', start);
+  if (mainJs.startsWith('\nconst', start) && (firstBrace < 0 || semicolon < firstBrace) && (firstBracket < 0 || semicolon < firstBracket)) {
+    return mainJs.slice(start, semicolon + 1);
+  }
+  if (mainJs.startsWith('\nconst', start) && firstBracket >= 0 && firstBracket < firstBrace) {
+    return mainJs.slice(start, mainJs.indexOf('];', firstBracket) + 2);
+  }
   // Skip a function's parameter list (it may hold default objects or destructuring) before finding the body.
   let open = mainJs.indexOf('{', start);
   if (mainJs.startsWith('\nfunction', start)) {
@@ -54,7 +64,8 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 
 // Every element the page script looks up exists exactly once in the page.
 const initSource = extract('initCpbSetupPage');
-const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]));
+const cssClassNames = new Set(['cs-chip']);
+const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
   assert.strictEqual(html.split(`id="${id}"`).length - 1, 1, `#${id} must exist once in cpb-setup/index.html`);
@@ -71,7 +82,7 @@ assert(initSource.includes("live.flow !== undefined ? live.flow :") && initSourc
 assert(/resetLive\(\);\n\s*setValue\('cs-sao2', CPB_SETUP_SITE_DEFAULTS\.sao2\);\n\s*setValue\('cs-pao2', CPB_SETUP_SITE_DEFAULTS\.pao2\);/.test(initSource), 'New case resets SaO2 and PaO2');
 assert(initSource.includes('primeVolume: primeVolumeMl + primeRbcUnits * rbc.volume'), 'On-pump baseline includes RBC prime volume');
 
-// Privacy: the page never writes patient values; the only write is the RBC unit default.
+// Privacy: storage goes only through the helpers below and saveInstitutionDefaults (RBC unit).
 assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');
 assert.strictEqual((initSource.match(/saveInstitutionDefaults\(/g) || []).length, 1);
 assert(initSource.includes('saveInstitutionDefaults({ rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct })'));
@@ -132,5 +143,37 @@ assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 0, hb: 10, sao2: 100, pao2
 const neonatePlan = computeCpbSetupPlan({ ...base, patientType: 'neonate', heightCm: 55, weightKg: 5, ebvCoefValue: 90, primeVolumeMl: 200, primeRbcUnits: 1, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60 });
 const afterFluid = context.api.computeOnPumpHctAdjustment({ patientType: 'neonate', weightKg: 5, ebvCoefValue: 90, primeVolume: 200 + 300, currentHct: neonatePlan.hct, addedCrystalloid: 100, rbcUnits: 0, rbcUnitVol: 300, rbcUnitHct: 60 });
 assert.strictEqual(afterFluid.predictedHct.toFixed(1), '33.4', 'Adding 100 mL to the RBC-primed circuit dilutes from the full circuit volume');
+
+// --- Case kept on this device: survives leaving the page, cleared by New case, ignored after 24 h idle ---
+const caseContext = { JSON, Number, Object, Date, console, window: {} };
+vm.createContext(caseContext);
+vm.runInContext(['CPB_SETUP_CASE_STORAGE_KEY', 'CPB_SETUP_CASE_MAX_IDLE_MS', 'CPB_SETUP_CASE_FIELDS', 'getCpbSetupCaseStorage',
+  'readCpbSetupCase', 'writeCpbSetupCase', 'clearCpbSetupCase'].map(extract).join('\n')
+  + '\nthis.api = { CPB_SETUP_CASE_STORAGE_KEY, CPB_SETUP_CASE_FIELDS, readCpbSetupCase, writeCpbSetupCase, clearCpbSetupCase };', caseContext);
+const caseApi = caseContext.api;
+const store = new Map();
+const fakeStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+const hour = 60 * 60 * 1000;
+const t0 = Date.UTC(2026, 11, 12, 0, 0, 0);
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-height': '170', 'cs-weight': '72', 'cs-pre-hct': '38' }, live: { flow: 3.6, hb: null }, rbc: { volume: 280, hct: 55 } }, t0, fakeStorage));
+const restored = caseApi.readCpbSetupCase(t0 + 5 * hour, fakeStorage);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(restored.fields)), { 'cs-height': '170', 'cs-weight': '72', 'cs-pre-hct': '38' });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(restored.live)), { flow: 3.6, hb: null }, 'A cleared live field stays cleared after restore');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(restored.rbc)), { volume: 280, hct: 55 });
+assert.strictEqual(restored.startedAt, t0);
+assert.strictEqual(caseApi.readCpbSetupCase(t0 + 25 * hour, fakeStorage), null, 'A case idle for more than 24 h is dropped');
+assert(!store.has(caseApi.CPB_SETUP_CASE_STORAGE_KEY), 'The expired case is removed');
+store.set(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: t0, fields: { 'cs-height': '170', patientName: 'X', 'cs-weight': 72 } }));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).fields)), { 'cs-height': '170' }, 'Only known page fields (as text) are restored');
+caseApi.clearCpbSetupCase(fakeStorage);
+assert(!store.has(caseApi.CPB_SETUP_CASE_STORAGE_KEY));
+store.set(caseApi.CPB_SETUP_CASE_STORAGE_KEY, '{broken');
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage), null);
+const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
+assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
+for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
+assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
+assert(initSource.includes('saveCase();\n  };'), 'Every recalculation keeps the case up to date');
 
 console.log('CPB setup tests passed.');

@@ -10588,6 +10588,65 @@ const CPB_SETUP_HCT_TO_HB_DIVISOR = 3;
 const CPB_SETUP_SITE_DEFAULTS = { primeVolumeMl: 1200, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, targetDo2i: 280, bsaMethod: 'Mosteller', sao2: 100, pao2: 250 };
 const CPB_SETUP_PATIENT_LABELS = { adult_m: 'Adult M', adult_f: 'Adult F', child: 'Child', infant: 'Infant', neonate: 'Neonate' };
 
+// The current case is kept on this device so leaving the page (another tool, the phone going to sleep)
+// does not lose it during a long CPB. Only the numbers typed into this page are kept, with no names or
+// identifiers. It is removed by New case and ignored once it has not been touched for 24 hours.
+const CPB_SETUP_CASE_STORAGE_KEY = 'perfusiontools.cpbSetup.case.v1';
+const CPB_SETUP_CASE_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
+const CPB_SETUP_CASE_FIELDS = ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef',
+  'cs-prime-rbc-units', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2'];
+
+function getCpbSetupCaseStorage() {
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) {
+  if (!storage) return null;
+  try {
+    const parsed = JSON.parse(storage.getItem(CPB_SETUP_CASE_STORAGE_KEY) || 'null');
+    if (!parsed || parsed.version !== 1 || typeof parsed.fields !== 'object' || !parsed.fields) return null;
+    if (!(now - Number(parsed.savedAt) <= CPB_SETUP_CASE_MAX_IDLE_MS)) {
+      storage.removeItem(CPB_SETUP_CASE_STORAGE_KEY);
+      return null;
+    }
+    const fields = {};
+    CPB_SETUP_CASE_FIELDS.forEach(id => {
+      if (typeof parsed.fields[id] === 'string') fields[id] = parsed.fields[id].slice(0, 32);
+    });
+    const live = {};
+    ['flow', 'hb', 'pao2'].forEach(key => {
+      if (parsed.live && (parsed.live[key] === null || Number.isFinite(parsed.live[key]))) live[key] = parsed.live[key];
+    });
+    const rbc = parsed.rbc && Number.isFinite(parsed.rbc.volume) && Number.isFinite(parsed.rbc.hct)
+      ? { volume: parsed.rbc.volume, hct: parsed.rbc.hct } : null;
+    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc };
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeCpbSetupCase(caseData, now = Date.now(), storage = getCpbSetupCaseStorage()) {
+  if (!storage) return false;
+  try {
+    storage.setItem(CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({
+      version: 1, startedAt: caseData.startedAt || now, savedAt: now,
+      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc
+    }));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function clearCpbSetupCase(storage = getCpbSetupCaseStorage()) {
+  if (!storage) return;
+  try { storage.removeItem(CPB_SETUP_CASE_STORAGE_KEY); } catch (_) { /* Nothing kept, nothing to clear. */ }
+}
+
 function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits = 0, rbcUnitVolumeMl, rbcUnitHctPercent, targetDo2i, sao2, pao2 }) {
   const hasBody = heightCm > 0 && weightKg > 0;
   const bsa = hasBody ? computeBSA(heightCm, weightKg, bsaMethod) : null;
@@ -10655,6 +10714,42 @@ function initCpbSetupPage() {
   const live = { flow: undefined, hb: undefined, pao2: undefined };
   const resetLive = () => { live.flow = undefined; live.hb = undefined; live.pao2 = undefined; };
 
+  // Restore the case kept on this device, if any (case values win over defaults).
+  const caseState = { startedAt: null };
+  const storedCase = readCpbSetupCase();
+  if (storedCase) {
+    Object.entries(storedCase.fields).forEach(([id, value]) => setValue(id, value));
+    Object.assign(live, storedCase.live);
+    if (storedCase.rbc) {
+      rbc.volume = storedCase.rbc.volume;
+      rbc.hct = storedCase.rbc.hct;
+      setValue('cs-rbc-vol', rbc.volume);
+      setValue('cs-rbc-hct', rbc.hct);
+    }
+    caseState.startedAt = storedCase.startedAt;
+  }
+  const clockTime = (epoch) => {
+    const date = new Date(epoch);
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  };
+  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct'].some(id => String(el(id)?.value ?? '').trim() !== '');
+  const saveCase = () => {
+    if (!hasCaseInput()) {
+      clearCpbSetupCase();
+      caseState.startedAt = null;
+      setText('cs-case-status', 'Values you enter are kept on this device until you start a new case (up to 24 h).');
+      return;
+    }
+    const now = Date.now();
+    if (!caseState.startedAt) caseState.startedAt = now;
+    const fields = {};
+    CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume, hct: rbc.hct } }, now);
+    setText('cs-case-status', kept
+      ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
+      : 'This browser is blocking storage: values will be lost if you leave the page.');
+  };
+
   // The EBV coefficient box shows the saved (or site) value for the patient type as a placeholder;
   // a typed value overrides it for this case only.
   const defaultEbvCoef = (patientType) => {
@@ -10714,7 +10809,7 @@ function initCpbSetupPage() {
     const tag = el('cs-rbc-unit-tag');
     if (tag) {
       tag.textContent = rbcIsSaved ? 'your default' : (rbcIsSite ? 'site default' : 'this case only');
-      tag.className = `rounded-full px-2 py-0.5 ${rbcIsSaved || rbcIsSite ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'}`;
+      tag.className = `rounded-full px-2 py-0.5 ${rbcIsSaved || rbcIsSite ? 'cs-chip' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'}`;
     }
     const saveButton = el('cs-rbc-save');
     if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved);
@@ -10772,7 +10867,7 @@ function initCpbSetupPage() {
       setText('cs-live-result', `DO₂i ${Math.round(liveResult.do2i)} mL/min/m² · ${liveResult.atTarget ? 'at or above' : 'below'} target ${targetDo2i} · flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)} L/min`);
       if (bar && bar.style) {
         bar.style.width = `${Math.min(100, Math.max(0, liveResult.do2i / barMax * 100))}%`;
-        bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-teal-500' : 'bg-amber-500'}`;
+        bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500'}`;
       }
     } else {
       setText('cs-live-result', 'Needs BSA, flow, Hb and PaO₂.');
@@ -10789,6 +10884,7 @@ function initCpbSetupPage() {
     setText('cs-sum-target', targetDo2i > 0 ? `DO₂i ${targetDo2i}` : '');
     setText('cs-sum-do2', liveResult ? String(Math.round(liveResult.do2i)) : '–');
     setText('cs-sum-live', liveResult ? `${liveFlow} L/min · Hb ${liveHb} · PaO₂ ${livePao2}` : '');
+    saveCase();
   };
 
   page.querySelectorAll('[data-cs-toggle]').forEach(button => {
@@ -10879,6 +10975,8 @@ function initCpbSetupPage() {
       ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-ebv-coef', 'cs-cur-hct'].forEach(id => setValue(id, ''));
       ['cs-prime-rbc-units', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, 0));
       setValue('cs-pttype', 'adult_m');
+      clearCpbSetupCase();
+      caseState.startedAt = null;
       resetLive();
       setValue('cs-sao2', CPB_SETUP_SITE_DEFAULTS.sao2);
       setValue('cs-pao2', CPB_SETUP_SITE_DEFAULTS.pao2);
@@ -10892,6 +10990,7 @@ function initCpbSetupPage() {
   }
 
   render();
+  if (storedCase) setText('cs-case-status', `Restored the case kept on this device (started ${clockTime(storedCase.startedAt)}) · New case clears it.`);
 }
 
 function route() {

@@ -13,14 +13,30 @@
     ? window.PerfusionToolsCalculatorRegistry : [];
   const byPath = new Map(registry.map(tool => [tool.path, tool]));
   const categories = [
-    { key: 'all', label: 'All tools', icon: '▦' },
-    { key: 'flow', label: 'Flow & Oxygenation', icon: '◉' },
-    { key: 'blood', label: 'Blood & Volume', icon: '◈' },
-    { key: 'anticoagulation', label: 'Anticoagulation', icon: '✚' },
-    { key: 'circuit', label: 'Circuit & Cannulas', icon: '◇' },
-    { key: 'pediatric', label: 'Pediatric', icon: '✧' },
-    { key: 'time', label: 'Time & Conversion', icon: '◷' }
+    { key: 'all', label: 'All tools', icon: 'all' },
+    { key: 'flow', label: 'Flow & Oxygenation', icon: 'flow' },
+    { key: 'blood', label: 'Blood & Volume', icon: 'blood' },
+    { key: 'anticoagulation', label: 'Anticoagulation', icon: 'anticoagulation' },
+    { key: 'circuit', label: 'Circuit & Cannulas', icon: 'circuit' },
+    { key: 'pediatric', label: 'Pediatric', icon: 'pediatric' },
+    { key: 'time', label: 'Time & Conversion', icon: 'time' }
   ];
+  // One consistent set of thin line icons (24 × 24 viewBox, drawn in currentColor).
+  const sidebarIconPaths = {
+    all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+    flow: '<path d="M3 9.5c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 3.3-1.6 4.8-1.2"/><path d="M3 15.5c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 3.3-1.6 4.8-1.2"/>',
+    blood: '<path d="M12 3.5c3.2 3.8 6 7.2 6 10.6a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-10.6z"/>',
+    anticoagulation: '<path d="M14.5 4.5l5 5"/><path d="M17 7l-8.8 8.8-3.7.5.5-3.7L13.8 3.8"/><path d="M9.5 9.5l2 2"/><path d="M4.5 19.5l1.6-1.6"/>',
+    circuit: '<path d="M8.5 6.5H16a4.5 4.5 0 0 1 0 9h-1.5"/><path d="M15.5 17.5H8a4.5 4.5 0 0 1 0-9h1.5"/>',
+    pediatric: '<circle cx="12" cy="7.5" r="3"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0"/>',
+    time: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.7 1.8"/>',
+    favorites: '<path d="M12 4.2l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 16.3l-4.8 2.5.9-5.3-3.8-3.7 5.3-.8z"/>',
+    recent: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.7h3.7"/><path d="M12 8.5v3.7l2.5 1.6"/>'
+  };
+  function sidebarIconSvg(name) {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + (sidebarIconPaths[name] || '') + '</svg>';
+  }
 
   let inMemoryFavorites = [];
   let storageWriteFailed = false;
@@ -151,7 +167,7 @@
     button.setAttribute('data-pt-sidebar-view', key);
     const symbol = document.createElement('span');
     symbol.className = 'pt-sidebar-symbol';
-    symbol.textContent = icon;
+    symbol.innerHTML = sidebarIconSvg(icon);
     symbol.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
     name.textContent = label;
@@ -193,8 +209,8 @@
       nav.appendChild(sidebarOption(category.key, category.label, category.icon));
     });
     nav.appendChild(heading('Your space'));
-    nav.appendChild(sidebarOption('favorites', 'Favorites', '★'));
-    nav.appendChild(sidebarOption('recent', 'Recently used', '◷'));
+    nav.appendChild(sidebarOption('favorites', 'Favorites', 'favorites'));
+    nav.appendChild(sidebarOption('recent', 'Recently used', 'recent'));
 
     const results = document.createElement('section');
     results.id = 'pt-sidebar-inline-panel';
@@ -360,7 +376,7 @@
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.setAttribute('data-pt-mobile-view', view);
-      tab.textContent = view === 'favorites' ? '★ Favorites' : '◷ Recently used';
+      tab.textContent = view === 'favorites' ? 'Favorites' : 'Recently used';
       tab.addEventListener('click', () => {
         mobileView = view;
         mobileLinks();

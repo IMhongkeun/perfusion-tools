@@ -238,7 +238,11 @@ html:not(.dark) body { background-color: var(--pt-page); }
   background: transparent; color: var(--pt-muted); text-align: left;
   font-size: .82rem; font-weight: 550; cursor: pointer;
 }
-.pt-sidebar-symbol { display: inline-flex; align-items: center; justify-content: center; width: 1.2rem; color: var(--pt-accent); font-size: .85rem; }
+.pt-sidebar-symbol { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; color: var(--pt-muted); opacity: .85; transition: color .15s, opacity .15s; }
+.pt-sidebar-symbol svg { width: 1.1rem; height: 1.1rem; }
+.pt-sidebar-option:hover .pt-sidebar-symbol,
+.pt-sidebar-option[aria-expanded="true"] .pt-sidebar-symbol,
+.pt-sidebar-option[aria-pressed="true"] .pt-sidebar-symbol { color: var(--pt-primary); opacity: 1; }
 .pt-sidebar-option:hover { background: var(--pt-soft); color: var(--pt-ink); }
 .pt-sidebar-option[aria-pressed="true"] { background: var(--pt-soft); color: var(--pt-accent); font-weight: 750; }
 .pt-sidebar-results { margin-top: .75rem; padding-top: .7rem; border-top: 1px solid var(--pt-border); }

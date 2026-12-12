@@ -339,7 +339,7 @@
     .dark .cs-step { border-color: #243b53; background: #0f172a; }
     .cs-step-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; cursor: pointer; min-height: 48px; }
     .cs-step-head:focus-visible { outline: 2px solid #0891b2; outline-offset: -2px; border-radius: 1rem; }
-    .cs-step-num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem; border-radius: 9999px; background: #0f766e; color: #fff; font-size: .8rem; font-weight: 600; }
+    .cs-step-num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem; border-radius: 9999px; background: var(--pt-primary, #216e9d); color: #fff; font-size: .8rem; font-weight: 600; }
     .cs-step-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
     .cs-step-title { font-size: .95rem; font-weight: 600; color: #0f172a; }
     .dark .cs-step-title { color: #fff; }
@@ -353,8 +353,15 @@
     .dark .cs-field { color: #cbd5e1; }
     .cs-field input, .cs-field select, .cs-stepper input { font: inherit; font-size: .9rem; color: #0f172a; padding: .5rem .6rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; width: 100%; box-sizing: border-box; }
     .dark .cs-field input, .dark .cs-field select, .dark .cs-stepper input { color: #fff; background: #1e293b; border-color: #334155; }
-    .cs-link { all: unset; cursor: pointer; font-weight: 600; color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
-    .dark .cs-link { color: #5eead4; }
+    .cs-link { all: unset; cursor: pointer; font-weight: 600; color: var(--pt-primary, #216e9d); text-decoration: underline; text-underline-offset: 2px; }
+    .dark .cs-link { color: var(--pt-primary, #8bd7ef); }
+    .dark .cs-step-num { color: #0b1220; }
+    .cs-step { border-color: var(--pt-border, #dbe7f1); }
+    .cs-summary { background: linear-gradient(160deg, #0f3a5f, #164e7a); }
+    .dark .cs-summary { background: linear-gradient(160deg, #0f2a44, #143a5c); box-shadow: inset 0 0 0 1px #38516a; }
+    .cs-tile { background: rgb(255 255 255 / 10%); }
+    .cs-chip { background: var(--pt-soft, #edf5fc); color: var(--pt-primary-hover, #185c88); }
+    .dark .cs-chip { color: var(--pt-primary, #8bd7ef); }
     .cs-link:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
     .cs-stepper { display: flex; flex-direction: column; gap: .25rem; font-size: .75rem; color: #475569; }
     .dark .cs-stepper { color: #cbd5e1; }
@@ -467,22 +474,23 @@
             <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Patient → Hct → Flow &amp; DO₂ in one place. Cannulation, heparin and protamine come next.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span id="cs-defaults-chip" class="hidden rounded-full bg-teal-100 px-3 py-1 text-xs font-medium text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">Using your saved defaults</span>
+            <span id="cs-defaults-chip" class="cs-chip hidden rounded-full px-3 py-1 text-xs font-medium">Using your saved defaults</span>
             <button type="button" id="cs-new-case" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-primary-700 dark:bg-primary-900 dark:text-slate-100">New case</button>
           </div>
         </header>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Patient values stay on this page only and are cleared when you reload. Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula) are applied.</p>
+        <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">Values you enter are kept on this device until you start a new case (up to 24 h).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula) are applied. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <aside id="cs-summary" aria-label="Setup summary" class="order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl bg-primary-900 p-4 text-slate-100 space-y-3 dark:bg-primary-900 dark:ring-1 dark:ring-primary-700">
+          <aside id="cs-summary" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
             <h2 class="text-sm font-semibold text-white">Summary</h2>
             <div class="grid grid-cols-2 gap-2">
-              <div class="rounded-xl bg-primary-800 p-3"><div class="text-[11px] text-slate-400">BSA</div><div class="text-xl font-bold text-white"><span id="cs-sum-bsa">–</span> <span class="text-xs font-medium text-slate-300">m²</span></div></div>
-              <div class="rounded-xl bg-primary-800 p-3"><div class="text-[11px] text-slate-400">Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-slate-300">%</span></div><div id="cs-sum-hb" class="text-[11px] text-slate-400"></div></div>
-              <div class="rounded-xl bg-primary-800 p-3"><div class="text-[11px] text-slate-400">Planned flow</div><div class="text-xl font-bold text-white"><span id="cs-sum-flow">–</span> <span class="text-xs font-medium text-slate-300">L/min</span></div><div id="cs-sum-target" class="text-[11px] text-slate-400"></div></div>
-              <div class="rounded-xl bg-primary-800 p-3"><div class="text-[11px] text-slate-400">Live DO₂i</div><div id="cs-sum-do2" class="text-xl font-bold text-white">–</div><div id="cs-sum-live" class="text-[11px] text-slate-400"></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">BSA</div><div class="text-xl font-bold text-white"><span id="cs-sum-bsa">–</span> <span class="text-xs font-medium text-sky-100">m²</span></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-sky-100">%</span></div><div id="cs-sum-hb" class="text-[11px] text-sky-100/80"></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Planned flow</div><div class="text-xl font-bold text-white"><span id="cs-sum-flow">–</span> <span class="text-xs font-medium text-sky-100">L/min</span></div><div id="cs-sum-target" class="text-[11px] text-sky-100/80"></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Live DO₂i</div><div id="cs-sum-do2" class="text-xl font-bold text-white">–</div><div id="cs-sum-live" class="text-[11px] text-sky-100/80"></div></div>
             </div>
-            <ul class="space-y-1 text-xs text-slate-400">
+            <ul class="space-y-1 text-xs text-sky-100/80">
               <li class="flex justify-between"><span>Cannulation</span><span>next update</span></li>
               <li class="flex justify-between"><span>Heparin</span><span>next update</span></li>
               <li class="flex justify-between"><span>Protamine</span><span>next update</span></li>
@@ -547,7 +555,7 @@
                   <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                     <label class="cs-field">Unit volume (mL)<input id="cs-rbc-vol" type="number" inputmode="numeric" step="1" min="0" /></label>
                     <label class="cs-field">Unit Hct (%)<input id="cs-rbc-hct" type="number" inputmode="numeric" step="1" min="0" /></label>
-                    <div class="flex items-end"><button type="button" id="cs-rbc-save" class="hidden rounded-lg border border-teal-700 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50 dark:border-teal-400 dark:text-teal-200 dark:hover:bg-teal-900/30">Save as my default</button></div>
+                    <div class="flex items-end"><button type="button" id="cs-rbc-save" class="hidden rounded-lg border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50 dark:border-sky-300 dark:text-sky-200 dark:hover:bg-sky-900/30">Save as my default</button></div>
                   </div>
                   <p id="cs-rbc-message" class="mt-2 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">Used for RBC in the prime and for blood given during CPB.</p>
                 </div>
