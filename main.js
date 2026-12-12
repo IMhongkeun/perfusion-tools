@@ -10697,12 +10697,13 @@ const CPB_SETUP_ARTERIAL_SITES = [
 ];
 // SVC takes straight or angled single-stage cannulas (no femoral cannulas); RA takes two-/multi-stage;
 // IVC also takes femoral venous cannulas; femoral veins take femoral venous cannulas (and pediatric venous).
-// Rt IJV drains the SVC percutaneously (e.g. MICS): adults use a femoral arterial cannula for drainage,
-// children a pediatric arterial or venous cannula.
+// Rt IJV drains the SVC percutaneously (e.g. MICS): adults use the Medtronic Bio-Medicus NextGen cannula
+// (catalogued as "femoral arterial or jugular venous"; its jugular venous curve is used), children a
+// pediatric arterial or venous cannula.
 const CPB_SETUP_VENOUS_SITES = [
   { id: 'ra', label: 'Right atrium (two-stage)', short: 'RA', x: 135, y: 167, kinds: ['ven-twostage'], access: ['direct'] },
   { id: 'svc', label: 'Superior vena cava', short: 'SVC', x: 138, y: 124, kinds: ['ven-straight', 'ven-angled'], access: ['direct'] },
-  { id: 'rijv', label: 'Right internal jugular vein (to SVC)', short: 'Rt IJV', x: 130, y: 74, kinds: ['art-femoral', 'art-ped-femoral', 'ven-ped-perc'], access: ['direct'] },
+  { id: 'rijv', label: 'Right internal jugular vein (to SVC)', short: 'Rt IJV', x: 130, y: 74, kinds: ['ven-jugular', 'art-ped-femoral', 'ven-ped-perc'], access: ['direct'] },
   { id: 'ivc', label: 'Inferior vena cava', short: 'IVC', x: 139, y: 222, kinds: ['ven-straight', 'ven-angled', 'ven-femoral'], access: ['direct'] },
   { id: 'rfv', label: 'Right femoral vein', short: 'Rt femoral v.', x: 136, y: 404, kinds: ['ven-femoral', 'ven-ped-perc'], access: ['direct'] },
   { id: 'lfv', label: 'Left femoral vein', short: 'Lt femoral v.', x: 167, y: 404, kinds: ['ven-femoral', 'ven-ped-perc'], access: ['direct'] }
@@ -10710,13 +10711,13 @@ const CPB_SETUP_VENOUS_SITES = [
 const CPB_SETUP_CANNULA_KIND_LABELS = {
   'art-aortic': 'Aortic', 'art-femoral': 'Femoral arterial', 'ven-twostage': 'Two/multi-stage',
   'ven-straight': 'Straight', 'ven-angled': 'Angled', 'ven-femoral': 'Femoral venous',
-  'art-ped-aortic': 'Pediatric', 'art-ped-femoral': 'Pediatric arterial', 'ven-ped-perc': 'Pediatric venous'
+  'art-ped-aortic': 'Pediatric', 'art-ped-femoral': 'Pediatric arterial', 'ven-ped-perc': 'Pediatric venous',
+  'ven-jugular': 'Jugular (adult)'
 };
 const CPB_SETUP_PEDIATRIC_KINDS = ['art-ped-aortic', 'art-ped-femoral', 'ven-ped-perc'];
 const CPB_SETUP_UPPER_VENOUS_SITES = ['svc', 'rijv'];
 // CPB cannulas from the Cannula Pressure Drop data, grouped for site lists. Medtronic first (used in most
-// centres), then LivaNova and Getinge. Jugular/dual-lumen ECMO, aortic root and cardioplegia cannulas are
-// not listed here.
+// centres), then LivaNova and Getinge. Dual-lumen ECMO, aortic root and cardioplegia cannulas are not listed here.
 const CPB_SETUP_CANNULA_GROUPS = [
   { id: 'mdt-dlp-ped-arterial', manufacturer: 'Medtronic', model: 'DLP Pediatric One-piece Arterial Cannula', name: 'DLP pediatric one-piece arterial', kind: 'art-ped-aortic' },
   { id: 'mdt-nextgen-ped-fa', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Pediatric Arterial Cannula', name: 'Bio-Medicus NextGen pediatric arterial', kind: 'art-ped-femoral' },
@@ -10735,6 +10736,7 @@ const CPB_SETUP_CANNULA_GROUPS = [
   { id: 'mdt-dlp-angle', manufacturer: 'Medtronic', model: 'DLP Right Angle Single Stage Venous Cannulae', name: 'DLP right angle', kind: 'ven-angled' },
   { id: 'mdt-dlp-metal', manufacturer: 'Medtronic', model: 'DLP Single Stage Venous Cannulae with Right Angle Metal Tip', name: 'DLP right angle metal tip', kind: 'ven-angled' },
   { id: 'mdt-multistage-fv', manufacturer: 'Medtronic', model: 'Bio-Medicus Multi-stage Femoral Venous Cannula with Insertion Kit', name: 'Bio-Medicus multi-stage femoral venous', kind: 'ven-femoral' },
+  { id: 'mdt-nextgen-jugular', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Jugular Venous Cannula', name: 'Bio-Medicus NextGen (femoral arterial / jugular venous)', kind: 'ven-jugular' },
   { id: 'mdt-nextgen-bicaval', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Femoral Bi-caval Venous Cannula', name: 'Bio-Medicus NextGen femoral bi-caval', kind: 'ven-femoral' },
   { id: 'ln-optiflow-curved', manufacturer: 'LivaNova', model: 'Optiflow Aortic Arch Cannulae — Curved Tip, Wire-reinforced Tubing', name: 'Optiflow curved', kind: 'art-aortic' },
   { id: 'ln-optiflow-straight', manufacturer: 'LivaNova', model: 'Optiflow Aortic Arch Cannulae — Straight Tip, Wire-reinforced Tubing', name: 'Optiflow straight', kind: 'art-aortic' },

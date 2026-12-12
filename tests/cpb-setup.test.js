@@ -225,12 +225,12 @@ vm.runInContext(['isFiniteNumber', 'normalizePressureDropSeries', 'normalizePres
 const cann = cannContext.api;
 const normalized = cannulaData.map(cann.normalizePressureDropEntry);
 const catalog = cann.buildCpbSetupCannulaCatalog(normalized);
-// Every listed group matches real data; no jugular/ECMO, aortic root or cardioplegia cannula is listed.
+// Every listed group matches real data; no dual-lumen ECMO, aortic root or cardioplegia cannula is listed.
 assert.strictEqual(catalog.length, cann.CPB_SETUP_CANNULA_GROUPS.length, 'Every cannula group matches data entries');
 const listed = catalog.flatMap(group => group.options.map(option => option.entry));
 assert(listed.length >= 140, `Expected most adult CPB cannulas to be listed (${listed.length})`);
 for (const entry of listed) {
-  assert(!/Jugular|Avalon|Aortic Root|Coronary Ostia|Retrograde/i.test(entry.model), `${entry.model} is not a CPB site cannula`);
+  assert(!/Avalon|Aortic Root|Coronary Ostia|Retrograde/i.test(entry.model), `${entry.model} is not a CPB site cannula`);
 }
 for (const entry of normalized) {
   if (/^(Arterial Femoral|Aortic Arch|Optiflow|EOPA|Select|MC2|DLP Single|DLP Right|DLP Malleable|DLP Pediatric|Bio-Medicus NextGen Pediatric)/.test(entry.model)) {
@@ -263,8 +263,11 @@ assert.strictEqual(cann.cpbSetupCannulaFr('PVL 2155'), null);
 const siteKinds = Object.fromEntries(cann.CPB_SETUP_VENOUS_SITES.map(site => [site.id, site.kinds]));
 assert(!siteKinds.svc.includes('ven-femoral') && JSON.stringify(siteKinds.ra) === '["ven-twostage"]' && JSON.stringify(siteKinds.rfv) === '["ven-femoral","ven-ped-perc"]');
 assert(siteKinds.ivc.includes('ven-femoral'));
-// Rt IJV drains the SVC: adult femoral arterial cannulas, pediatric NextGen arterial or venous; femoral veins also take pediatric venous.
-assert.deepStrictEqual(JSON.parse(JSON.stringify(siteKinds.rijv)), ['art-femoral', 'art-ped-femoral', 'ven-ped-perc']);
+// Rt IJV drains the SVC: adults the Medtronic NextGen (jugular venous curve) only, children NextGen pediatric arterial or venous;
+// femoral veins also take pediatric venous.
+assert.deepStrictEqual(JSON.parse(JSON.stringify(siteKinds.rijv)), ['ven-jugular', 'art-ped-femoral', 'ven-ped-perc']);
+const jugular = catalog.filter(group => group.kind === 'ven-jugular');
+assert(jugular.length === 1 && jugular[0].manufacturer === 'Medtronic' && jugular[0].options.length === 6, 'Rt IJV adult list is the Medtronic NextGen jugular venous 15–25 Fr');
 assert(siteKinds.rfv.includes('ven-ped-perc') && siteKinds.lfv.includes('ven-ped-perc'));
 const artKinds = Object.fromEntries(cann.CPB_SETUP_ARTERIAL_SITES.map(site => [site.id, site.kinds]));
 assert(artKinds.asc.includes('art-ped-aortic') && artKinds.rfa.includes('art-ped-femoral'));
