@@ -10621,7 +10621,9 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     ['flow', 'hb', 'pao2'].forEach(key => {
       if (parsed.live && (parsed.live[key] === null || Number.isFinite(parsed.live[key]))) live[key] = parsed.live[key];
     });
-    const rbc = parsed.rbc && Number.isFinite(parsed.rbc.volume) && Number.isFinite(parsed.rbc.hct)
+    // Each RBC field is a number or null (left blank); an incomplete spec is restored as incomplete.
+    const rbcField = (value) => (value === null || Number.isFinite(value) ? value : undefined);
+    const rbc = parsed.rbc && rbcField(parsed.rbc.volume) !== undefined && rbcField(parsed.rbc.hct) !== undefined
       ? { volume: parsed.rbc.volume, hct: parsed.rbc.hct } : null;
     return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc };
   } catch (_) {
@@ -10654,7 +10656,9 @@ function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCp
   let hct = null;
   let ebvMl = null;
   let hctMessage = '';
-  if (weightKg > 0 && preCpbHct > 0) {
+  if (weightKg > 0 && preCpbHct > 0 && primeVolumeMl === null) {
+    hctMessage = 'Enter the prime volume (mL).';
+  } else if (weightKg > 0 && preCpbHct > 0) {
     const result = calculatePreCpbHct({
       patientType, ebvCoef: ebvCoefValue, weightKg, preCpbHct, primeVolumeMl,
       rbcUnits: primeRbcUnits, rbcVolumePerUnitMl: rbcUnitVolumeMl, rbcUnitHct: rbcUnitHctPercent
@@ -10745,7 +10749,7 @@ function initCpbSetupPage() {
     if (!caseState.startedAt) caseState.startedAt = now;
     const fields = {};
     CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: rbc.volume > 0 && rbc.hct > 0 ? { volume: rbc.volume, hct: rbc.hct } : null }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null } }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -10775,7 +10779,8 @@ function initCpbSetupPage() {
     const weightKg = numberValue('cs-weight');
     const bsaMethod = el('cs-bsa-method')?.value || 'Mosteller';
     const preCpbHct = numberValue('cs-pre-hct');
-    const primeVolumeMl = numberValue('cs-prime') ?? 0;
+    // A blank prime is missing (as on the Predicted Hematocrit page); an entered 0 is allowed.
+    const primeVolumeMl = numberValue('cs-prime');
     const ebvInput = el('cs-ebv-coef');
     if (ebvInput) ebvInput.placeholder = String(defaultEbvCoef(patientType));
     const ebvCoefValue = numberValue('cs-ebv-coef') ?? defaultEbvCoef(patientType);
@@ -10832,7 +10837,9 @@ function initCpbSetupPage() {
     const currentHctInput = el('cs-cur-hct');
     if (currentHctInput) currentHctInput.placeholder = plan.hct !== null ? plan.hct.toFixed(1) : '';
     const whatIfHct = currentHct ?? plan.hct;
-    if (weightKg > 0 && whatIfHct > 0) {
+    if (primeVolumeMl === null) {
+      setText('cs-whatif-result', 'Enter the prime volume (mL) first.');
+    } else if (weightKg > 0 && whatIfHct > 0) {
       const whatIf = computeOnPumpHctAdjustment({
         // The circuit volume at CPB start includes RBC product added to the prime; its cells are
         // already reflected in the current Hct, so only the volume is added here.

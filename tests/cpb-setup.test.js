@@ -137,6 +137,11 @@ assert.strictEqual(computeCpbSetupPlan({ ...base, pao2: null }).plannedFlow, nul
 // Incomplete RBC product with RBC in the prime gives a validation message, not a stale value.
 const badRbc = computeCpbSetupPlan({ ...base, primeRbcUnits: 1, rbcUnitVolumeMl: null });
 assert.strictEqual(badRbc.hct, null);
+const noPrime = computeCpbSetupPlan({ ...base, primeVolumeMl: null });
+assert.strictEqual(noPrime.hct, null, 'A blank prime is missing, not 0 mL');
+assert.strictEqual(noPrime.plannedFlow, null);
+assert(/prime volume/i.test(noPrime.hctMessage));
+close(computeCpbSetupPlan({ ...base, primeVolumeMl: 0 }).hct, 38, 6, 'An entered 0 mL prime is allowed');
 assert(/RBC unit volume/.test(badRbc.hctMessage));
 
 // Live check: DO2i from flow, Hb and PaO2 with the GDP formula; flow needed for the target at that Hb.
@@ -182,6 +187,9 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage), null);
 const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
 assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null } }'));
 for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
 assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
 assert(initSource.includes('saveCase();\n  };'), 'Every recalculation keeps the case up to date');
