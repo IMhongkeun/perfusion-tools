@@ -65,6 +65,12 @@ for (const step of ['patient', 'hct', 'flow']) {
 // Steppers point at live inputs that exist.
 for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(match[1]) || html.includes(`id="${match[1]}"`));
 
+// Review fixes: a cleared live field gives no result (not the plan value); New case resets oxygenation;
+// the During-CPB baseline includes RBC product volume in the prime.
+assert(initSource.includes("live.flow !== undefined ? live.flow :") && initSource.includes("live.hb !== undefined ? live.hb :"), 'Cleared live inputs are not replaced by the plan');
+assert(/resetLive\(\);\n\s*setValue\('cs-sao2', CPB_SETUP_SITE_DEFAULTS\.sao2\);\n\s*setValue\('cs-pao2', CPB_SETUP_SITE_DEFAULTS\.pao2\);/.test(initSource), 'New case resets SaO2 and PaO2');
+assert(initSource.includes('primeVolume: primeVolumeMl + primeRbcUnits * rbc.volume'), 'On-pump baseline includes RBC prime volume');
+
 // Privacy: the page never writes patient values; the only write is the RBC unit default.
 assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');
 assert.strictEqual((initSource.match(/saveInstitutionDefaults\(/g) || []).length, 1);
@@ -122,5 +128,9 @@ close(live.do2i, (3.6 / bsa) * liveCao2 * 10, 6, 'Live DO2i');
 close(live.flowForTarget, 280 * bsa / (liveCao2 * 10), 6, 'Flow for target');
 assert.strictEqual(live.atTarget, live.do2i >= 280);
 assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 0, hb: 10, sao2: 100, pao2: 200, bsa, targetDo2i: 280 }), null);
+
+const neonatePlan = computeCpbSetupPlan({ ...base, patientType: 'neonate', heightCm: 55, weightKg: 5, ebvCoefValue: 90, primeVolumeMl: 200, primeRbcUnits: 1, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60 });
+const afterFluid = context.api.computeOnPumpHctAdjustment({ patientType: 'neonate', weightKg: 5, ebvCoefValue: 90, primeVolume: 200 + 300, currentHct: neonatePlan.hct, addedCrystalloid: 100, rbcUnits: 0, rbcUnitVol: 300, rbcUnitHct: 60 });
+assert.strictEqual(afterFluid.predictedHct.toFixed(1), '33.4', 'Adding 100 mL to the RBC-primed circuit dilutes from the full circuit volume');
 
 console.log('CPB setup tests passed.');

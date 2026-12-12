@@ -10585,7 +10585,7 @@ function initCircuitPressurePage() {
 // -----------------------------
 // Hb ≈ Hct ÷ 3 is an approximation, used here only to plan flow (shown as approximate on screen).
 const CPB_SETUP_HCT_TO_HB_DIVISOR = 3;
-const CPB_SETUP_SITE_DEFAULTS = { primeVolumeMl: 1200, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, targetDo2i: 280, bsaMethod: 'Mosteller' };
+const CPB_SETUP_SITE_DEFAULTS = { primeVolumeMl: 1200, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, targetDo2i: 280, bsaMethod: 'Mosteller', sao2: 100, pao2: 250 };
 const CPB_SETUP_PATIENT_LABELS = { adult_m: 'Adult M', adult_f: 'Adult F', child: 'Child', infant: 'Infant', neonate: 'Neonate' };
 
 function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits = 0, rbcUnitVolumeMl, rbcUnitHctPercent, targetDo2i, sao2, pao2 }) {
@@ -10651,7 +10651,9 @@ function initCpbSetupPage() {
   setValue('cs-rbc-vol', rbc.volume);
   setValue('cs-rbc-hct', rbc.hct);
 
-  const live = { flow: null, hb: null, pao2: null };
+  // undefined = follow the plan; null = the user cleared the field (no value, no result).
+  const live = { flow: undefined, hb: undefined, pao2: undefined };
+  const resetLive = () => { live.flow = undefined; live.hb = undefined; live.pao2 = undefined; };
 
   // The EBV coefficient box shows the saved (or site) value for the patient type as a placeholder;
   // a typed value overrides it for this case only.
@@ -10731,7 +10733,9 @@ function initCpbSetupPage() {
     const whatIfHct = currentHct ?? plan.hct;
     if (weightKg > 0 && whatIfHct > 0) {
       const whatIf = computeOnPumpHctAdjustment({
-        patientType, weightKg, ebvCoefValue, primeVolume: primeVolumeMl,
+        // The circuit volume at CPB start includes RBC product added to the prime; its cells are
+        // already reflected in the current Hct, so only the volume is added here.
+        patientType, weightKg, ebvCoefValue, primeVolume: primeVolumeMl + primeRbcUnits * rbc.volume,
         netIoChange: numberValue('cs-net-io') ?? 0, currentHct: whatIfHct,
         addedCrystalloid: numberValue('cs-add-fluid') ?? 0, rbcUnits: numberValue('cs-add-rbc-units') ?? 0,
         rbcUnitVol: rbc.volume, rbcUnitHct: rbc.hct, ultrafiltrationRemoved: numberValue('cs-uf-removed') ?? 0
@@ -10752,14 +10756,15 @@ function initCpbSetupPage() {
     } else {
       setText('cs-flow-result', 'Needs BSA (step 1), Hct (step 2) and a target DO₂i.');
     }
-    const liveFlow = live.flow ?? (plan.plannedFlow ? Math.round(plan.plannedFlow * 10) / 10 : null);
-    const liveHb = live.hb ?? (plan.hb !== null ? Math.round(plan.hb * 10) / 10 : null);
-    const livePao2 = live.pao2 ?? pao2;
+    // The live flow starts at the planned flow rounded up to 0.1 L/min, so it begins at or above target.
+    const liveFlow = live.flow !== undefined ? live.flow : (plan.plannedFlow ? Math.ceil(plan.plannedFlow * 10) / 10 : null);
+    const liveHb = live.hb !== undefined ? live.hb : (plan.hb !== null ? Math.round(plan.hb * 10) / 10 : null);
+    const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
     [['cs-live-flow', liveFlow], ['cs-live-hb', liveHb], ['cs-live-pao2', livePao2]].forEach(([id, value]) => {
       const input = el(id);
       if (input && document.activeElement !== input) input.value = value === null ? '' : String(value);
     });
-    const liveResult = computeCpbSetupLiveDo2({ flowLmin: liveFlow, hb: liveHb, sao2, pao2: livePao2, bsa: plan.bsa, targetDo2i });
+    const liveResult = livePao2 === null ? null : computeCpbSetupLiveDo2({ flowLmin: liveFlow, hb: liveHb, sao2, pao2: livePao2, bsa: plan.bsa, targetDo2i });
     const bar = el('cs-do2-bar');
     const mark = el('cs-do2-target-mark');
     const barMax = 500;
@@ -10770,7 +10775,7 @@ function initCpbSetupPage() {
         bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-teal-500' : 'bg-amber-500'}`;
       }
     } else {
-      setText('cs-live-result', 'Needs BSA, flow and Hb.');
+      setText('cs-live-result', 'Needs BSA, flow, Hb and PaO₂.');
       if (bar && bar.style) bar.style.width = '0%';
     }
     if (mark && mark.style && targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
@@ -10866,7 +10871,7 @@ function initCpbSetupPage() {
     });
   });
   const liveReset = el('cs-live-reset');
-  if (liveReset) liveReset.addEventListener('click', () => { live.flow = null; live.hb = null; live.pao2 = null; render(); });
+  if (liveReset) liveReset.addEventListener('click', () => { resetLive(); render(); });
 
   const newCase = el('cs-new-case');
   if (newCase) {
@@ -10874,7 +10879,9 @@ function initCpbSetupPage() {
       ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-ebv-coef', 'cs-cur-hct'].forEach(id => setValue(id, ''));
       ['cs-prime-rbc-units', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, 0));
       setValue('cs-pttype', 'adult_m');
-      live.flow = null; live.hb = null; live.pao2 = null;
+      resetLive();
+      setValue('cs-sao2', CPB_SETUP_SITE_DEFAULTS.sao2);
+      setValue('cs-pao2', CPB_SETUP_SITE_DEFAULTS.pao2);
       rbc.volume = rbc.savedVolume ?? CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl;
       rbc.hct = rbc.savedHct ?? CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent;
       setValue('cs-rbc-vol', rbc.volume);
