@@ -7,13 +7,13 @@
 
   <title>CPB Setup (prototype) | Perfusion Tools</title>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta name="description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="CPB Setup (prototype)" />
-  <meta property="og:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta property="og:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta property="og:url" content="https://perfusiontools.com/cpb-setup/" />
   <meta name="twitter:title" content="CPB Setup (prototype)" />
-  <meta name="twitter:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta name="twitter:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta name="theme-color" content="#f8fafc" id="theme-color-meta" />
   <link rel="canonical" href="https://perfusiontools.com/cpb-setup/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -382,6 +382,12 @@
     .cs-note { font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
     .dark .cs-note { color: #94a3b8; }
     .cs-step-summary { text-wrap: pretty; }
+    #cs-print { display: none; }
+    /* Print shows only the summary text: the page script moves #cs-print to <body> before printing. */
+    @media print {
+      body > *:not(#cs-print) { display: none !important; }
+      #cs-print { display: block !important; margin: 0; white-space: pre-wrap; font: 11pt/1.45 system-ui, sans-serif; color: #000; }
+    }
     .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; }
     @media (min-width: 640px) { .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
     .cs-cann-fig { grid-area: fig; display: flex; flex-direction: column; gap: .4rem; }
@@ -460,8 +466,8 @@
       '/cpb-setup': {
         title: 'CPB Setup (prototype) | Perfusion Tools',
         h1: 'CPB Setup',
-        description: 'One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults.',
-        headingDescription: 'Patient, Hct and flow in one place.',
+        description: 'One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults.',
+        headingDescription: 'Patient, Hct, flow, cannulation, heparin and protamine in one place.',
         canonicalPath: '/cpb-setup/'
       }
     };
@@ -555,7 +561,7 @@
         <header class="flex flex-wrap items-end justify-between gap-3">
           <div class="space-y-1">
             <h1 id="page-heading" class="text-2xl md:text-3xl font-bold text-primary-900 dark:text-white">CPB Setup</h1>
-            <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Patient → Hct → Flow &amp; DO₂ in one place. Cannulation, heparin and protamine come next.</p>
+            <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Patient → Hct → Flow &amp; DO₂ → Cannulation → Heparin → Protamine in one place.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span id="cs-defaults-chip" class="cs-chip hidden rounded-full px-3 py-1 text-xs font-medium">Using your saved defaults</span>
@@ -582,6 +588,11 @@
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Heparin bolus</div><div class="text-xl font-bold text-white"><span id="cs-sum-heparin">–</span> <span class="text-xs font-medium text-sky-100">U</span></div><div id="cs-sum-heparin-note" class="text-[11px] text-sky-100/80"></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Protamine</div><div class="text-xl font-bold text-white"><span id="cs-sum-protamine">–</span> <span class="text-xs font-medium text-sky-100">mg</span></div><div id="cs-sum-protamine-note" class="text-[11px] text-sky-100/80"></div></div>
             </div>
+            <div class="flex gap-2">
+              <button type="button" id="cs-copy-summary" class="flex-1 rounded-lg bg-sky-300 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-sky-200">Copy summary</button>
+              <button type="button" id="cs-print-summary" class="rounded-lg border border-sky-200/60 px-3 py-2 text-sm font-medium text-white hover:bg-white/10">Print</button>
+            </div>
+            <p id="cs-copy-status" class="text-[11px] text-sky-100/80" aria-live="polite"></p>
           </aside>
 
           <div id="cs-steps" class="space-y-3">
@@ -868,6 +879,7 @@
         </div>
       </section>
     </main>
+    <pre id="cs-print" aria-hidden="true"></pre>
   </div>
 
   <footer class="hidden md:block mt-10 border-t border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900/90 mt-auto">

@@ -348,6 +348,9 @@ for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-addi
   assert(caseApi.CPB_SETUP_CASE_FIELDS.includes(id), `${id} kept with the case`);
 }
 assert(!html.includes('Coming next'), 'All six steps are in place');
+// Copy summary / Print use the step summaries only (no analytics, no identifiers) and print just that text.
+assert(initSource.includes("navigator.clipboard.writeText(value)") && initSource.includes("setText('cs-print', summaryText());"));
+assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
 // Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');
 assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'calculated as 0 U']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U']"), 'Negative UFH entries are flagged');

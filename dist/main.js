@@ -11298,16 +11298,17 @@ function initCpbSetupPage() {
       if (!artSite && !venSites.length) {
         sumHost.replaceChildren(make('span', '', 'Not set'));
       } else {
-        const line = (label, value) => {
+        const line = (label, value, full) => {
           const row = make('div', 'cs-sum-line');
+          if (full) row.setAttribute('data-full', full);
           row.appendChild(make('span', '', label));
           row.appendChild(make('span', '', value));
           return row;
         };
-        const rows = [line(artSite ? `A · ${artSite.short}` : 'A', artSite ? (artPick ? artPick.short : 'not chosen') : 'not set')];
+        const rows = [line(artSite ? `A · ${artSite.short}` : 'A', artSite ? (artPick ? artPick.short : 'not chosen') : 'not set', artPick ? artPick.text : '')];
         if (venSites.length) {
           venPicks.forEach(({ site, share, pick }) => {
-            rows.push(line(`V · ${site.short}${share < 1 ? ` (${Math.round(share * 100)}%)` : ''}`, pick ? pick.short : 'not chosen'));
+            rows.push(line(`V · ${site.short}${share < 1 ? ` (${Math.round(share * 100)}%)` : ''}`, pick ? pick.short : 'not chosen', pick ? pick.text : ''));
           });
         } else {
           rows.push(line('V', 'not set'));
@@ -11363,7 +11364,7 @@ function initCpbSetupPage() {
       setText('cs-summary-heparin', keepUnits(`${dose} U/kg · ${strategy === 'auto' ? `Auto → ${weightLabel}` : weightLabel} → ${fmtUnits(plan.initialBolus)} U`));
     } else {
       setText('cs-hep-result', dose > 0 ? 'Needs height and weight (step 1).' : 'Enter a dose (U/kg).');
-      setText('cs-summary-heparin', 'Needs height, weight and dose');
+      setText('cs-summary-heparin', dose > 0 ? 'Needs height and weight' : 'Enter a dose (U/kg)');
     }
     const obese = Boolean(plan && !pediatric && plan.bmi >= 30);
     toggleHidden('cs-hep-obese', !obese);
@@ -11627,7 +11628,7 @@ function initCpbSetupPage() {
     setText('cs-sum-flow', fixed(plan.plannedFlow, 2));
     setText('cs-sum-target', targetDo2i > 0 ? `DO₂i ${targetDo2i}` : '');
     setText('cs-sum-do2', liveResult ? String(Math.round(liveResult.do2i)) : '–');
-    setText('cs-sum-live', liveResult ? `${liveFlow} L/min · Hb ${liveHb} · PaO₂ ${livePao2}` : '');
+    setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)}` : '');
     renderCannulation(liveFlow);
     renderHeparinProtamine({ patientType, heightCm, weightKg, bsaMethod });
     saveCase();
@@ -11733,6 +11734,58 @@ function initCpbSetupPage() {
       cannUi.openLists = {};
       openStep('patient', true);
       render();
+    });
+  }
+
+  // Copy summary / Print: plain text of the step summaries (numbers only, no names or identifiers).
+  const summaryText = () => {
+    const text = (id) => String(el(id)?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${clockTime(now.getTime())}`;
+    const lines = [`CPB setup summary · ${stamp}`,
+      `Patient: ${text('cs-summary-patient')}`,
+      `Hct: ${text('cs-summary-hct')}`,
+      `Flow & DO2: ${text('cs-summary-flow')}${text('cs-sum-live') ? ` (live ${text('cs-sum-live')})` : ''}`,
+      `Cannulation: ${text('cs-summary-cannula')}`];
+    const cannulaRows = el('cs-sum-cannula')?.querySelectorAll ? Array.from(el('cs-sum-cannula').querySelectorAll('.cs-sum-line')) : [];
+    cannulaRows.forEach(row => {
+      const parts = Array.from(row.children).map(child => String(child.textContent).replace(/\u00a0/g, ' ').trim());
+      lines.push(`  ${parts[0]}: ${row.getAttribute('data-full') || parts[1]}`);
+    });
+    lines.push(`Heparin: ${text('cs-summary-heparin')}`, `Protamine: ${text('cs-summary-protamine')}`,
+      'Reference values (manufacturer curves, published formulas). Check against your institutional protocol.');
+    return lines.join('\n');
+  };
+  const copyButton = el('cs-copy-summary');
+  if (copyButton) {
+    copyButton.addEventListener('click', () => {
+      const value = summaryText();
+      const done = (ok) => setText('cs-copy-status', ok ? 'Summary copied.' : 'Copy was blocked by the browser: use Print instead.');
+      const fallback = () => {
+        try {
+          const area = document.createElement('textarea');
+          area.value = value;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const ok = document.execCommand('copy');
+          area.remove();
+          done(ok);
+        } catch (_) { done(false); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(() => done(true), fallback);
+      else fallback();
+    });
+  }
+  const printButton = el('cs-print-summary');
+  if (printButton) {
+    printButton.addEventListener('click', () => {
+      const printNode = el('cs-print');
+      if (printNode && printNode.parentNode !== document.body) document.body.appendChild(printNode);
+      setText('cs-print', summaryText());
+      window.print();
     });
   }
 
