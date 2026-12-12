@@ -10594,7 +10594,8 @@ const CPB_SETUP_PATIENT_LABELS = { adult_m: 'Adult M', adult_f: 'Adult F', child
 const CPB_SETUP_CASE_STORAGE_KEY = 'perfusiontools.cpbSetup.case.v1';
 const CPB_SETUP_CASE_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
 const CPB_SETUP_CASE_FIELDS = ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef',
-  'cs-prime-rbc-units', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2'];
+  'cs-prime-rbc-units', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+  'cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref'];
 
 function getCpbSetupCaseStorage() {
   try {
@@ -10898,6 +10899,37 @@ function sanitizeCpbSetupCannulaState(raw) {
   return state;
 }
 
+// --- Steps 5–6: heparin and protamine ---
+const CPB_SETUP_HEPARIN_DOSES = [250, 300, 350, 400];
+const CPB_SETUP_PROTAMINE_RATIOS = [0.6, 0.8, 0.9, 1.0];
+const CPB_SETUP_PROTAMINE_BASES = [
+  { id: 'total', label: 'Total UFH', short: 'total UFH' },
+  { id: 'initial', label: 'Initial bolus', short: 'initial bolus' },
+  { id: 'custom', label: 'Custom reference', short: 'custom reference' }
+];
+
+// Same formula as the Heparin Management page: protamine mg = UFH reference ÷ 100 × ratio, also shown
+// rounded to 25 mg. Total and initial references need the initial UFH actually given (not the plan);
+// a blank or negative additional or prime amount counts as 0.
+function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additional, prime, customReference }) {
+  const given = initialGiven > 0 ? initialGiven : null;
+  const extra = (additional > 0 ? additional : 0) + (prime > 0 ? prime : 0);
+  const references = {
+    total: given !== null ? given + extra : null,
+    initial: given,
+    custom: customReference > 0 ? customReference : null
+  };
+  const ratioValid = ratio > 0;
+  const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);
+  const byBasis = { total: mgFor(references.total), initial: mgFor(references.initial), custom: mgFor(references.custom) };
+  const mg = byBasis[basis] ?? null;
+  return {
+    references, byBasis, ratioValid, reference: references[basis] ?? null, mg,
+    rounded: mg !== null ? Math.round(mg / 25) * 25 : null,
+    needsGiven: basis !== 'custom' && given === null
+  };
+}
+
 function initCpbSetupPage() {
   const page = el('cpb-setup-page');
   if (!page || initCpbSetupPage.initialized) return;
@@ -10915,7 +10947,8 @@ function initCpbSetupPage() {
   const keepUnits = (text) => text.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join(' · ');
 
   const saved = readInstitutionDefaults().values;
-  const usesSavedDefaults = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', 'targetDo2i', 'gdpBsaMethod', ...Object.values(EBV_COEF_DEFAULT_KEYS)]
+  const usesSavedDefaults = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', 'targetDo2i', 'gdpBsaMethod', ...Object.values(EBV_COEF_DEFAULT_KEYS),
+    'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']
     .some(key => saved[key] !== undefined);
   const chip = el('cs-defaults-chip');
   if (chip && chip.classList) chip.classList.toggle('hidden', !usesSavedDefaults);
@@ -10925,6 +10958,11 @@ function initCpbSetupPage() {
     setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
     setValue('cs-target-do2i', saved.targetDo2i ?? CPB_SETUP_SITE_DEFAULTS.targetDo2i);
     setValue('cs-bsa-method', saved.gdpBsaMethod ?? CPB_SETUP_SITE_DEFAULTS.bsaMethod);
+    setValue('cs-hep-dose', saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG);
+    setValue('cs-hep-strategy', 'auto');
+    setValue('cs-prot-ratio', saved.protamineRatio ?? 0.8);
+    setValue('cs-prot-basis', saved.protamineBasis ?? 'total');
+    setValue('cs-hep-prime', saved.circuitPrimeHeparinUnits ?? '');
   };
   applyProtocolDefaults();
 
@@ -11260,16 +11298,17 @@ function initCpbSetupPage() {
       if (!artSite && !venSites.length) {
         sumHost.replaceChildren(make('span', '', 'Not set'));
       } else {
-        const line = (label, value) => {
+        const line = (label, value, full) => {
           const row = make('div', 'cs-sum-line');
+          if (full) row.setAttribute('data-full', full);
           row.appendChild(make('span', '', label));
           row.appendChild(make('span', '', value));
           return row;
         };
-        const rows = [line(artSite ? `A · ${artSite.short}` : 'A', artSite ? (artPick ? artPick.short : 'not chosen') : 'not set')];
+        const rows = [line(artSite ? `A · ${artSite.short}` : 'A', artSite ? (artPick ? artPick.short : 'not chosen') : 'not set', artPick ? artPick.text : '')];
         if (venSites.length) {
           venPicks.forEach(({ site, share, pick }) => {
-            rows.push(line(`V · ${site.short}${share < 1 ? ` (${Math.round(share * 100)}%)` : ''}`, pick ? pick.short : 'not chosen'));
+            rows.push(line(`V · ${site.short}${share < 1 ? ` (${Math.round(share * 100)}%)` : ''}`, pick ? pick.short : 'not chosen', pick ? pick.text : ''));
           });
         } else {
           rows.push(line('V', 'not set'));
@@ -11284,6 +11323,110 @@ function initCpbSetupPage() {
       : (mixed ? 'The chosen curves were measured in different media (water vs not stated): compare their ΔP with care.' : ''));
   };
 
+  // --- Steps 5–6: heparin and protamine ---
+  const fmtUnits = (value) => Math.round(value).toLocaleString('en-US');
+  const buildChips = (hostId, items, onPick) => {
+    const host = el(hostId);
+    if (!host || typeof document === 'undefined') return [];
+    return items.map(item => {
+      const chip = make('button', 'cs-site-chip', item.label);
+      chip.type = 'button';
+      chip.addEventListener('click', () => { onPick(item.value); render(); });
+      host.appendChild(chip);
+      return { value: item.value, node: chip };
+    });
+  };
+  const pressChips = (chips, isOn) => chips.forEach(({ value, node }) => node.setAttribute('aria-pressed', String(isOn(value))));
+  const doseChips = buildChips('cs-hep-dose-chips', CPB_SETUP_HEPARIN_DOSES.map(dose => ({ value: dose, label: String(dose) })), (dose) => setValue('cs-hep-dose', dose));
+  const strategyChips = buildChips('cs-hep-strategy-chips', [['auto', 'Auto'], ['tbw', 'TBW'], ['abw', 'ABW'], ['ibw', 'IBW']].map(([value, label]) => ({ value, label })), (value) => setValue('cs-hep-strategy', value));
+  const basisChips = buildChips('cs-prot-basis-chips', CPB_SETUP_PROTAMINE_BASES.map(basis => ({ value: basis.id, label: basis.label })), (value) => setValue('cs-prot-basis', value));
+  const ratioChips = buildChips('cs-prot-ratio-chips', CPB_SETUP_PROTAMINE_RATIOS.map(ratio => ({ value: ratio, label: ratio.toFixed(1) })), (ratio) => setValue('cs-prot-ratio', ratio));
+  const toggleHidden = (id, hidden) => { const node = el(id); if (node && node.classList) node.classList.toggle('cs-hidden', hidden); };
+  let plannedBolus = null;
+  const usePlan = el('cs-hep-use-plan');
+  if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { setValue('cs-hep-given', plannedBolus); render(); } });
+
+  const renderHeparinProtamine = ({ patientType, heightCm, weightKg, bsaMethod }) => {
+    const pediatric = ['child', 'infant', 'neonate'].includes(patientType);
+    const dose = numberValue('cs-hep-dose');
+    // Children are dosed on total body weight: the adult IBW/ABW rules do not apply.
+    const strategy = pediatric ? 'tbw' : (el('cs-hep-strategy')?.value || 'auto');
+    const sex = patientType === 'adult_f' ? 'female' : (pediatric ? null : 'male');
+    pressChips(doseChips, (value) => value === dose);
+    pressChips(strategyChips, (value) => value === strategy);
+    toggleHidden('cs-hep-strategy-wrap', pediatric);
+    toggleHidden('cs-hep-peds', !pediatric);
+    const plan = dose > 0 ? computeHeparinPlan({ heightCm, weightKg, sex, doseUnit: dose, weightStrategy: strategy, bsaMethod }) : null;
+    plannedBolus = plan ? plan.initialBolus : null;
+    const weightLabel = { auto: plan && plan.bmi >= 40 ? 'ABW (0.3)' : (plan && plan.bmi >= 30 ? 'ABW (0.4)' : 'TBW'), tbw: 'TBW', ibw: 'IBW', abw: plan && plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)' }[strategy];
+    if (plan) {
+      setText('cs-hep-result', keepUnits(`Bolus ${fmtUnits(plan.initialBolus)} U · ${dose} U/kg × ${plan.dosingWeight.toFixed(1)} kg (${weightLabel}) · TBW ${plan.tbw.toFixed(1)} kg`));
+      setText('cs-summary-heparin', keepUnits(`${dose} U/kg · ${strategy === 'auto' ? `Auto → ${weightLabel}` : weightLabel} → ${fmtUnits(plan.initialBolus)} U`));
+    } else {
+      setText('cs-hep-result', dose > 0 ? 'Needs height and weight (step 1).' : 'Enter a dose (U/kg).');
+      setText('cs-summary-heparin', dose > 0 ? 'Needs height and weight' : 'Enter a dose (U/kg)');
+    }
+    const obese = Boolean(plan && !pediatric && plan.bmi >= 30);
+    toggleHidden('cs-hep-obese', !obese);
+    toggleHidden('cs-hep-why', !obese);
+    if (obese) {
+      const autoWeight = plan.bmi >= 40 ? plan.abwSuper : plan.abw;
+      setText('cs-hep-obese', keepUnits(`BMI ${plan.bmi.toFixed(1)}: consider an adjusted dosing weight. Auto uses ${plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)'} ${autoWeight.toFixed(1)} kg → ${fmtUnits(autoWeight * dose)} U · TBW ${fmtUnits(plan.tbwBolus)} U${plan.bmi >= 50 ? ' · BMI ≥ 50: ACT may be unreliable, consider heparin concentration or anti-Xa' : ''}. Reasons below.`));
+    }
+    toggleHidden('cs-hep-high', !(plan && plan.isHighDose));
+    setText('cs-sum-heparin', plan ? fmtUnits(plan.initialBolus) : '–');
+    setText('cs-sum-heparin-note', plan ? `${dose} U/kg · ${weightLabel}` : '');
+
+    // Protamine uses the UFH actually given; the plan is only copied in on request.
+    const basis = el('cs-prot-basis')?.value || 'total';
+    const ratio = numberValue('cs-prot-ratio');
+    pressChips(basisChips, (value) => value === basis);
+    pressChips(ratioChips, (value) => value === ratio);
+    toggleHidden('cs-prot-custom-wrap', basis !== 'custom');
+    if (usePlan) usePlan.disabled = !plannedBolus;
+    setText('cs-hep-use-plan', plannedBolus ? `Use planned bolus (${fmtUnits(plannedBolus)} U)` : 'Use planned bolus');
+    const primeValue = String(el('cs-hep-prime')?.value ?? '').trim();
+    const primeIsSavedDefault = saved.circuitPrimeHeparinUnits !== undefined && primeValue !== '' && Number(primeValue) === saved.circuitPrimeHeparinUnits;
+    setText('cs-hep-prime-note', primeIsSavedDefault && basis === 'total' ? PRIME_HEPARIN_DEFAULT_NOTE : '');
+    const prot = computeCpbSetupProtamine({
+      basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
+      prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')
+    });
+    // Negative entries are not used (as on the Heparin Management page): say so instead of changing the result silently.
+    const negative = [['cs-hep-given', 'Initial UFH given', 'not used'], ['cs-hep-additional', 'Additional UFH', 'calculated as 0 U'],
+      ['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U'], ['cs-prot-custom-ref', 'Custom UFH reference', 'not used'], ['cs-prot-ratio', 'Ratio', 'not used']]
+      .filter(([id]) => (numberValue(id) ?? 0) < 0).map(([, label, effect]) => `${label} is negative: ${effect}.`);
+    setText('cs-prot-negative-warn', negative.join(' '));
+    toggleHidden('cs-prot-negative-warn', !negative.length);
+    const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
+    const status = el('cs-prot-status');
+    if (prot.mg !== null) {
+      if (status) { status.textContent = `${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg)`; status.className = 'cs-status cs-status-ok'; }
+      setText('cs-prot-result', keepUnits(`${fmtUnits(prot.reference)} U (${basisInfo.short}) ÷ 100 × ${ratio}`));
+      setText('cs-summary-protamine', keepUnits(`${basisInfo.label} · ${ratio} → ${prot.mg.toFixed(1)} mg`));
+    } else {
+      if (status) { status.textContent = ''; status.className = 'cs-status cs-hidden'; }
+      const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or use the planned bolus).' : 'Enter a custom UFH reference.');
+      setText('cs-prot-result', need);
+      setText('cs-summary-protamine', prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio');
+    }
+    const compare = el('cs-prot-compare');
+    if (compare && typeof document !== 'undefined') {
+      compare.replaceChildren(...CPB_SETUP_PROTAMINE_BASES.map(item => {
+        const tile = make('div', `rounded-xl border p-2 text-xs ${item.id === basis ? 'border-sky-600 bg-sky-50 dark:border-sky-400 dark:bg-sky-900/30' : 'border-slate-200 dark:border-primary-700'}`);
+        tile.appendChild(make('div', 'font-semibold text-slate-800 dark:text-slate-100', item.label));
+        const mg = prot.byBasis[item.id];
+        tile.appendChild(make('div', 'text-base font-bold text-slate-900 dark:text-white', mg !== null ? `${mg.toFixed(1)} mg` : '–'));
+        tile.appendChild(make('div', 'text-slate-500 dark:text-slate-400', prot.references[item.id] ? `${fmtUnits(prot.references[item.id])} U` : (item.id === 'custom' ? 'no reference' : 'needs UFH given')));
+        return tile;
+      }));
+    }
+    toggleHidden('cs-prot-ratio-warn', !(ratio > 1.0));
+    toggleHidden('cs-prot-high-warn', !(prot.mg !== null && prot.mg >= 400));
+    setText('cs-sum-protamine', prot.mg !== null ? prot.mg.toFixed(1) : '–');
+    setText('cs-sum-protamine-note', prot.mg !== null ? `${basisInfo.short} · ${ratio}` : '');
+  };
+
   if (typeof loadCannulaPressureDropData === 'function') {
     loadCannulaPressureDropData()
       .then(items => { cannUi.catalog = buildCpbSetupCannulaCatalog(items); render(); })
@@ -11294,7 +11437,7 @@ function initCpbSetupPage() {
     const date = new Date(epoch);
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   };
-  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct'].some(id => String(el(id)?.value ?? '').trim() !== '')
+  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct', 'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some(id => String(el(id)?.value ?? '').trim() !== '')
     || Boolean(cannula.art) || cannula.ven.length > 0;
   const saveCase = () => {
     if (!hasCaseInput()) {
@@ -11485,8 +11628,9 @@ function initCpbSetupPage() {
     setText('cs-sum-flow', fixed(plan.plannedFlow, 2));
     setText('cs-sum-target', targetDo2i > 0 ? `DO₂i ${targetDo2i}` : '');
     setText('cs-sum-do2', liveResult ? String(Math.round(liveResult.do2i)) : '–');
-    setText('cs-sum-live', liveResult ? `${liveFlow} L/min · Hb ${liveHb} · PaO₂ ${livePao2}` : '');
+    setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)}` : '');
     renderCannulation(liveFlow);
+    renderHeparinProtamine({ patientType, heightCm, weightKg, bsaMethod });
     saveCase();
   };
 
@@ -11494,7 +11638,8 @@ function initCpbSetupPage() {
     button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle')));
   });
   ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef', 'cs-prime-rbc-units',
-    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2'].forEach(id => {
+    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+    'cs-hep-dose', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-ratio', 'cs-prot-custom-ref'].forEach(id => {
     const input = el(id);
     if (input) {
       input.addEventListener('input', render);
@@ -11585,9 +11730,68 @@ function initCpbSetupPage() {
       setValue('cs-rbc-vol', rbc.volume);
       setValue('cs-rbc-hct', rbc.hct);
       Object.assign(cannula, createCpbSetupCannulaState());
+      ['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));
       cannUi.openLists = {};
       openStep('patient', true);
       render();
+    });
+  }
+
+  // Copy summary / Print: plain text of the step summaries (numbers only, no names or identifiers).
+  const summaryText = () => {
+    const text = (id) => String(el(id)?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${clockTime(now.getTime())}`;
+    const lines = [`CPB setup summary · ${stamp}`,
+      `Patient: ${text('cs-summary-patient')}`,
+      `Hct: ${text('cs-summary-hct')}`,
+      `Flow & DO2: ${text('cs-summary-flow')}${text('cs-sum-live') ? ` (live ${text('cs-sum-live')})` : ''}`,
+      `Cannulation: ${text('cs-summary-cannula')}`];
+    const cannulaRows = el('cs-sum-cannula')?.querySelectorAll ? Array.from(el('cs-sum-cannula').querySelectorAll('.cs-sum-line')) : [];
+    cannulaRows.forEach(row => {
+      const parts = Array.from(row.children).map(child => String(child.textContent).replace(/\u00a0/g, ' ').trim());
+      lines.push(`  ${parts[0]}: ${row.getAttribute('data-full') || parts[1]}`);
+    });
+    lines.push(`Heparin: ${text('cs-summary-heparin')}`, `Protamine: ${text('cs-summary-protamine')}`,
+      'Reference values (manufacturer curves, published formulas). Check against your institutional protocol.');
+    return lines.join('\n');
+  };
+  const copyButton = el('cs-copy-summary');
+  if (copyButton) {
+    copyButton.addEventListener('click', () => {
+      const value = summaryText();
+      const done = (ok) => setText('cs-copy-status', ok ? 'Summary copied.' : 'Copy was blocked by the browser: use Print instead.');
+      const fallback = () => {
+        try {
+          const area = document.createElement('textarea');
+          area.value = value;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const ok = document.execCommand('copy');
+          area.remove();
+          done(ok);
+        } catch (_) { done(false); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(() => done(true), fallback);
+      else fallback();
+    });
+  }
+  // Every print (this button, Ctrl/Cmd+P or the browser menu) prints the current case summary.
+  const preparePrint = () => {
+    const printNode = el('cs-print');
+    if (!printNode) return;
+    if (printNode.parentNode !== document.body) document.body.appendChild(printNode);
+    setText('cs-print', summaryText());
+  };
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeprint', preparePrint);
+  const printButton = el('cs-print-summary');
+  if (printButton) {
+    printButton.addEventListener('click', () => {
+      preparePrint();
+      window.print();
     });
   }
 
