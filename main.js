@@ -11391,6 +11391,12 @@ function initCpbSetupPage() {
       basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
       prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')
     });
+    // Negative entries are not used (as on the Heparin Management page): say so instead of changing the result silently.
+    const negative = [['cs-hep-given', 'Initial UFH given', 'not used'], ['cs-hep-additional', 'Additional UFH', 'calculated as 0 U'],
+      ['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U'], ['cs-prot-custom-ref', 'Custom UFH reference', 'not used'], ['cs-prot-ratio', 'Ratio', 'not used']]
+      .filter(([id]) => (numberValue(id) ?? 0) < 0).map(([, label, effect]) => `${label} is negative: ${effect}.`);
+    setText('cs-prot-negative-warn', negative.join(' '));
+    toggleHidden('cs-prot-negative-warn', !negative.length);
     const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
     const status = el('cs-prot-status');
     if (prot.mg !== null) {
@@ -11430,7 +11436,7 @@ function initCpbSetupPage() {
     const date = new Date(epoch);
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   };
-  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct', 'cs-hep-given'].some(id => String(el(id)?.value ?? '').trim() !== '')
+  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct', 'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some(id => String(el(id)?.value ?? '').trim() !== '')
     || Boolean(cannula.art) || cannula.ven.length > 0;
   const saveCase = () => {
     if (!hasCaseInput()) {

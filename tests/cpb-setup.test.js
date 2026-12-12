@@ -348,5 +348,8 @@ for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-addi
   assert(caseApi.CPB_SETUP_CASE_FIELDS.includes(id), `${id} kept with the case`);
 }
 assert(!html.includes('Coming next'), 'All six steps are in place');
+// Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
+assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');
+assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'calculated as 0 U']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U']"), 'Negative UFH entries are flagged');
 
 console.log('CPB setup tests passed.');
