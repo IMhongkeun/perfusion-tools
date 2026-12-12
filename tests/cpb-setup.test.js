@@ -192,6 +192,7 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fa
 assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null } }'));
 for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
 assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
+assert(initSource.includes("setValue('cs-pttype', 'adult_m');\n      applyProtocolDefaults();"), 'New case restores prime, target DO2i and BSA formula defaults');
 assert(initSource.includes('saveCase();\n  };'), 'Every recalculation keeps the case up to date');
 
 console.log('CPB setup tests passed.');

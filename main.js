@@ -10702,9 +10702,13 @@ function initCpbSetupPage() {
   const chip = el('cs-defaults-chip');
   if (chip && chip.classList) chip.classList.toggle('hidden', !usesSavedDefaults);
 
-  setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
-  setValue('cs-target-do2i', saved.targetDo2i ?? CPB_SETUP_SITE_DEFAULTS.targetDo2i);
-  setValue('cs-bsa-method', saved.gdpBsaMethod ?? CPB_SETUP_SITE_DEFAULTS.bsaMethod);
+  // Saved institution defaults (else site defaults) for the protocol fields; New case returns to these.
+  const applyProtocolDefaults = () => {
+    setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
+    setValue('cs-target-do2i', saved.targetDo2i ?? CPB_SETUP_SITE_DEFAULTS.targetDo2i);
+    setValue('cs-bsa-method', saved.gdpBsaMethod ?? CPB_SETUP_SITE_DEFAULTS.bsaMethod);
+  };
+  applyProtocolDefaults();
 
   const rbc = {
     savedVolume: saved.rbcUnitVolumeMl ?? null,
@@ -10997,6 +11001,7 @@ function initCpbSetupPage() {
       ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-ebv-coef', 'cs-cur-hct'].forEach(id => setValue(id, ''));
       ['cs-prime-rbc-units', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, 0));
       setValue('cs-pttype', 'adult_m');
+      applyProtocolDefaults();
       clearCpbSetupCase();
       caseState.startedAt = null;
       resetLive();
