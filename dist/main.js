@@ -10695,6 +10695,8 @@ function initCpbSetupPage() {
   };
   const setValue = (id, value) => { const input = el(id); if (input) input.value = value === null || value === undefined ? '' : String(value); };
   const fixed = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '–');
+  // Lines wrap only between "·" parts, never inside a value such as "Hb ≈ 10.2 g/dL".
+  const keepUnits = (text) => text.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join(' · ');
 
   const saved = readInstitutionDefaults().values;
   const usesSavedDefaults = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', 'targetDo2i', 'gdpBsaMethod', ...Object.values(EBV_COEF_DEFAULT_KEYS)]
@@ -10728,7 +10730,7 @@ function initCpbSetupPage() {
   const storedCase = readCpbSetupCase();
   if (storedCase) {
     Object.entries(storedCase.fields).forEach(([id, value]) => setValue(id, value));
-    Object.assign(live, storedCase.live);
+    Object.entries(storedCase.live).forEach(([key, value]) => { if (value !== null) live[key] = value; });
     if (storedCase.rbc) {
       rbc.volume = storedCase.rbc.volume;
       rbc.hct = storedCase.rbc.hct;
@@ -10805,8 +10807,8 @@ function initCpbSetupPage() {
     // Step 1
     const patientLabel = CPB_SETUP_PATIENT_LABELS[patientType] || patientType;
     if (plan.bsa) {
-      setText('cs-patient-result', `BSA ${plan.bsa.toFixed(2)} m² (${bsaMethod}) · BMI ${plan.bmi.toFixed(1)}`);
-      setText('cs-summary-patient', `${patientLabel} · ${heightCm} cm · ${weightKg} kg · BSA ${plan.bsa.toFixed(2)} m²`);
+      setText('cs-patient-result', keepUnits(`BSA ${plan.bsa.toFixed(2)} m² (${bsaMethod}) · BMI ${plan.bmi.toFixed(1)}`));
+      setText('cs-summary-patient', keepUnits(`${patientLabel} · ${heightCm} cm · ${weightKg} kg · BSA ${plan.bsa.toFixed(2)} m²`));
     } else {
       setText('cs-patient-result', '');
       setText('cs-summary-patient', 'Enter height and weight');
@@ -10830,8 +10832,8 @@ function initCpbSetupPage() {
     if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved || !rbcValid);
 
     if (plan.hct !== null) {
-      setText('cs-hct-result', `Predicted on-CPB Hct ${plan.hct.toFixed(1)}% · diluted Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approximate) · EBV ${Math.round(plan.ebvMl)} mL`);
-      setText('cs-summary-hct', `Pre-CPB ${preCpbHct}% → on CPB ${plan.hct.toFixed(1)}% · Hb ≈ ${plan.hb.toFixed(1)} g/dL`);
+      setText('cs-hct-result', keepUnits(`Predicted on-CPB Hct ${plan.hct.toFixed(1)}% · Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approx.) · EBV ${Math.round(plan.ebvMl)} mL`));
+      setText('cs-summary-hct', keepUnits(`Pre-CPB ${preCpbHct}% → on CPB ${plan.hct.toFixed(1)}% · Hb ≈ ${plan.hb.toFixed(1)} g/dL`));
     } else {
       setText('cs-hct-result', plan.hctMessage || (weightKg > 0 ? 'Enter pre-CPB Hct.' : 'Enter weight in step 1 and pre-CPB Hct.'));
       setText('cs-summary-hct', 'Enter pre-CPB Hct');
@@ -10858,7 +10860,7 @@ function initCpbSetupPage() {
         setText('cs-whatif-result', 'Enter the RBC unit volume and Hct first.');
       } else if (Number.isFinite(whatIf.predictedHct)) {
         const change = whatIf.predictedHct - whatIfHct;
-        setText('cs-whatif-result', `Hct ${whatIfHct.toFixed(1)}% → ${whatIf.predictedHct.toFixed(1)}% (${change >= 0 ? '+' : ''}${change.toFixed(1)}) · Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`);
+        setText('cs-whatif-result', keepUnits(`Hct ${whatIfHct.toFixed(1)}% → ${whatIf.predictedHct.toFixed(1)}% (${change >= 0 ? '+' : ''}${change.toFixed(1)}) · Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`));
       } else {
         setText('cs-whatif-result', whatIf.validationMessage || '');
       }
@@ -10868,7 +10870,7 @@ function initCpbSetupPage() {
 
     // Step 3
     if (plan.plannedFlow) {
-      setText('cs-flow-result', `Planned flow ${plan.plannedFlow.toFixed(2)} L/min for DO₂i ${targetDo2i} at Hb ≈ ${plan.hb.toFixed(1)} g/dL (CI ${(plan.plannedFlow / plan.bsa).toFixed(2)})`);
+      setText('cs-flow-result', keepUnits(`Planned flow ${plan.plannedFlow.toFixed(2)} L/min · CI ${(plan.plannedFlow / plan.bsa).toFixed(2)} · for DO₂i ${targetDo2i} at Hb ≈ ${plan.hb.toFixed(1)} g/dL`));
     } else {
       setText('cs-flow-result', 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
     }
@@ -10876,26 +10878,38 @@ function initCpbSetupPage() {
     const liveFlow = live.flow !== undefined ? live.flow : (plan.plannedFlow ? Math.ceil(plan.plannedFlow * 10) / 10 : null);
     const liveHb = live.hb !== undefined ? live.hb : (plan.hb !== null ? Math.round(plan.hb * 10) / 10 : null);
     const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
-    [['cs-live-flow', liveFlow], ['cs-live-hb', liveHb], ['cs-live-pao2', livePao2]].forEach(([id, value]) => {
+    // Sliders follow the plan until moved; a slider is disabled while its value cannot be known yet.
+    [['cs-live-flow', liveFlow, 2, 'L/min'], ['cs-live-hb', liveHb, 1, 'g/dL'], ['cs-live-pao2', livePao2, 0, 'mmHg']].forEach(([id, value, digits]) => {
       const input = el(id);
-      if (input && document.activeElement !== input) input.value = value === null ? '' : String(value);
+      if (input) {
+        input.disabled = value === null;
+        if (value !== null && document.activeElement !== input) input.value = String(value);
+      }
+      setText(`${id}-value`, value === null ? '–' : Number(value).toFixed(digits));
     });
     const liveResult = livePao2 === null ? null : computeCpbSetupLiveDo2({ flowLmin: liveFlow, hb: liveHb, sao2, pao2: livePao2, bsa: plan.bsa, targetDo2i });
     const bar = el('cs-do2-bar');
     const mark = el('cs-do2-target-mark');
     const barMax = 500;
     if (liveResult) {
-      setText('cs-live-result', `DO₂i ${Math.round(liveResult.do2i)} mL/min/m² · ${liveResult.atTarget ? 'at or above' : 'below'} target ${targetDo2i} · flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)} L/min`);
+      const status = el('cs-live-status');
+      if (status) {
+        status.textContent = `DO₂i ${Math.round(liveResult.do2i)} · ${liveResult.atTarget ? 'at or above' : 'below'} target ${targetDo2i}`;
+        status.className = `cs-status ${liveResult.atTarget ? 'cs-status-ok' : 'cs-status-low'}`;
+      }
+      setText('cs-live-result', `Flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)}\u00a0L/min`);
       if (bar && bar.style) {
         bar.style.width = `${Math.min(100, Math.max(0, liveResult.do2i / barMax * 100))}%`;
         bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500'}`;
       }
     } else {
+      const status = el('cs-live-status');
+      if (status) { status.textContent = ''; status.className = 'cs-status hidden'; }
       setText('cs-live-result', 'Needs BSA, flow, Hb, SaO₂ and PaO₂.');
       if (bar && bar.style) bar.style.width = '0%';
     }
     if (mark && mark.style && targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
-    setText('cs-summary-flow', plan.plannedFlow ? `Target ${targetDo2i} → ${plan.plannedFlow.toFixed(2)} L/min${liveResult ? ` · live DO₂i ${Math.round(liveResult.do2i)}` : ''}` : 'Needs BSA and Hct');
+    setText('cs-summary-flow', plan.plannedFlow ? keepUnits(`Target ${targetDo2i} → ${plan.plannedFlow.toFixed(2)} L/min${liveResult ? ` · live DO₂i ${Math.round(liveResult.do2i)}` : ''}`) : 'Needs BSA and Hct');
 
     // Summary panel
     setText('cs-sum-bsa', fixed(plan.bsa, 2));
@@ -10975,20 +10989,10 @@ function initCpbSetupPage() {
   Object.entries(liveKeys).forEach(([id, key]) => {
     const input = el(id);
     if (!input) return;
+    // Dragging a slider recalculates on every step.
     input.addEventListener('input', () => {
-      live[key] = numberValue(id);
-      render();
-    });
-  });
-  page.querySelectorAll('[data-cs-step]').forEach(button => {
-    button.addEventListener('click', () => {
-      const id = button.getAttribute('data-cs-step');
-      const delta = Number(button.getAttribute('data-cs-delta'));
-      const current = numberValue(id);
-      if (current === null || !Number.isFinite(delta)) return;
-      const next = Math.max(0, Math.round((current + delta) * 10) / 10);
-      setValue(id, next);
-      live[liveKeys[id]] = next;
+      const value = numberValue(id);
+      live[key] = value === null ? undefined : value;
       render();
     });
   });

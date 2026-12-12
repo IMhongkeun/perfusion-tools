@@ -349,12 +349,12 @@
     .cs-step-head[aria-expanded="true"] .cs-step-chev::after { content: 'Close'; }
     .cs-step-body { padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
     .cs-step-body.hidden { display: none; }
-    .cs-field { display: flex; flex-direction: column; justify-content: space-between; gap: .25rem; font-size: .75rem; color: #475569; }
+    .cs-field { display: flex; flex-direction: column; justify-content: space-between; gap: .2rem; font-size: .72rem; color: #475569; }
     /* Fields in a row keep their inputs on one line even when a label wraps. */
     .cs-field > input, .cs-field > select { margin-top: auto; }
     .dark .cs-field { color: #cbd5e1; }
-    .cs-field input, .cs-field select, .cs-stepper input { font: inherit; font-size: .9rem; color: #0f172a; padding: .5rem .6rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; width: 100%; box-sizing: border-box; }
-    .dark .cs-field input, .dark .cs-field select, .dark .cs-stepper input { color: #fff; background: #1e293b; border-color: #334155; }
+    .cs-field input, .cs-field select { font: inherit; font-size: .85rem; color: #0f172a; padding: .35rem .55rem; min-height: 2.25rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; width: 100%; box-sizing: border-box; }
+    .dark .cs-field input, .dark .cs-field select { color: #fff; background: #1e293b; border-color: #334155; }
     .cs-link { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; font-weight: 600; color: var(--pt-primary, #216e9d); text-decoration: underline; text-underline-offset: 2px; }
     .dark .cs-link { color: var(--pt-primary, #8bd7ef); }
     .dark .cs-step-num { color: #0b1220; }
@@ -365,12 +365,23 @@
     .cs-chip { background: var(--pt-soft, #edf5fc); color: var(--pt-primary-hover, #185c88); }
     .dark .cs-chip { color: var(--pt-primary, #8bd7ef); }
     .cs-link:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
-    .cs-stepper { display: flex; flex-direction: column; gap: .25rem; font-size: .75rem; color: #475569; }
-    .dark .cs-stepper { color: #cbd5e1; }
-    .cs-stepper-controls { display: flex; align-items: center; gap: .35rem; }
-    .cs-stepper-controls button { width: 40px; height: 40px; flex: 0 0 40px; border-radius: .5rem; border: 1px solid #cbd5e1; background: #fff; font-size: 1.1rem; color: #0f172a; cursor: pointer; }
-    .dark .cs-stepper-controls button { background: #1e293b; border-color: #334155; color: #fff; }
-    .cs-stepper-controls input { text-align: center; }
+    .cs-slider { display: flex; flex-direction: column; gap: .15rem; }
+    .cs-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; color: #475569; }
+    .dark .cs-slider-head { color: #cbd5e1; }
+    .cs-slider-head output { font-size: .85rem; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .dark .cs-slider-head output { color: #fff; }
+    .cs-slider input[type=range] { width: 100%; height: 28px; cursor: pointer; background: linear-gradient(#c5dcf5, #c5dcf5) center / 100% 4px no-repeat; }
+    .cs-slider input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--pt-primary, #216e9d); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--pt-primary, #216e9d); }
+    .cs-slider input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--pt-primary, #216e9d); border: 2px solid #fff; }
+    .cs-slider input[type=range]:disabled { opacity: .4; cursor: default; }
+    .cs-status { display: inline-flex; align-items: center; gap: .35rem; border-radius: 9999px; padding: .2rem .6rem; font-size: .75rem; font-weight: 700; }
+    .cs-status-ok { background: #e0f2fe; color: #075985; }
+    .cs-status-low { background: #fef3c7; color: #92400e; }
+    .dark .cs-status-ok { background: rgb(14 116 144 / 30%); color: #bae6fd; }
+    .dark .cs-status-low { background: rgb(146 64 14 / 30%); color: #fde68a; }
+    .cs-note { font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
+    .dark .cs-note { color: #94a3b8; }
+    .cs-step-summary { text-wrap: pretty; }
   </style>
 
   <script>
@@ -530,7 +541,7 @@
                 </div>
                 <p id="cs-height-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <p id="cs-weight-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
-                <p id="cs-patient-result" class="text-sm text-slate-800 dark:text-slate-100" aria-live="polite"></p>
+                <p id="cs-patient-result" class="cs-note" aria-live="polite"></p>
               </div>
             </section>
 
@@ -561,7 +572,7 @@
                   </div>
                   <p id="cs-rbc-message" class="mt-2 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">Used for RBC in the prime and for blood given during CPB.</p>
                 </div>
-                <p id="cs-hct-result" class="text-sm text-slate-800 dark:text-slate-100" aria-live="polite"></p>
+                <p id="cs-hct-result" class="cs-note" aria-live="polite"></p>
                 <div class="border-t border-slate-200 pt-2 dark:border-primary-700">
                   <button type="button" id="cs-whatif-toggle" class="cs-link text-sm" aria-expanded="false" aria-controls="cs-whatif">During CPB: blood, fluid, hemofiltration</button>
                   <div id="cs-whatif" class="hidden mt-2 rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60 space-y-2">
@@ -572,7 +583,7 @@
                       <label class="cs-field">UF/HF removed (mL)<input id="cs-uf-removed" type="number" inputmode="numeric" step="50" min="0" value="0" /></label>
                       <label class="cs-field">Net I/O so far (mL)<input id="cs-net-io" type="number" inputmode="numeric" step="50" value="0" /></label>
                     </div>
-                    <p id="cs-whatif-result" class="text-sm text-slate-800 dark:text-slate-100" aria-live="polite"></p>
+                    <p id="cs-whatif-result" class="cs-note" aria-live="polite"></p>
                   </div>
                 </div>
               </div>
@@ -590,22 +601,25 @@
                   <label class="cs-field">SaO₂ (%)<input id="cs-sao2" type="number" inputmode="decimal" step="0.1" min="0" value="100" /></label>
                   <label class="cs-field">PaO₂ (mmHg)<input id="cs-pao2" type="number" inputmode="numeric" step="1" min="0" value="250" /></label>
                 </div>
-                <p id="cs-flow-result" class="text-sm text-slate-800 dark:text-slate-100" aria-live="polite"></p>
+                <p id="cs-flow-result" class="cs-note" aria-live="polite"></p>
                 <div class="rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Live check</span>
                     <button type="button" id="cs-live-reset" class="cs-link text-xs">Reset to plan</button>
                   </div>
-                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <div class="cs-stepper"><span>Flow (L/min)</span><span class="cs-stepper-controls"><button type="button" data-cs-step="cs-live-flow" data-cs-delta="-0.1" aria-label="Decrease flow">−</button><input id="cs-live-flow" type="number" inputmode="decimal" step="0.1" min="0" aria-label="Live flow (L/min)" /><button type="button" data-cs-step="cs-live-flow" data-cs-delta="0.1" aria-label="Increase flow">+</button></span></div>
-                    <div class="cs-stepper"><span>Hb (g/dL)</span><span class="cs-stepper-controls"><button type="button" data-cs-step="cs-live-hb" data-cs-delta="-0.1" aria-label="Decrease Hb">−</button><input id="cs-live-hb" type="number" inputmode="decimal" step="0.1" min="0" aria-label="Live Hb (g/dL)" /><button type="button" data-cs-step="cs-live-hb" data-cs-delta="0.1" aria-label="Increase Hb">+</button></span></div>
-                    <div class="cs-stepper"><span>PaO₂ (mmHg)</span><span class="cs-stepper-controls"><button type="button" data-cs-step="cs-live-pao2" data-cs-delta="-10" aria-label="Decrease PaO2">−</button><input id="cs-live-pao2" type="number" inputmode="numeric" step="10" min="0" aria-label="Live PaO2 (mmHg)" /><button type="button" data-cs-step="cs-live-pao2" data-cs-delta="10" aria-label="Increase PaO2">+</button></span></div>
+                  <div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-flow">Flow (L/min)</label><output id="cs-live-flow-value" for="cs-live-flow">–</output></div><input id="cs-live-flow" type="range" min="0.5" max="8" step="0.05" /></div>
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-hb">Hb (g/dL)</label><output id="cs-live-hb-value" for="cs-live-hb">–</output></div><input id="cs-live-hb" type="range" min="4" max="16" step="0.1" /></div>
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-pao2">PaO₂ (mmHg)</label><output id="cs-live-pao2-value" for="cs-live-pao2">–</output></div><input id="cs-live-pao2" type="range" min="50" max="600" step="5" /></div>
                   </div>
-                  <div class="relative h-3 rounded-full bg-slate-200 dark:bg-primary-700" aria-hidden="true">
+                  <div class="relative h-2.5 rounded-full bg-slate-200 dark:bg-primary-700" aria-hidden="true">
                     <div id="cs-do2-bar" class="absolute inset-y-0 left-0 rounded-full bg-amber-500" style="width: 0%"></div>
                     <div id="cs-do2-target-mark" class="absolute -top-1 -bottom-1 w-0.5 bg-slate-900 dark:bg-white" style="left: 56%"></div>
                   </div>
-                  <p id="cs-live-result" class="text-sm text-slate-800 dark:text-slate-100" aria-live="polite"></p>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
+                    <span id="cs-live-status" class="cs-status hidden"></span>
+                    <span id="cs-live-result" class="cs-note"></span>
+                  </div>
                 </div>
               </div>
             </section>

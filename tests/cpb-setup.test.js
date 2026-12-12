@@ -64,7 +64,7 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 
 // Every element the page script looks up exists exactly once in the page.
 const initSource = extract('initCpbSetupPage');
-const cssClassNames = new Set(['cs-chip']);
+const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -73,7 +73,12 @@ for (const id of ids) {
 for (const step of ['patient', 'hct', 'flow']) {
   assert(html.includes(`data-cs-toggle="${step}"`) && html.includes(`id="cs-body-${step}"`), `Step ${step} has a header and a body`);
 }
-// Steppers point at live inputs that exist.
+// Live check uses sliders that recalculate while dragged, each with its value readout.
+for (const id of ['cs-live-flow', 'cs-live-hb', 'cs-live-pao2']) {
+  assert(new RegExp(`id="${id}" type="range"`).test(html), `${id} is a slider`);
+  assert(html.includes(`id="${id}-value"`), `${id} shows its value`);
+}
+assert(!html.includes('data-cs-step='), 'No +/− stepper buttons remain');
 for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(match[1]) || html.includes(`id="${match[1]}"`));
 
 // Review fixes: a cleared live field gives no result (not the plan value); New case resets oxygenation;
