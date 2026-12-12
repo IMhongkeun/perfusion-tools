@@ -382,6 +382,77 @@
     .cs-note { font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
     .dark .cs-note { color: #94a3b8; }
     .cs-step-summary { text-wrap: pretty; }
+    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; }
+    @media (min-width: 640px) { .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
+    .cs-cann-fig { grid-area: fig; display: flex; flex-direction: column; gap: .4rem; }
+    .cs-cann-sites { grid-area: sites; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+    .cs-cann-blocks { grid-area: blocks; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+    .cs-anatomy { position: relative; width: 100%; aspect-ratio: 300 / 460; background: #f8fafc; border-radius: .75rem; }
+    .dark .cs-anatomy { background: #13233a; }
+    .cs-anatomy-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .cs-site-dot { position: absolute; width: 12px; height: 12px; padding: 0; border-radius: 9999px; border: 2px solid currentColor; background: #fff; transform: translate(-50%, -50%); cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }
+    @media (min-width: 768px) { .cs-site-dot { width: 14px; height: 14px; border-width: 3px; } }
+    .cs-site-dot[data-role="art"] { color: #dc2626; }
+    .cs-site-dot[data-role="ven"] { color: #2563eb; }
+    .cs-site-dot[aria-pressed="true"] { width: 18px; height: 18px; background: currentColor; box-shadow: 0 0 0 4px rgb(37 99 235 / 18%); }
+    .cs-site-dot[data-role="art"][aria-pressed="true"] { box-shadow: 0 0 0 4px rgb(220 38 38 / 18%); }
+    .cs-site-dot:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
+    .cs-site-popup { position: absolute; transform: translate(-50%, -140%); padding: .3rem .55rem; border-radius: .5rem; font-size: .72rem; font-weight: 600; color: #fff; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgb(0 0 0 / 20%); z-index: 2; }
+    .cs-site-popup.hidden { display: none; }
+    .cs-legend { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .68rem; color: #475569; }
+    .dark .cs-legend { color: #cbd5e1; }
+    .cs-legend i { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: .3rem; vertical-align: middle; }
+    .cs-legend-art { background: #ef4444; }
+    .cs-legend-ven { background: #3b82f6; }
+    .cs-site-group { display: flex; flex-direction: column; gap: .35rem; }
+    .cs-site-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+    .cs-site-group-head h3 { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .cs-art-title { color: #b91c1c; }
+    .cs-ven-title { color: #1d4ed8; }
+    .dark .cs-art-title { color: #fca5a5; }
+    .dark .cs-ven-title { color: #93c5fd; }
+    .cs-chip-row { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .cs-site-chip, .cs-mini-chip { font: inherit; font-size: .78rem; padding: .3rem .65rem; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; white-space: nowrap; }
+    .cs-mini-chip { font-size: .7rem; padding: .2rem .55rem; color: #334155; }
+    .dark .cs-site-chip, .dark .cs-mini-chip { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+    .cs-site-chip[aria-pressed="true"], .cs-mini-chip[aria-pressed="true"] { color: #fff; border-color: var(--cs-role, #2563eb); background: var(--cs-role, #2563eb); }
+    .cs-site-chip:focus-visible, .cs-mini-chip:focus-visible, .cs-size-btn:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
+    [data-role="art"] { --cs-role: #dc2626; }
+    [data-role="ven"] { --cs-role: #2563eb; }
+    .cs-split { border-radius: .6rem; background: #eff6ff; padding: .4rem .6rem; }
+    .dark .cs-split { background: rgb(37 99 235 / 15%); }
+    .cs-split.hidden, .cs-hidden { display: none; }
+    .cs-cann-block { border: 1px solid #e2e8f0; border-left: 3px solid var(--cs-role, #2563eb); border-radius: .6rem; padding: .55rem .65rem; display: flex; flex-direction: column; gap: .45rem; }
+    .dark .cs-cann-block { border-color: #334155; border-left-color: var(--cs-role, #2563eb); }
+    .cs-cann-block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .5rem; }
+    .cs-cann-block-title { font-size: .82rem; font-weight: 600; color: #0f172a; }
+    .dark .cs-cann-block-title { color: #fff; }
+    .cs-cann-row-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .7rem; color: #475569; }
+    .dark .cs-cann-row-tools { color: #cbd5e1; }
+    .cs-cann-selected { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .5rem; font-size: .78rem; color: #334155; }
+    .dark .cs-cann-selected { color: #cbd5e1; }
+    .cs-cann-selected strong { color: #0f172a; font-weight: 600; }
+    .dark .cs-cann-selected strong { color: #fff; }
+    .cs-graft { border-radius: .5rem; background: #fef2f2; padding: .4rem .55rem; display: flex; flex-direction: column; gap: .3rem; }
+    .dark .cs-graft { background: rgb(220 38 38 / 12%); }
+    .cs-cann-list { max-height: 20rem; overflow-y: auto; display: flex; flex-direction: column; }
+    .cs-cann-group { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); align-items: start; gap: .5rem; padding: .3rem 0; border-bottom: 1px solid #f1f5f9; }
+    .dark .cs-cann-group { border-color: #1e293b; }
+    @media (max-width: 480px) { .cs-cann-group { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
+    .cs-cann-group-name { font-size: .75rem; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+    .dark .cs-cann-group-name { color: #fff; }
+    .cs-cann-group-meta { display: block; font-size: .65rem; font-weight: 400; color: #64748b; }
+    .cs-cann-sizes { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .cs-size-btn { flex: 0 0 auto; font: inherit; padding: .2rem .45rem; border-radius: .45rem; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; text-align: center; line-height: 1.2; }
+    .dark .cs-size-btn { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+    .cs-size-btn[data-connector] { border-style: dashed; }
+    .cs-size-btn[data-out="true"] { color: #94a3b8; }
+    .cs-size-btn[aria-pressed="true"] { background: var(--cs-role, #2563eb); border-color: var(--cs-role, #2563eb); color: #fff; }
+    .cs-size-label { display: block; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+    .cs-size-dp { display: block; font-size: .65rem; white-space: nowrap; }
+    .cs-sum-line { display: flex; justify-content: space-between; gap: .5rem; }
+    .cs-sum-line span:first-child { color: rgb(224 242 254 / 80%); }
+    .cs-sum-line span:last-child { text-align: right; font-weight: 600; }
   </style>
 
   <script>
@@ -503,8 +574,11 @@
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Planned flow</div><div class="text-xl font-bold text-white"><span id="cs-sum-flow">–</span> <span class="text-xs font-medium text-sky-100">L/min</span></div><div id="cs-sum-target" class="text-[11px] text-sky-100/80"></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Live DO₂i</div><div id="cs-sum-do2" class="text-xl font-bold text-white">–</div><div id="cs-sum-live" class="text-[11px] text-sky-100/80"></div></div>
             </div>
+            <div class="cs-tile rounded-xl p-3 space-y-1">
+              <div class="text-[11px] text-sky-100/80">Cannulation ΔP</div>
+              <div id="cs-sum-cannula" class="space-y-1 text-xs text-white">Not set</div>
+            </div>
             <ul class="space-y-1 text-xs text-sky-100/80">
-              <li class="flex justify-between"><span>Cannulation</span><span>next update</span></li>
               <li class="flex justify-between"><span>Heparin</span><span>next update</span></li>
               <li class="flex justify-between"><span>Protamine</span><span>next update</span></li>
             </ul>
@@ -624,10 +698,88 @@
               </div>
             </section>
 
+            <section class="cs-step" data-cs-section="cannula">
+              <button type="button" class="cs-step-head" data-cs-toggle="cannula" aria-expanded="false" aria-controls="cs-body-cannula">
+                <span class="cs-step-num">4</span>
+                <span class="cs-step-text"><span class="cs-step-title">Cannulation</span><span id="cs-summary-cannula" class="cs-step-summary">Choose arterial and venous sites</span></span>
+                <span class="cs-step-chev" aria-hidden="true"></span>
+              </button>
+              <div id="cs-body-cannula" class="cs-step-body hidden">
+                <p id="cs-cann-flow" class="cs-note"></p>
+                <div class="cs-cann-layout">
+                  <div class="cs-cann-fig">
+                    <div class="cs-anatomy">
+                    <svg class="cs-anatomy-svg" viewBox="0 0 300 460" aria-hidden="true" focusable="false">
+                      <path d="M150 8 C166 8 176 20 176 36 C176 50 168 60 160 64 L160 72 C186 76 206 82 222 92 C234 100 240 114 242 130 L250 250 C251 262 242 266 238 256 L226 150 L222 150 L220 300 C222 330 214 360 206 440 C205 452 186 452 186 440 L170 320 L150 318 L130 320 L114 440 C114 452 95 452 94 440 C86 360 78 330 80 300 L78 150 L74 150 L62 256 C58 266 49 262 50 250 L58 130 C60 114 66 100 78 92 C94 82 114 76 140 72 L140 64 C132 60 124 50 124 36 C124 20 134 8 150 8 Z" fill="#EEF2F6" stroke="#CBD5E1" stroke-width="1.5"></path>
+                      <path d="M118 120 C104 150 104 220 116 250 C128 254 140 240 142 220 L142 130 C136 118 126 114 118 120 Z M182 120 C196 150 196 220 184 250 C172 254 160 240 158 220 L158 130 C164 118 174 114 182 120 Z" fill="#E2E8F0"></path>
+                      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                      <g stroke="#1E3A8A">
+                      <path d="M128 56 L132 98 M172 56 L168 98 M104 96 C116 98 128 102 138 106 M198 96 C182 98 160 102 140 106" stroke-width="5"></path>
+                      <path d="M138 104 L138 152" stroke-width="10"></path>
+                      <path d="M138 182 L140 300" stroke-width="11"></path>
+                      <path d="M140 300 C139 314 138 322 137 336 L135 444 M140 300 C142 314 160 320 164 336 L168 444" stroke-width="8"></path>
+                      </g>
+                      <g stroke="#3B82F6">
+                      <path d="M128 56 L132 98 M172 56 L168 98 M104 96 C116 98 128 102 138 106 M198 96 C182 98 160 102 140 106" stroke-width="3"></path>
+                      <path d="M138 104 L138 152" stroke-width="7"></path>
+                      <path d="M138 182 L140 300" stroke-width="8"></path>
+                      <path d="M140 300 C139 314 138 322 137 336 L135 444 M140 300 C142 314 160 320 164 336 L168 444" stroke-width="5"></path>
+                      </g>
+                      </g>
+                      <ellipse cx="135" cy="167" rx="13" ry="16" fill="#60A5FA" stroke="#1E3A8A" stroke-width="2"></ellipse>
+                      <path d="M158 198 C132 184 128 160 140 152 C148 147 156 152 158 160 C160 152 170 146 178 152 C190 160 184 184 158 198 Z" fill="#FCA5A5" stroke="#B91C1C" stroke-width="1.5" opacity="0.85"></path>
+                      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                      <g stroke="#7F1D1D">
+                      <path d="M152 164 C148 142 148 124 154 112 C160 100 174 100 170 116 L168 300" stroke-width="12"></path>
+                      <path d="M154 108 L140 92 M140 92 C128 88 114 90 102 98 L84 130 L72 200 M140 92 L138 56 M161 104 L159 56 M167 108 C176 96 188 92 200 98 L216 130 L228 200" stroke-width="6"></path>
+                      <path d="M168 300 C166 312 140 316 132 330 L124 380 L121 444 M168 300 C170 312 176 318 178 330 L180 380 L183 444" stroke-width="8"></path>
+                      </g>
+                      <g stroke="#EF4444">
+                      <path d="M152 164 C148 142 148 124 154 112 C160 100 174 100 170 116 L168 300" stroke-width="9"></path>
+                      <path d="M154 108 L140 92 M140 92 C128 88 114 90 102 98 L84 130 L72 200 M140 92 L138 56 M161 104 L159 56 M167 108 C176 96 188 92 200 98 L216 130 L228 200" stroke-width="3.5"></path>
+                      <path d="M168 300 C166 312 140 316 132 330 L124 380 L121 444 M168 300 C170 312 176 318 178 330 L180 380 L183 444" stroke-width="5"></path>
+                      </g>
+                      <path d="M150 160 C147 142 147 126 152 114" stroke="#FECACA" stroke-width="2"></path>
+                      </g>
+                      <text x="8" y="452" font-size="10" fill="#475569" font-family="Inter, sans-serif">Pt right</text>
+                      <text x="254" y="452" font-size="10" fill="#475569" font-family="Inter, sans-serif">Pt left</text>
+                    </svg>
+                      <div id="cs-site-dots"></div>
+                      <div id="cs-site-popup" class="cs-site-popup hidden" role="status"></div>
+                    </div>
+                    <div class="cs-legend"><span><i class="cs-legend-art"></i>Arterial</span><span><i class="cs-legend-ven"></i>Venous</span></div>
+                  </div>
+                  <div class="cs-cann-sites">
+                    <div class="cs-site-group">
+                      <div class="cs-site-group-head"><h3 class="cs-art-title">Arterial site</h3><span class="cs-note">pick one</span></div>
+                      <div id="cs-art-chips" class="cs-chip-row"></div>
+                    </div>
+                    <div class="cs-site-group">
+                      <div class="cs-site-group-head"><h3 class="cs-ven-title">Venous drainage</h3><span id="cs-ven-config" class="cs-note">one or more</span></div>
+                      <div id="cs-ven-chips" class="cs-chip-row"></div>
+                    </div>
+                    <div id="cs-ven-split" class="cs-split hidden">
+                      <div class="cs-slider">
+                        <div class="cs-slider-head"><label for="cs-svc-split">Flow split</label><output id="cs-svc-split-value" for="cs-svc-split">SVC 35% · lower 65%</output></div>
+                        <input id="cs-svc-split" type="range" min="10" max="90" step="5" value="35" />
+                      </div>
+                      <p id="cs-split-flows" class="cs-note"></p>
+                    </div>
+                    <p id="cs-ven-share-note" class="cs-note hidden">Without an SVC or Rt IJV cannula plus a lower one, the selected cannulas share the flow equally.</p>
+                  </div>
+                  <div class="cs-cann-blocks">
+                    <div id="cs-art-block"></div>
+                    <div id="cs-ven-blocks"></div>
+                    <p id="cs-cann-status" class="cs-note" aria-live="polite"></p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section class="cs-step opacity-70" aria-label="Coming next">
               <div class="flex items-center gap-3 px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
-                <span class="cs-step-num whitespace-nowrap bg-slate-200 text-slate-700 dark:bg-primary-700 dark:text-slate-200" style="min-width: 2.4rem">4–6</span>
-                <span>Cannulation, Heparin and Protamine are coming in the next update. Use the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> and <a href="/heparin/" class="cs-link">Heparin Management</a> pages meanwhile.</span>
+                <span class="cs-step-num whitespace-nowrap bg-slate-200 text-slate-700 dark:bg-primary-700 dark:text-slate-200" style="min-width: 2.4rem">5–6</span>
+                <span>Heparin and Protamine are coming in the next update. Use the <a href="/heparin/" class="cs-link">Heparin Management</a> page meanwhile.</span>
               </div>
             </section>
 
@@ -639,6 +791,8 @@
                 <li>Hb ≈ Hct ÷ 3 is an approximation, used here only to plan flow.</li>
                 <li>Flow for a target DO₂i uses the GDP formula: flow = DO₂i × BSA ÷ (CaO₂ × 10), CaO₂ = 1.34 × Hb × SaO₂ + 0.0031 × PaO₂.</li>
                 <li>"During CPB" uses the Predicted Hematocrit on-pump formula; UF/HF removal is treated as RBC-free fluid.</li>
+                <li>Cannula ΔP is read from the manufacturer pressure–flow curves used on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page, at the live flow from step 3 (each venous cannula at its share of that flow). Values between digitized points are linear; nothing is extrapolated beyond a curve. Curves were measured with water or an unstated medium, not blood.</li>
+                <li>Graft and connector sizes are shown only as Fr equivalents of their diameter (mm × 3); their resistance is not calculated.</li>
               </ul>
             </details>
           </div>
