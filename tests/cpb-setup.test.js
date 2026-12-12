@@ -80,7 +80,7 @@ for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(mat
 // the During-CPB baseline includes RBC product volume in the prime.
 assert(initSource.includes("live.flow !== undefined ? live.flow :") && initSource.includes("live.hb !== undefined ? live.hb :"), 'Cleared live inputs are not replaced by the plan');
 assert(/resetLive\(\);\n\s*setValue\('cs-sao2', CPB_SETUP_SITE_DEFAULTS\.sao2\);\n\s*setValue\('cs-pao2', CPB_SETUP_SITE_DEFAULTS\.pao2\);/.test(initSource), 'New case resets SaO2 and PaO2');
-assert(initSource.includes('primeVolume: primeVolumeMl + primeRbcUnits * rbc.volume'), 'On-pump baseline includes RBC prime volume');
+assert(initSource.includes('primeVolume: primeVolumeMl + primeRbcUnits * (rbc.volume || 0)'), 'On-pump baseline includes RBC prime volume');
 
 // Privacy: storage goes only through the helpers below and saveInstitutionDefaults (RBC unit).
 assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');
@@ -131,6 +131,13 @@ assert.strictEqual(empty.bsa, null);
 assert.strictEqual(empty.hct, null);
 assert.strictEqual(empty.plannedFlow, null);
 assert.strictEqual(computeCpbSetupPlan({ ...base, targetDo2i: null }).plannedFlow, null);
+// Blank oxygenation is missing, not zero.
+assert.strictEqual(computeCpbSetupPlan({ ...base, sao2: null }).plannedFlow, null, 'Blank SaO2 gives no planned flow');
+assert.strictEqual(computeCpbSetupPlan({ ...base, pao2: null }).plannedFlow, null, 'Blank PaO2 gives no planned flow');
+// Incomplete RBC product with RBC in the prime gives a validation message, not a stale value.
+const badRbc = computeCpbSetupPlan({ ...base, primeRbcUnits: 1, rbcUnitVolumeMl: null });
+assert.strictEqual(badRbc.hct, null);
+assert(/RBC unit volume/.test(badRbc.hctMessage));
 
 // Live check: DO2i from flow, Hb and PaO2 with the GDP formula; flow needed for the target at that Hb.
 const live = computeCpbSetupLiveDo2({ flowLmin: 3.6, hb: 10.2, sao2: 100, pao2: 200, bsa, targetDo2i: 280 });
@@ -139,6 +146,9 @@ close(live.do2i, (3.6 / bsa) * liveCao2 * 10, 6, 'Live DO2i');
 close(live.flowForTarget, 280 * bsa / (liveCao2 * 10), 6, 'Flow for target');
 assert.strictEqual(live.atTarget, live.do2i >= 280);
 assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 0, hb: 10, sao2: 100, pao2: 200, bsa, targetDo2i: 280 }), null);
+assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 3.6, hb: 10, sao2: null, pao2: 200, bsa, targetDo2i: 280 }), null, 'Blank SaO2 gives no live DO2i');
+assert(initSource.includes('rbc[field] = value !== null && value > 0 ? value : null;'), 'Invalid RBC edits are not replaced by the previous value');
+assert(initSource.includes("setText('cs-rbc-message', 'Not saved: enter both unit volume and unit Hct.');"), 'Incomplete RBC values cannot be saved');
 
 const neonatePlan = computeCpbSetupPlan({ ...base, patientType: 'neonate', heightCm: 55, weightKg: 5, ebvCoefValue: 90, primeVolumeMl: 200, primeRbcUnits: 1, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60 });
 const afterFluid = context.api.computeOnPumpHctAdjustment({ patientType: 'neonate', weightKg: 5, ebvCoefValue: 90, primeVolume: 200 + 300, currentHct: neonatePlan.hct, addedCrystalloid: 100, rbcUnits: 0, rbcUnitVol: 300, rbcUnitHct: 60 });

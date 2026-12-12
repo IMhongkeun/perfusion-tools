@@ -10664,13 +10664,14 @@ function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCp
     hctMessage = result.validationMessage || '';
   }
   const hb = hct !== null ? hct / CPB_SETUP_HCT_TO_HB_DIVISOR : null;
-  const cao2 = hb !== null ? calcCaO2(hb, sao2, pao2) : null;
+  // A blank SaO2 or PaO2 is missing, not zero: no CaO2, so no planned flow.
+  const cao2 = hb !== null && sao2 > 0 && Number.isFinite(pao2) && pao2 >= 0 ? calcCaO2(hb, sao2, pao2) : null;
   const plannedFlow = bsa && cao2 && targetDo2i > 0 ? calcRequiredFlowLmin(targetDo2i, bsa, cao2) : null;
   return { bsa, bmi, ebvMl, hct, hb, cao2, plannedFlow, hctMessage };
 }
 
 function computeCpbSetupLiveDo2({ flowLmin, hb, sao2, pao2, bsa, targetDo2i }) {
-  if (!(bsa > 0) || !(flowLmin > 0) || !(hb > 0)) return null;
+  if (!(bsa > 0) || !(flowLmin > 0) || !(hb > 0) || !(sao2 > 0) || !Number.isFinite(pao2) || pao2 < 0) return null;
   const cao2 = calcCaO2(hb, sao2, pao2);
   const do2i = calcDO2i(flowLmin, bsa, cao2);
   const flowForTarget = targetDo2i > 0 ? calcRequiredFlowLmin(targetDo2i, bsa, cao2) : null;
@@ -10744,7 +10745,7 @@ function initCpbSetupPage() {
     if (!caseState.startedAt) caseState.startedAt = now;
     const fields = {};
     CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume, hct: rbc.hct } }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: rbc.volume > 0 && rbc.hct > 0 ? { volume: rbc.volume, hct: rbc.hct } : null }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -10780,8 +10781,8 @@ function initCpbSetupPage() {
     const ebvCoefValue = numberValue('cs-ebv-coef') ?? defaultEbvCoef(patientType);
     const primeRbcUnits = numberValue('cs-prime-rbc-units') ?? 0;
     const targetDo2i = numberValue('cs-target-do2i');
-    const sao2 = numberValue('cs-sao2') ?? 0;
-    const pao2 = numberValue('cs-pao2') ?? 0;
+    const sao2 = numberValue('cs-sao2');
+    const pao2 = numberValue('cs-pao2');
 
     showInputWarning('cs-height-warning', getPlausibleRangeWarning('heightCm', heightCm));
     showInputWarning('cs-weight-warning', getPlausibleRangeWarning('weightKg', weightKg));
@@ -10805,14 +10806,19 @@ function initCpbSetupPage() {
     // Step 2
     const rbcIsSaved = rbc.savedVolume !== null && rbc.volume === rbc.savedVolume && rbc.hct === rbc.savedHct;
     const rbcIsSite = rbc.savedVolume === null && rbc.volume === CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl && rbc.hct === CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent;
-    setText('cs-rbc-unit-text', `${rbc.volume} mL · Hct ${rbc.hct}%`);
+    const rbcValid = rbc.volume > 0 && rbc.hct > 0;
+    setText('cs-rbc-unit-text', rbcValid ? `${rbc.volume} mL · Hct ${rbc.hct}%` : 'incomplete');
+    const rbcMessage = el('cs-rbc-message');
+    const rbcInvalidText = 'Enter both unit volume and unit Hct to use RBC in the prime or during CPB.';
+    if (!rbcValid) setText('cs-rbc-message', rbcInvalidText);
+    else if (rbcMessage && rbcMessage.textContent === rbcInvalidText) setText('cs-rbc-message', 'Used for RBC in the prime and for blood given during CPB.');
     const tag = el('cs-rbc-unit-tag');
     if (tag) {
-      tag.textContent = rbcIsSaved ? 'your default' : (rbcIsSite ? 'site default' : 'this case only');
+      tag.textContent = !rbcValid ? 'needs values' : (rbcIsSaved ? 'your default' : (rbcIsSite ? 'site default' : 'this case only'));
       tag.className = `rounded-full px-2 py-0.5 ${rbcIsSaved || rbcIsSite ? 'cs-chip' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'}`;
     }
     const saveButton = el('cs-rbc-save');
-    if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved);
+    if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved || !rbcValid);
 
     if (plan.hct !== null) {
       setText('cs-hct-result', `Predicted on-CPB Hct ${plan.hct.toFixed(1)}% · diluted Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approximate) · EBV ${Math.round(plan.ebvMl)} mL`);
@@ -10830,12 +10836,16 @@ function initCpbSetupPage() {
       const whatIf = computeOnPumpHctAdjustment({
         // The circuit volume at CPB start includes RBC product added to the prime; its cells are
         // already reflected in the current Hct, so only the volume is added here.
-        patientType, weightKg, ebvCoefValue, primeVolume: primeVolumeMl + primeRbcUnits * rbc.volume,
+        patientType, weightKg, ebvCoefValue, primeVolume: primeVolumeMl + primeRbcUnits * (rbc.volume || 0),
         netIoChange: numberValue('cs-net-io') ?? 0, currentHct: whatIfHct,
         addedCrystalloid: numberValue('cs-add-fluid') ?? 0, rbcUnits: numberValue('cs-add-rbc-units') ?? 0,
-        rbcUnitVol: rbc.volume, rbcUnitHct: rbc.hct, ultrafiltrationRemoved: numberValue('cs-uf-removed') ?? 0
+        // When no RBC product is used, an incomplete RBC spec must not block the fluid/UF estimate.
+        rbcUnitVol: rbc.volume || CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl, rbcUnitHct: rbc.hct || CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent, ultrafiltrationRemoved: numberValue('cs-uf-removed') ?? 0
       });
-      if (Number.isFinite(whatIf.predictedHct)) {
+      const usesRbcProduct = (numberValue('cs-add-rbc-units') ?? 0) > 0 || primeRbcUnits > 0;
+      if (usesRbcProduct && !rbcValid) {
+        setText('cs-whatif-result', 'Enter the RBC unit volume and Hct first.');
+      } else if (Number.isFinite(whatIf.predictedHct)) {
         const change = whatIf.predictedHct - whatIfHct;
         setText('cs-whatif-result', `Hct ${whatIfHct.toFixed(1)}% → ${whatIf.predictedHct.toFixed(1)}% (${change >= 0 ? '+' : ''}${change.toFixed(1)}) · Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`);
       } else {
@@ -10849,7 +10859,7 @@ function initCpbSetupPage() {
     if (plan.plannedFlow) {
       setText('cs-flow-result', `Planned flow ${plan.plannedFlow.toFixed(2)} L/min for DO₂i ${targetDo2i} at Hb ≈ ${plan.hb.toFixed(1)} g/dL (CI ${(plan.plannedFlow / plan.bsa).toFixed(2)})`);
     } else {
-      setText('cs-flow-result', 'Needs BSA (step 1), Hct (step 2) and a target DO₂i.');
+      setText('cs-flow-result', 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
     }
     // The live flow starts at the planned flow rounded up to 0.1 L/min, so it begins at or above target.
     const liveFlow = live.flow !== undefined ? live.flow : (plan.plannedFlow ? Math.ceil(plan.plannedFlow * 10) / 10 : null);
@@ -10870,7 +10880,7 @@ function initCpbSetupPage() {
         bar.className = `absolute inset-y-0 left-0 rounded-full ${liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500'}`;
       }
     } else {
-      setText('cs-live-result', 'Needs BSA, flow, Hb and PaO₂.');
+      setText('cs-live-result', 'Needs BSA, flow, Hb, SaO₂ and PaO₂.');
       if (bar && bar.style) bar.style.width = '0%';
     }
     if (mark && mark.style && targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
@@ -10914,13 +10924,18 @@ function initCpbSetupPage() {
     if (!input) return;
     input.addEventListener('input', () => {
       const value = numberValue(id);
-      if (value !== null && value > 0) rbc[field] = value;
+      // A blank or non-positive entry is invalid: keep it visible as invalid instead of the old value.
+      rbc[field] = value !== null && value > 0 ? value : null;
       render();
     });
   });
   const rbcSave = el('cs-rbc-save');
   if (rbcSave) {
     rbcSave.addEventListener('click', () => {
+      if (!(rbc.volume > 0 && rbc.hct > 0)) {
+        setText('cs-rbc-message', 'Not saved: enter both unit volume and unit Hct.');
+        return;
+      }
       const result = saveInstitutionDefaults({ rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct });
       if (result.ok) {
         rbc.savedVolume = rbc.volume;
