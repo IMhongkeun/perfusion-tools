@@ -10625,7 +10625,8 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     const rbcField = (value) => (value === null || Number.isFinite(value) ? value : undefined);
     const rbc = parsed.rbc && rbcField(parsed.rbc.volume) !== undefined && rbcField(parsed.rbc.hct) !== undefined
       ? { volume: parsed.rbc.volume, hct: parsed.rbc.hct } : null;
-    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc };
+    const cannula = sanitizeCpbSetupCannulaState(parsed.cannula);
+    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula };
   } catch (_) {
     return null;
   }
@@ -10636,7 +10637,7 @@ function writeCpbSetupCase(caseData, now = Date.now(), storage = getCpbSetupCase
   try {
     storage.setItem(CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({
       version: 1, startedAt: caseData.startedAt || now, savedAt: now,
-      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc
+      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula
     }));
     return true;
   } catch (_) {
@@ -10680,6 +10681,191 @@ function computeCpbSetupLiveDo2({ flowLmin, hb, sao2, pao2, bsa, targetDo2i }) {
   const do2i = calcDO2i(flowLmin, bsa, cao2);
   const flowForTarget = targetDo2i > 0 ? calcRequiredFlowLmin(targetDo2i, bsa, cao2) : null;
   return { do2i, flowForTarget, atTarget: targetDo2i > 0 ? do2i >= targetDo2i : null };
+}
+
+// --- Step 4: cannulation ---
+// Sites are placed on a 300 × 460 anatomy drawing (patient's right on the left of the picture).
+// kinds = which cannula groups are listed for the site; access = direct cannulation and/or via a side graft.
+const CPB_SETUP_ARTERIAL_SITES = [
+  { id: 'asc', label: 'Ascending aorta', short: 'Asc. aorta', x: 151, y: 138, kinds: ['art-aortic'], access: ['direct'] },
+  { id: 'arch', label: 'Arch graft side branch (TAR)', short: 'Arch graft', x: 165, y: 99, kinds: ['art-aortic'], access: ['graft'] },
+  { id: 'innom', label: 'Innominate artery', short: 'Innominate a.', x: 145, y: 101, kinds: ['art-aortic'], access: ['direct', 'graft'] },
+  { id: 'raxa', label: 'Right axillary artery', short: 'Rt axillary a.', x: 102, y: 100, kinds: ['art-aortic'], access: ['direct', 'graft'] },
+  { id: 'laxa', label: 'Left axillary artery', short: 'Lt axillary a.', x: 200, y: 100, kinds: ['art-aortic'], access: ['direct', 'graft'] },
+  { id: 'rfa', label: 'Right femoral artery', short: 'Rt femoral a.', x: 124, y: 392, kinds: ['art-femoral'], access: ['direct', 'graft'] },
+  { id: 'lfa', label: 'Left femoral artery', short: 'Lt femoral a.', x: 180, y: 392, kinds: ['art-femoral'], access: ['direct', 'graft'] }
+];
+// SVC takes straight or angled single-stage cannulas (no femoral cannulas); RA takes two-/multi-stage;
+// IVC also takes femoral venous cannulas; femoral veins take femoral venous cannulas only.
+const CPB_SETUP_VENOUS_SITES = [
+  { id: 'ra', label: 'Right atrium (two-stage)', short: 'RA', x: 135, y: 167, kinds: ['ven-twostage'], access: ['direct'] },
+  { id: 'svc', label: 'Superior vena cava', short: 'SVC', x: 138, y: 124, kinds: ['ven-straight', 'ven-angled'], access: ['direct'] },
+  { id: 'ivc', label: 'Inferior vena cava', short: 'IVC', x: 139, y: 222, kinds: ['ven-straight', 'ven-angled', 'ven-femoral'], access: ['direct'] },
+  { id: 'rfv', label: 'Right femoral vein', short: 'Rt femoral v.', x: 136, y: 404, kinds: ['ven-femoral'], access: ['direct'] },
+  { id: 'lfv', label: 'Left femoral vein', short: 'Lt femoral v.', x: 167, y: 404, kinds: ['ven-femoral'], access: ['direct'] }
+];
+const CPB_SETUP_CANNULA_KIND_LABELS = {
+  'art-aortic': 'Aortic', 'art-femoral': 'Femoral', 'ven-twostage': 'Two/multi-stage',
+  'ven-straight': 'Straight', 'ven-angled': 'Angled', 'ven-femoral': 'Femoral venous'
+};
+// Adult CPB cannulas from the Cannula Pressure Drop data, grouped for site lists. Medtronic first (used
+// in most centres), then LivaNova and Getinge. Pediatric, jugular/dual-lumen ECMO, aortic root and
+// cardioplegia cannulas are not listed here.
+const CPB_SETUP_CANNULA_GROUPS = [
+  { id: 'mdt-eopa3d', manufacturer: 'Medtronic', model: 'EOPA 3D Arterial Cannulae', name: 'EOPA 3D', kind: 'art-aortic' },
+  { id: 'mdt-select3d', manufacturer: 'Medtronic', model: 'Select 3D II Arterial Cannulae', name: 'Select 3D II', kind: 'art-aortic' },
+  { id: 'mdt-eopa', manufacturer: 'Medtronic', model: 'EOPA Arterial Cannulae', name: 'EOPA', kind: 'art-aortic' },
+  { id: 'mdt-select-angled', manufacturer: 'Medtronic', model: 'Select Series Angled Tip Arterial Cannulae', name: 'Select angled tip', kind: 'art-aortic' },
+  { id: 'mdt-nextgen-fa', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Femoral Arterial Cannula', name: 'Bio-Medicus NextGen femoral arterial', kind: 'art-femoral' },
+  { id: 'mdt-mc2', manufacturer: 'Medtronic', model: 'MC2 Two Stage Venous Cannulae', name: 'MC2 two-stage', kind: 'ven-twostage' },
+  { id: 'mdt-mc2-reduced', manufacturer: 'Medtronic', model: 'MC2 Two Stage Venous Cannulae — Reduced Stage Body', name: 'MC2 reduced stage body', kind: 'ven-twostage' },
+  { id: 'mdt-mc2-thin', manufacturer: 'Medtronic', model: 'MC2 Two Stage Venous Cannulae — Thin-wall Body', name: 'MC2 thin-wall body', kind: 'ven-twostage' },
+  { id: 'mdt-mc2-oval', manufacturer: 'Medtronic', model: 'MC2 Two Stage Venous Cannulae — Oval Body', name: 'MC2 oval body', kind: 'ven-twostage' },
+  { id: 'mdt-dlp-single', manufacturer: 'Medtronic', model: 'DLP Single Stage Venous Cannulae', name: 'DLP single stage', kind: 'ven-straight' },
+  { id: 'mdt-dlp-malleable', manufacturer: 'Medtronic', model: 'DLP Malleable Single Stage Venous Cannulae', name: 'DLP malleable single stage', kind: 'ven-straight' },
+  { id: 'mdt-dlp-angle', manufacturer: 'Medtronic', model: 'DLP Right Angle Single Stage Venous Cannulae', name: 'DLP right angle', kind: 'ven-angled' },
+  { id: 'mdt-dlp-metal', manufacturer: 'Medtronic', model: 'DLP Single Stage Venous Cannulae with Right Angle Metal Tip', name: 'DLP right angle metal tip', kind: 'ven-angled' },
+  { id: 'mdt-multistage-fv', manufacturer: 'Medtronic', model: 'Bio-Medicus Multi-stage Femoral Venous Cannula with Insertion Kit', name: 'Bio-Medicus multi-stage femoral venous', kind: 'ven-femoral' },
+  { id: 'mdt-nextgen-bicaval', manufacturer: 'Medtronic', model: 'Bio-Medicus NextGen Femoral Bi-caval Venous Cannula', name: 'Bio-Medicus NextGen femoral bi-caval', kind: 'ven-femoral' },
+  { id: 'ln-optiflow-curved', manufacturer: 'LivaNova', model: 'Optiflow Aortic Arch Cannulae — Curved Tip, Wire-reinforced Tubing', name: 'Optiflow curved', kind: 'art-aortic' },
+  { id: 'ln-optiflow-straight', manufacturer: 'LivaNova', model: 'Optiflow Aortic Arch Cannulae — Straight Tip, Wire-reinforced Tubing', name: 'Optiflow straight', kind: 'art-aortic' },
+  { id: 'ln-arch-curved', manufacturer: 'LivaNova', model: 'Aortic Arch Cannulae — Curved Tip with Suture Flange, Wire-reinforced Tubing', name: 'Aortic arch curved', kind: 'art-aortic' },
+  { id: 'ln-arch-straight', manufacturer: 'LivaNova', model: 'Aortic Arch Cannulae — Straight Tip with Suture Collar, Wire-reinforced Tubing', name: 'Aortic arch straight', kind: 'art-aortic' },
+  { id: 'ln-fa-pu', manufacturer: 'LivaNova', model: 'Arterial Femoral Cannulae — Polyurethane tubing with suture ring, with introducer', name: 'Femoral arterial, PU with introducer', kind: 'art-femoral' },
+  { id: 'ln-fa-wire', manufacturer: 'LivaNova', model: 'Arterial Femoral Cannulae — Straight Tip with Suture Collar, Wire-reinforced', name: 'Femoral arterial, wire-reinforced', kind: 'art-femoral' },
+  { id: 'ln-dual-stage', manufacturer: 'LivaNova', model: 'Dual Stage Venous Return Cannulae — Wire-reinforced Tubing', name: 'Dual stage', kind: 'ven-twostage' },
+  { id: 'ln-triple-stage', manufacturer: 'LivaNova', model: 'Triple Stage Venous Return — Wire-reinforced Tubing', name: 'Triple stage', kind: 'ven-twostage' },
+  { id: 'ln-straight-bullet', manufacturer: 'LivaNova', model: 'Single Stage Straight Bullet Tip Venous Return Cannulae — Straight Bullet Tip, Wire-reinforced Tubing', name: 'Straight bullet tip', kind: 'ven-straight' },
+  { id: 'ln-angle-lighthouse', manufacturer: 'LivaNova', model: 'Single Stage Right Angle Lighthouse Tip Venous Return Cannulae — Right Angle Lighthouse Tip, Wire-reinforced Tubing', name: 'Right angle lighthouse tip', kind: 'ven-angled' },
+  { id: 'ln-angle-bullet', manufacturer: 'LivaNova', modelPrefix: 'Single Stage Right Angle Bullet Tip Venous Return Cannulae with Suture Ring', name: 'Right angle bullet tip', kind: 'ven-angled' },
+  { id: 'ln-rap-fv', manufacturer: 'LivaNova', model: 'RAP FV Femoral Venous Cannulae', name: 'RAP FV femoral venous', kind: 'ven-femoral' },
+  { id: 'ln-fv-wire', manufacturer: 'LivaNova', model: 'Venous Femoral Cannulae — Wire-reinforced, Silicone Introducer', name: 'Femoral venous, wire-reinforced', kind: 'ven-femoral' },
+  { id: 'gt-hls-arterial', manufacturer: 'Getinge / Maquet', model: 'HLS Arterial Cannula', name: 'HLS arterial (PAS)', kind: 'art-femoral' },
+  { id: 'gt-hls-pvl', manufacturer: 'Getinge / Maquet', model: 'HLS Venous Cannula', category: 'femoral venous', name: 'HLS venous, long (PVL)', kind: 'ven-femoral' },
+  { id: 'gt-hls-pvs', manufacturer: 'Getinge / Maquet', model: 'HLS Venous Cannula', category: 'venous', name: 'HLS venous, short (PVS)', kind: 'ven-straight' }
+];
+// Nominal connector and graft sizes as Fr equivalents (diameter in mm × 3, as in the Unit Converter).
+// These compare diameters only; no pressure drop is calculated for a graft or connector.
+const CPB_SETUP_GRAFT_CONNECTORS = [{ label: '1/4"', inch: 0.25 }, { label: '3/8"', inch: 0.375 }];
+const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];
+const CPB_SETUP_DEFAULT_SVC_SPLIT = 35;
+
+function cpbSetupCannulaGroupFor(entry) {
+  if (!entry) return null;
+  return CPB_SETUP_CANNULA_GROUPS.find(group => group.manufacturer === entry.manufacturer
+    && (group.model ? entry.model === group.model : String(entry.model || '').startsWith(group.modelPrefix))
+    && (!group.category || entry.category === group.category)) || null;
+}
+
+// Short chip label from the data's size text: "22 Fr distal / 22 Fr proximal" → "22/22 Fr",
+// "PAS 1515 · 15 Fr / 5.0 mm · 15 cm" → "15 Fr · 15 cm", "16 Fr / 5.2 mm" → "16 Fr".
+function cpbSetupCannulaSizeLabel(size) {
+  const text = String(size || '').trim();
+  const distal = /^(\d+)\s*Fr distal\s*\/\s*(\d+)\s*Fr proximal/i.exec(text);
+  if (distal) return `${distal[1]}/${distal[2]} Fr`;
+  const pas = /^PAS \d+ · (\d+) Fr \/ [\d.]+ mm · (\d+) cm$/.exec(text);
+  if (pas) return `${pas[1]} Fr · ${pas[2]} cm`;
+  return text.split(' / ')[0];
+}
+
+function cpbSetupCannulaFr(label) {
+  const match = /^(\d+(?:\.\d+)?)(?:\/[\d/]+)?\s*Fr/.exec(String(label || ''));
+  return match ? Number(match[1]) : null;
+}
+
+function cpbSetupCannulaMedium(entry) {
+  return /water|h2o/i.test(String(entry?.testMedium || '')) ? 'water' : 'medium not stated';
+}
+
+function cpbSetupCannulaKey(entry) {
+  return [entry.manufacturer, entry.model, entry.size, entry.cannulaOrderCode || ''].join('|');
+}
+
+// Groups the cannula data into listed groups (fixed order above); entries that fit no group are left out.
+function buildCpbSetupCannulaCatalog(items) {
+  const groups = CPB_SETUP_CANNULA_GROUPS.map(group => ({ ...group, options: [] }));
+  (Array.isArray(items) ? items : []).forEach(entry => {
+    const group = cpbSetupCannulaGroupFor(entry);
+    if (!group) return;
+    const target = groups.find(item => item.id === group.id);
+    const label = cpbSetupCannulaSizeLabel(entry.size);
+    target.options.push({ key: cpbSetupCannulaKey(entry), label, fr: cpbSetupCannulaFr(label), medium: cpbSetupCannulaMedium(entry), entry });
+  });
+  groups.forEach(group => {
+    // Two products with the same size in one group are told apart by their order code.
+    group.options.forEach(option => {
+      if (group.options.filter(other => other.label === option.label).length > 1 && option.entry.cannulaOrderCode) {
+        option.label = `${option.label} · ${option.entry.cannulaOrderCode}`;
+      }
+    });
+    group.medium = group.options.length ? group.options[0].medium : '';
+  });
+  return groups.filter(group => group.options.length);
+}
+
+// Pressure drop at a flow, read from the manufacturer curve exactly as on the Cannula Pressure Drop page
+// (raw points, linear between them, no extrapolation beyond a verified chart end).
+function cpbSetupCannulaDeltaP(entry, flowLmin) {
+  if (!entry || !(flowLmin > 0)) return { state: 'no_flow', value: null };
+  const series = getPressureDropSeries(entry)[0];
+  return interpolatePressureDropForEntry(entry, series ? series.points : [], flowLmin);
+}
+
+// Share of the total flow drained by each venous cannula. With an SVC cannula and others, the SVC takes
+// splitPercent and the rest share the remainder equally; otherwise all selected cannulas share equally.
+function cpbSetupVenousShares(venIds, splitPercent = CPB_SETUP_DEFAULT_SVC_SPLIT) {
+  const ids = Array.isArray(venIds) ? venIds : [];
+  const shares = {};
+  if (!ids.length) return shares;
+  if (ids.length === 1) { shares[ids[0]] = 1; return shares; }
+  const hasSvcSplit = ids.includes('svc');
+  const split = Math.min(90, Math.max(10, Number(splitPercent) || CPB_SETUP_DEFAULT_SVC_SPLIT)) / 100;
+  const others = ids.filter(id => id !== 'svc');
+  ids.forEach(id => {
+    if (!hasSvcSplit) shares[id] = 1 / ids.length;
+    else shares[id] = id === 'svc' ? split : (1 - split) / others.length;
+  });
+  return shares;
+}
+
+function cpbSetupVenousConfigLabel(venIds) {
+  const ids = Array.isArray(venIds) ? venIds : [];
+  const has = (id) => ids.includes(id);
+  if (!ids.length) return 'Not set';
+  if (has('ra') && ids.length === 1) return 'RA two-stage';
+  if (has('svc') && has('ivc') && ids.length === 2) return 'Bicaval (SVC + IVC)';
+  if (has('svc') && ids.length === 2 && (has('rfv') || has('lfv'))) return 'Bicaval (SVC + femoral v.)';
+  if (ids.every(id => id === 'rfv' || id === 'lfv')) return 'Femoral venous';
+  return ids.map(id => CPB_SETUP_VENOUS_SITES.find(site => site.id === id)?.short || id).join(' + ');
+}
+
+function createCpbSetupCannulaState() {
+  return { art: null, ven: [], picks: {}, filters: {}, access: {}, graftSize: {}, split: CPB_SETUP_DEFAULT_SVC_SPLIT };
+}
+
+// Keeps only known sites and short strings from a stored case.
+function sanitizeCpbSetupCannulaState(raw) {
+  const state = createCpbSetupCannulaState();
+  if (!raw || typeof raw !== 'object') return state;
+  const allSites = CPB_SETUP_ARTERIAL_SITES.concat(CPB_SETUP_VENOUS_SITES);
+  const siteById = (id) => allSites.find(site => site.id === id);
+  if (CPB_SETUP_ARTERIAL_SITES.some(site => site.id === raw.art)) state.art = raw.art;
+  if (Array.isArray(raw.ven)) {
+    state.ven = raw.ven.filter((id, index) => CPB_SETUP_VENOUS_SITES.some(site => site.id === id) && raw.ven.indexOf(id) === index);
+  }
+  allSites.forEach(site => {
+    const pick = raw.picks && raw.picks[site.id];
+    if (typeof pick === 'string' && pick.length <= 300) state.picks[site.id] = pick;
+    const filter = raw.filters && raw.filters[site.id];
+    if (filter === 'all' || site.kinds.includes(filter)) state.filters[site.id] = filter;
+    const access = raw.access && raw.access[site.id];
+    if (siteById(site.id).access.includes(access)) state.access[site.id] = access;
+    const graft = raw.graftSize && Number(raw.graftSize[site.id]);
+    if (CPB_SETUP_GRAFT_SIZES_MM.includes(graft)) state.graftSize[site.id] = graft;
+  });
+  const split = Number(raw.split);
+  if (Number.isFinite(split) && split >= 10 && split <= 90) state.split = Math.round(split);
+  return state;
 }
 
 function initCpbSetupPage() {
@@ -10739,11 +10925,335 @@ function initCpbSetupPage() {
     }
     caseState.startedAt = storedCase.startedAt;
   }
+  // --- Step 4: cannulation (sites, cannula lists, ΔP at the live flow) ---
+  const cannula = storedCase ? storedCase.cannula : createCpbSetupCannulaState();
+  const cannUi = { catalog: null, failed: false, openLists: {}, popupTimer: null };
+  const cannSites = { art: CPB_SETUP_ARTERIAL_SITES, ven: CPB_SETUP_VENOUS_SITES };
+  const siteRole = (site) => (CPB_SETUP_ARTERIAL_SITES.includes(site) ? 'art' : 'ven');
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const graftFr = (mm) => mm * 3;
+  // inch × 25.4 mm × 3, rounded on exact tenths (1/4" = 19.05 → 19.1 Fr).
+  const connectorFr = (inch) => Math.round(inch * 254 * 3) / 10;
+  const graftState = (site) => {
+    const access = site.access.includes(cannula.access[site.id]) ? cannula.access[site.id] : site.access[0];
+    return { on: access === 'graft', access, size: cannula.graftSize[site.id] || CPB_SETUP_GRAFT_SIZES_MM[0] };
+  };
+  const dpText = (result) => {
+    if (result.state === 'exact' || result.state === 'interpolated') return `${result.value.toFixed(1)} mmHg`;
+    if (result.state === 'endpoint_adjusted') return `≈${result.value.toFixed(1)} mmHg`;
+    if (result.state === 'no_flow') return 'ΔP needs a flow';
+    return 'outside curve';
+  };
+  const findOption = (site, key) => {
+    if (!cannUi.catalog || !key) return null;
+    for (const group of cannUi.catalog) {
+      if (!site.kinds.includes(group.kind)) continue;
+      const option = group.options.find(item => item.key === key);
+      if (option) return { group, option };
+    }
+    return null;
+  };
+  // What is chosen at a site, with its ΔP at the given flow.
+  const describePick = (site, flowLmin) => {
+    const key = cannula.picks[site.id];
+    const graft = graftState(site);
+    const prefix = graft.on ? `${graft.size} mm graft (≈${graftFr(graft.size)} Fr) + ` : '';
+    if (key && key.startsWith('conn|')) {
+      const connector = CPB_SETUP_GRAFT_CONNECTORS.find(item => `conn|${item.label}` === key);
+      if (!graft.on || !connector) return null;
+      return { text: `${prefix}${connector.label} connector (≈${connectorFr(connector.inch).toFixed(1)} Fr) · ΔP not calculated`, short: `${graft.size} mm graft + ${connector.label} · ΔP n/a`, medium: null, connector };
+    }
+    const found = findOption(site, key);
+    if (!found) return null;
+    const dp = dpText(cpbSetupCannulaDeltaP(found.option.entry, flowLmin));
+    return {
+      text: `${prefix}${found.group.name} ${found.option.label} · ${dp}`,
+      short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} · ${dp}`,
+      medium: found.option.medium, option: found.option
+    };
+  };
+
+  const showSitePopup = (site) => {
+    const popup = el('cs-site-popup');
+    if (!popup || !popup.style) return;
+    popup.textContent = site.label;
+    popup.style.left = `${site.x / 300 * 100}%`;
+    popup.style.top = `${site.y / 460 * 100}%`;
+    popup.style.background = siteRole(site) === 'art' ? '#dc2626' : '#2563eb';
+    popup.classList.remove('hidden');
+    clearTimeout(cannUi.popupTimer);
+    cannUi.popupTimer = setTimeout(() => popup.classList.add('hidden'), 1500);
+  };
+  const selectSite = (site) => {
+    if (siteRole(site) === 'art') {
+      cannula.art = cannula.art === site.id ? null : site.id;
+      if (cannula.art) showSitePopup(site);
+    } else if (cannula.ven.includes(site.id)) {
+      cannula.ven = cannula.ven.filter(id => id !== site.id);
+    } else {
+      cannula.ven = cannula.ven.concat(site.id);
+      showSitePopup(site);
+    }
+    render();
+  };
+
+  // Site dots on the drawing and the site chips are built once; render only updates their state.
+  const siteButtons = [];
+  const dotLayer = el('cs-site-dots');
+  ['art', 'ven'].forEach(role => {
+    cannSites[role].forEach(site => {
+      if (dotLayer && typeof document !== 'undefined') {
+        const dot = make('button', 'cs-site-dot');
+        dot.type = 'button';
+        dot.setAttribute('data-role', role);
+        dot.setAttribute('aria-label', site.label);
+        dot.title = site.label;
+        dot.style.left = `${site.x / 300 * 100}%`;
+        dot.style.top = `${site.y / 460 * 100}%`;
+        dot.addEventListener('click', () => selectSite(site));
+        dotLayer.appendChild(dot);
+        siteButtons.push({ site, node: dot });
+      }
+      const row = el(role === 'art' ? 'cs-art-chips' : 'cs-ven-chips');
+      if (row && typeof document !== 'undefined') {
+        const chip = make('button', 'cs-site-chip', site.short);
+        chip.type = 'button';
+        chip.setAttribute('data-role', role);
+        chip.title = site.label;
+        chip.addEventListener('click', () => selectSite(site));
+        row.appendChild(chip);
+        siteButtons.push({ site, node: chip });
+      }
+    });
+  });
+  const svcSplit = el('cs-svc-split');
+  if (svcSplit) {
+    svcSplit.addEventListener('input', () => {
+      const value = Number(svcSplit.value);
+      if (Number.isFinite(value)) cannula.split = value;
+      render();
+    });
+  }
+
+  const buildBlock = (site, flowLmin, flowNote) => {
+    const role = siteRole(site);
+    const block = make('div', 'cs-cann-block');
+    block.setAttribute('data-role', role);
+    const head = make('div', 'cs-cann-block-head');
+    head.appendChild(make('span', 'cs-cann-block-title', `${site.label}${flowNote ? ` · ${flowNote}` : ''}`));
+    const filter = cannula.filters[site.id] || 'all';
+    if (site.kinds.length > 1) {
+      const tools = make('div', 'cs-cann-row-tools');
+      ['all'].concat(site.kinds).forEach(kind => {
+        const chip = make('button', 'cs-mini-chip', kind === 'all' ? 'All' : CPB_SETUP_CANNULA_KIND_LABELS[kind]);
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(filter === kind));
+        chip.setAttribute('data-focus-key', `${site.id}|filter|${kind}`);
+        chip.addEventListener('click', () => { cannula.filters[site.id] = kind; cannUi.openLists[site.id] = true; render(); });
+        tools.appendChild(chip);
+      });
+      head.appendChild(tools);
+    }
+    block.appendChild(head);
+
+    const graft = graftState(site);
+    if (site.access.length > 1) {
+      const tools = make('div', 'cs-cann-row-tools', 'Access ');
+      site.access.forEach(access => {
+        const chip = make('button', 'cs-mini-chip', access === 'direct' ? 'Direct' : 'Via graft');
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(graft.access === access));
+        chip.setAttribute('data-focus-key', `${site.id}|access|${access}`);
+        chip.addEventListener('click', () => { cannula.access[site.id] = access; render(); });
+        tools.appendChild(chip);
+      });
+      block.appendChild(tools);
+    }
+    const pick = describePick(site, flowLmin);
+    if (graft.on) {
+      const box = make('div', 'cs-graft');
+      const sizes = make('div', 'cs-cann-row-tools', 'Graft ');
+      CPB_SETUP_GRAFT_SIZES_MM.forEach(mm => {
+        const chip = make('button', 'cs-mini-chip', `${mm} mm (≈${graftFr(mm)} Fr)`);
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(graft.size === mm));
+        chip.setAttribute('data-focus-key', `${site.id}|graft|${mm}`);
+        chip.addEventListener('click', () => { cannula.graftSize[site.id] = mm; render(); });
+        sizes.appendChild(chip);
+      });
+      box.appendChild(sizes);
+      let note = 'Cannula ΔP only; graft resistance is not included.';
+      if (pick && pick.connector) {
+        note = graft.size === 10 && pick.connector.inch === 0.25
+          ? 'The 1/4" connector is much smaller than a 10 mm graft: secure it with a firm tie. Fr values compare diameters only; ΔP is not calculated.'
+          : 'Fr values compare diameters only; graft and connector ΔP are not calculated.';
+      } else if (pick && pick.option && pick.option.fr !== null && pick.option.fr >= graftFr(graft.size) - 2) {
+        note = `Cannula size is close to the ${graft.size} mm graft (≈${graftFr(graft.size)} Fr). Graft resistance is not included.`;
+      }
+      box.appendChild(make('span', 'cs-note', note));
+      block.appendChild(box);
+    }
+
+    // The list stays open until a size is picked, then folds to the chosen line ("Change" reopens it).
+    const listOpen = !pick || cannUi.openLists[site.id] === true;
+    const selected = make('div', 'cs-cann-selected');
+    const selectedText = make('span', '', pick ? 'Selected: ' : 'Choose a cannula below.');
+    if (pick) selectedText.appendChild(make('strong', '', pick.text));
+    selected.appendChild(selectedText);
+    if (pick) {
+      const change = make('button', 'cs-link text-xs', listOpen ? 'Hide list' : 'Change');
+      change.type = 'button';
+      change.setAttribute('aria-expanded', String(listOpen));
+      change.setAttribute('data-focus-key', `${site.id}|change`);
+      change.addEventListener('click', () => { cannUi.openLists[site.id] = !listOpen; render(); });
+      selected.appendChild(change);
+    }
+    block.appendChild(selected);
+    if (!listOpen) return block;
+
+    const list = make('div', 'cs-cann-list');
+    const addGroup = (name, meta, buttons) => {
+      const row = make('div', 'cs-cann-group');
+      const title = make('div', 'cs-cann-group-name', name);
+      title.appendChild(make('span', 'cs-cann-group-meta', meta));
+      row.appendChild(title);
+      const sizes = make('div', 'cs-cann-sizes');
+      buttons.forEach(button => sizes.appendChild(button));
+      row.appendChild(sizes);
+      list.appendChild(row);
+    };
+    const sizeButton = (key, label, detail, aria, extra = {}) => {
+      const button = make('button', 'cs-size-btn');
+      button.type = 'button';
+      button.appendChild(make('span', 'cs-size-label', label));
+      button.appendChild(make('span', 'cs-size-dp', detail));
+      button.setAttribute('aria-pressed', String(cannula.picks[site.id] === key));
+      button.setAttribute('aria-label', aria);
+      button.setAttribute('data-focus-key', `${site.id}|pick|${key}`);
+      Object.entries(extra).forEach(([name, value]) => button.setAttribute(name, value));
+      button.addEventListener('click', () => {
+        cannula.picks[site.id] = key;
+        cannUi.openLists[site.id] = false;
+        render();
+      });
+      return button;
+    };
+    if (graft.on) {
+      addGroup('Connector into graft', 'straight connector · diameter only', CPB_SETUP_GRAFT_CONNECTORS.map(connector => {
+        const fr = connectorFr(connector.inch).toFixed(1);
+        return sizeButton(`conn|${connector.label}`, connector.label, `≈${fr} Fr`, `${connector.label} connector, about ${fr} French`, { 'data-connector': 'true' });
+      }));
+    }
+    if (!cannUi.catalog) {
+      list.appendChild(make('p', 'cs-note', cannUi.failed ? 'Cannula data could not be loaded. Check the connection and reopen the page.' : 'Loading cannula data…'));
+    } else {
+      const kinds = filter === 'all' ? site.kinds : [filter];
+      cannUi.catalog.filter(group => kinds.includes(group.kind)).forEach(group => {
+        addGroup(group.name, `${group.manufacturer} · ${group.medium}`, group.options.map(option => {
+          const result = cpbSetupCannulaDeltaP(option.entry, flowLmin);
+          const detail = result.state === 'no_flow' ? '–' : (result.value === null ? 'out of range' : `${result.state === 'endpoint_adjusted' ? '≈' : ''}${result.value.toFixed(1)}`);
+          return sizeButton(option.key, option.label, detail, `${group.name} ${option.label}, ΔP ${detail}`, { 'data-out': String(result.state !== 'no_flow' && result.value === null) });
+        }));
+      });
+    }
+    block.appendChild(list);
+    return block;
+  };
+
+  const renderCannulation = (flowLmin) => {
+    const hasFlow = flowLmin > 0;
+    siteButtons.forEach(({ site, node }) => {
+      const on = siteRole(site) === 'art' ? cannula.art === site.id : cannula.ven.includes(site.id);
+      node.setAttribute('aria-pressed', String(on));
+    });
+    setText('cs-cann-flow', hasFlow
+      ? keepUnits(`ΔP at the live flow ${Number(flowLmin).toFixed(2)} L/min (step 3) · manufacturer curves, not blood`)
+      : 'Set a flow in step 3 to read cannula ΔP.');
+    const shares = cpbSetupVenousShares(cannula.ven, cannula.split);
+    const hasSvcSplit = cannula.ven.includes('svc') && cannula.ven.length > 1;
+    const config = cpbSetupVenousConfigLabel(cannula.ven);
+    setText('cs-ven-config', cannula.ven.length ? config : 'one or more');
+    const splitPanel = el('cs-ven-split');
+    if (splitPanel && splitPanel.classList) splitPanel.classList.toggle('hidden', !hasSvcSplit);
+    const shareNote = el('cs-ven-share-note');
+    if (shareNote && shareNote.classList) shareNote.classList.toggle('hidden', !(cannula.ven.length > 1 && !hasSvcSplit));
+    if (svcSplit && document.activeElement !== svcSplit) svcSplit.value = String(cannula.split);
+    setText('cs-svc-split-value', `SVC ${cannula.split}% · lower ${100 - cannula.split}%`);
+    setText('cs-split-flows', hasFlow
+      ? keepUnits(`SVC ${(flowLmin * cannula.split / 100).toFixed(2)} L/min · lower ${(flowLmin * (100 - cannula.split) / 100).toFixed(2)} L/min · each cannula's ΔP uses its share`)
+      : 'Each venous cannula\'s ΔP uses its share of the flow.');
+
+    // Rebuild the site blocks, keeping keyboard focus on the same control.
+    const focusKey = typeof document !== 'undefined' && document.activeElement && document.activeElement.getAttribute
+      ? document.activeElement.getAttribute('data-focus-key') : null;
+    const artSite = CPB_SETUP_ARTERIAL_SITES.find(site => site.id === cannula.art) || null;
+    const venSites = cannula.ven.map(id => CPB_SETUP_VENOUS_SITES.find(site => site.id === id)).filter(Boolean);
+    const artHost = el('cs-art-block');
+    const venHost = el('cs-ven-blocks');
+    if (artHost && venHost && typeof document !== 'undefined') {
+      artHost.replaceChildren(...(artSite ? [buildBlock(artSite, hasFlow ? flowLmin : null, '')] : []));
+      venHost.replaceChildren(...venSites.map(site => {
+        const share = shares[site.id];
+        const note = share < 1 ? (hasFlow ? `${(flowLmin * share).toFixed(2)} L/min (${Math.round(share * 100)}%)` : `${Math.round(share * 100)}% of flow`) : '';
+        return buildBlock(site, hasFlow ? flowLmin * share : null, note);
+      }));
+      if (focusKey) {
+        const target = page.querySelector(`[data-focus-key="${focusKey.replace(/"/g, '\\"')}"]`);
+        if (target && target.focus) target.focus();
+      }
+    }
+
+    // Summary: step header, summary panel, and a note when curves were measured in different media.
+    const artPick = artSite ? describePick(artSite, hasFlow ? flowLmin : null) : null;
+    const venPicks = venSites.map(site => ({ site, share: shares[site.id], pick: describePick(site, hasFlow ? flowLmin * shares[site.id] : null) }));
+    const artLine = artSite ? `${artSite.short} · ${artPick ? artPick.short : 'cannula not chosen'}` : 'Arterial not set';
+    setText('cs-summary-cannula', artSite || venSites.length ? `${artLine} | ${config}` : 'Choose arterial and venous sites');
+    const sumHost = el('cs-sum-cannula');
+    if (sumHost && typeof document !== 'undefined') {
+      if (!artSite && !venSites.length) {
+        sumHost.replaceChildren(make('span', '', 'Not set'));
+      } else {
+        const line = (label, value) => {
+          const row = make('div', 'cs-sum-line');
+          row.appendChild(make('span', '', label));
+          row.appendChild(make('span', '', value));
+          return row;
+        };
+        const rows = [line(artSite ? `A · ${artSite.short}` : 'A', artSite ? (artPick ? artPick.short : 'not chosen') : 'not set')];
+        if (venSites.length) {
+          venPicks.forEach(({ site, share, pick }) => {
+            rows.push(line(`V · ${site.short}${share < 1 ? ` (${Math.round(share * 100)}%)` : ''}`, pick ? pick.short : 'not chosen'));
+          });
+        } else {
+          rows.push(line('V', 'not set'));
+        }
+        sumHost.replaceChildren(...rows);
+      }
+    }
+    const media = [artPick, ...venPicks.map(item => item.pick)].filter(item => item && item.medium).map(item => item.medium);
+    const mixed = media.some(medium => medium !== media[0]);
+    setText('cs-cann-status', cannUi.failed
+      ? 'Cannula data could not be loaded.'
+      : (mixed ? 'The chosen curves were measured in different media (water vs not stated): compare their ΔP with care.' : ''));
+  };
+
+  if (typeof loadCannulaPressureDropData === 'function') {
+    loadCannulaPressureDropData()
+      .then(items => { cannUi.catalog = buildCpbSetupCannulaCatalog(items); render(); })
+      .catch(() => { cannUi.failed = true; render(); });
+  }
+
   const clockTime = (epoch) => {
     const date = new Date(epoch);
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   };
-  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct'].some(id => String(el(id)?.value ?? '').trim() !== '');
+  const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct'].some(id => String(el(id)?.value ?? '').trim() !== '')
+    || Boolean(cannula.art) || cannula.ven.length > 0;
   const saveCase = () => {
     if (!hasCaseInput()) {
       clearCpbSetupCase();
@@ -10755,7 +11265,7 @@ function initCpbSetupPage() {
     if (!caseState.startedAt) caseState.startedAt = now;
     const fields = {};
     CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null } }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -10934,6 +11444,7 @@ function initCpbSetupPage() {
     setText('cs-sum-target', targetDo2i > 0 ? `DO₂i ${targetDo2i}` : '');
     setText('cs-sum-do2', liveResult ? String(Math.round(liveResult.do2i)) : '–');
     setText('cs-sum-live', liveResult ? `${liveFlow} L/min · Hb ${liveHb} · PaO₂ ${livePao2}` : '');
+    renderCannulation(liveFlow);
     saveCase();
   };
 
@@ -11031,6 +11542,8 @@ function initCpbSetupPage() {
       rbc.hct = rbc.savedHct ?? CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent;
       setValue('cs-rbc-vol', rbc.volume);
       setValue('cs-rbc-hct', rbc.hct);
+      Object.assign(cannula, createCpbSetupCannulaState());
+      cannUi.openLists = {};
       openStep('patient', true);
       render();
     });

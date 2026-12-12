@@ -64,7 +64,9 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 
 // Every element the page script looks up exists exactly once in the page.
 const initSource = extract('initCpbSetupPage');
-const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low']);
+const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
+  'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
+  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -172,6 +174,8 @@ assert.strictEqual(afterFluid.predictedHct.toFixed(1), '33.4', 'Adding 100 mL to
 const caseContext = { JSON, Number, Object, Date, console, window: {} };
 vm.createContext(caseContext);
 vm.runInContext(['CPB_SETUP_CASE_STORAGE_KEY', 'CPB_SETUP_CASE_MAX_IDLE_MS', 'CPB_SETUP_CASE_FIELDS', 'getCpbSetupCaseStorage',
+  'CPB_SETUP_ARTERIAL_SITES', 'CPB_SETUP_VENOUS_SITES', 'CPB_SETUP_GRAFT_SIZES_MM', 'CPB_SETUP_DEFAULT_SVC_SPLIT',
+  'createCpbSetupCannulaState', 'sanitizeCpbSetupCannulaState',
   'readCpbSetupCase', 'writeCpbSetupCase', 'clearCpbSetupCase'].map(extract).join('\n')
   + '\nthis.api = { CPB_SETUP_CASE_STORAGE_KEY, CPB_SETUP_CASE_FIELDS, readCpbSetupCase, writeCpbSetupCase, clearCpbSetupCase };', caseContext);
 const caseApi = caseContext.api;
@@ -198,10 +202,99 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
-assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null } }'));
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula }'));
 for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
 assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
 assert(initSource.includes("setValue('cs-pttype', 'adult_m');\n      applyProtocolDefaults();"), 'New case restores prime, target DO2i and BSA formula defaults');
 assert(initSource.includes('saveCase();\n  };'), 'Every recalculation keeps the case up to date');
+
+// --- Step 4: cannulation ---
+const cannulaData = JSON.parse(read('data/cannula-pressure-drop.json')).items;
+const cannContext = { Math, Number, String, Object, Array, JSON, console };
+vm.createContext(cannContext);
+vm.runInContext(['isFiniteNumber', 'normalizePressureDropSeries', 'normalizePressureDropEntry', 'getPressureDropSeries',
+  'PRESSURE_DROP_EXACT_FLOW_TOLERANCE', 'PRESSURE_DROP_ENDPOINT_MAX_GAP_L_MIN', 'PRESSURE_DROP_ENDPOINT_EPSILON',
+  'getValidPressureDropPoints', 'findExactPressureDropPoint', 'getPressureDropVerifiedEndpointFlow', 'interpolatePressureDrop',
+  'interpolatePressureDropForEntry', 'CPB_SETUP_ARTERIAL_SITES', 'CPB_SETUP_VENOUS_SITES', 'CPB_SETUP_CANNULA_KIND_LABELS',
+  'CPB_SETUP_CANNULA_GROUPS', 'CPB_SETUP_GRAFT_CONNECTORS', 'CPB_SETUP_GRAFT_SIZES_MM', 'CPB_SETUP_DEFAULT_SVC_SPLIT',
+  'cpbSetupCannulaGroupFor', 'cpbSetupCannulaSizeLabel', 'cpbSetupCannulaFr', 'cpbSetupCannulaMedium', 'cpbSetupCannulaKey',
+  'buildCpbSetupCannulaCatalog', 'cpbSetupCannulaDeltaP', 'cpbSetupVenousShares', 'cpbSetupVenousConfigLabel',
+  'createCpbSetupCannulaState', 'sanitizeCpbSetupCannulaState'].map(extract).join('\n')
+  + '\nthis.api = { normalizePressureDropEntry, interpolatePressureDropForEntry, getPressureDropSeries, CPB_SETUP_CANNULA_GROUPS, CPB_SETUP_ARTERIAL_SITES, CPB_SETUP_VENOUS_SITES, cpbSetupCannulaSizeLabel, cpbSetupCannulaFr, buildCpbSetupCannulaCatalog, cpbSetupCannulaDeltaP, cpbSetupVenousShares, cpbSetupVenousConfigLabel, sanitizeCpbSetupCannulaState };', cannContext);
+const cann = cannContext.api;
+const normalized = cannulaData.map(cann.normalizePressureDropEntry);
+const catalog = cann.buildCpbSetupCannulaCatalog(normalized);
+// Every listed group matches real data; nothing pediatric, jugular/ECMO, aortic root or cardioplegia is listed.
+assert.strictEqual(catalog.length, cann.CPB_SETUP_CANNULA_GROUPS.length, 'Every cannula group matches data entries');
+const listed = catalog.flatMap(group => group.options.map(option => option.entry));
+assert(listed.length >= 150, `Expected most adult CPB cannulas to be listed (${listed.length})`);
+for (const entry of listed) {
+  assert(!/Pediatric|Jugular|Avalon|Aortic Root|Coronary Ostia|Retrograde/i.test(entry.model), `${entry.model} is not a CPB site cannula`);
+}
+for (const entry of normalized) {
+  if (/^(Arterial Femoral|Aortic Arch|Optiflow|EOPA|Select|MC2|DLP Single|DLP Right|DLP Malleable)/.test(entry.model)) {
+    assert(listed.includes(entry), `${entry.model} ${entry.size} should be listed`);
+  }
+}
+// Medtronic comes first within every kind.
+for (const kind of Object.keys(cannContext.CPB_SETUP_CANNULA_KIND_LABELS || {})) void kind;
+const kinds = [...new Set(catalog.map(group => group.kind))];
+for (const kind of kinds) {
+  const makers = catalog.filter(group => group.kind === kind).map(group => group.manufacturer);
+  const firstOther = makers.findIndex(maker => maker !== 'Medtronic');
+  if (makers.includes('Medtronic')) assert(firstOther < 0 || makers.lastIndexOf('Medtronic') < firstOther, `Medtronic first for ${kind}`);
+}
+// Every option key and chip label is unique within its group, and keys are unique overall.
+const keys = new Set();
+for (const group of catalog) {
+  const labels = group.options.map(option => option.label);
+  assert.strictEqual(new Set(labels).size, labels.length, `Duplicate size label in ${group.name}: ${labels}`);
+  for (const option of group.options) { assert(!keys.has(option.key), `Duplicate key ${option.key}`); keys.add(option.key); }
+}
+assert.strictEqual(cann.cpbSetupCannulaSizeLabel('22 Fr distal / 22 Fr proximal'), '22/22 Fr');
+assert.strictEqual(cann.cpbSetupCannulaSizeLabel('PAS 1515 · 15 Fr / 5.0 mm · 15 cm'), '15 Fr · 15 cm');
+assert.strictEqual(cann.cpbSetupCannulaSizeLabel('16 Fr / 5.2 mm'), '16 Fr');
+assert.strictEqual(cann.cpbSetupCannulaSizeLabel('28/36 Fr'), '28/36 Fr');
+assert.strictEqual(cann.cpbSetupCannulaFr('28/36 Fr'), 28);
+assert.strictEqual(cann.cpbSetupCannulaFr('PVL 2155'), null);
+// Site lists: SVC never lists femoral cannulas; RA lists two-stage only; femoral veins list femoral venous only.
+const siteKinds = Object.fromEntries(cann.CPB_SETUP_VENOUS_SITES.map(site => [site.id, site.kinds]));
+assert(!siteKinds.svc.includes('ven-femoral') && JSON.stringify(siteKinds.ra) === '["ven-twostage"]' && JSON.stringify(siteKinds.rfv) === '["ven-femoral"]');
+assert(siteKinds.ivc.includes('ven-femoral'));
+// ΔP is the Cannula Pressure Drop page's reading: same function, no value outside the curve.
+const eopa22 = normalized.find(entry => entry.model === 'EOPA Arterial Cannulae' && entry.size === '22 Fr');
+const pagePoints = cann.getPressureDropSeries(eopa22)[0].points;
+for (const flow of [1.5, 3.7, 4.25]) {
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cann.cpbSetupCannulaDeltaP(eopa22, flow))), JSON.parse(JSON.stringify(cann.interpolatePressureDropForEntry(eopa22, pagePoints, flow))));
+}
+const maxFlow = Math.max(...pagePoints.map(point => point.flow));
+assert.strictEqual(cann.cpbSetupCannulaDeltaP(eopa22, maxFlow + 1).value, null, 'No extrapolation beyond the curve');
+assert.strictEqual(cann.cpbSetupCannulaDeltaP(eopa22, null).state, 'no_flow');
+// Venous flow shares.
+const shares = (ids, split) => JSON.parse(JSON.stringify(cann.cpbSetupVenousShares(ids, split)));
+assert.deepStrictEqual(shares(['ra']), { ra: 1 });
+assert.deepStrictEqual(shares(['svc', 'ivc'], 35), { svc: 0.35, ivc: 0.65 });
+const femShares = shares(['svc', 'rfv', 'lfv'], 40);
+close(femShares.svc, 0.4, 9, 'SVC share'); close(femShares.rfv, 0.3, 9, 'RFV share'); close(femShares.lfv, 0.3, 9, 'LFV share');
+assert.deepStrictEqual(shares(['rfv', 'lfv']), { rfv: 0.5, lfv: 0.5 });
+assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'ivc']), 'Bicaval (SVC + IVC)');
+assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'rfv']), 'Bicaval (SVC + femoral v.)');
+assert.strictEqual(cann.cpbSetupVenousConfigLabel(['ra']), 'RA two-stage');
+assert.strictEqual(cann.cpbSetupVenousConfigLabel([]), 'Not set');
+// Stored cannula choices keep only known sites, kinds, access and graft sizes.
+const clean = JSON.parse(JSON.stringify(cann.sanitizeCpbSetupCannulaState({
+  art: 'raxa', ven: ['svc', 'ivc', 'svc', 'heart'], picks: { raxa: 'conn|3/8"', svc: 'x'.repeat(400) }, filters: { svc: 'ven-femoral', ivc: 'ven-femoral' },
+  access: { raxa: 'graft', asc: 'graft' }, graftSize: { raxa: 10, rfa: 12 }, split: 120, patientName: 'X'
+})));
+assert.deepStrictEqual(clean, { art: 'raxa', ven: ['svc', 'ivc'], picks: { raxa: 'conn|3/8"' }, filters: { ivc: 'ven-femoral' }, access: { raxa: 'graft' }, graftSize: { raxa: 10 }, split: 35 });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(cann.sanitizeCpbSetupCannulaState(null))).ven, []);
+// The case keeps the cannula choices.
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: null, cannula: { art: 'asc', ven: ['ra'], picks: {}, filters: {}, access: {}, graftSize: {}, split: 35 } }, t0, fakeStorage));
+assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).cannula)).ven, ['ra']);
+assert(initSource.includes('Object.assign(cannula, createCpbSetupCannulaState());'), 'New case clears cannula choices');
+assert(initSource.includes('renderCannulation(liveFlow);'), 'Cannula ΔP follows the live flow');
+// Graft connectors: 1/4" and 3/8" only (1/2" does not fit 8–10 mm grafts), 8 and 10 mm grafts.
+assert(mainJs.includes(`const CPB_SETUP_GRAFT_CONNECTORS = [{ label: '1/4"', inch: 0.25 }, { label: '3/8"', inch: 0.375 }];`));
+assert(mainJs.includes('const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];'));
 
 console.log('CPB setup tests passed.');
