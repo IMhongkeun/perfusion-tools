@@ -11611,17 +11611,44 @@ function initCpbSetupPage() {
     return follow;
   };
 
+  // After a step opens, scroll smoothly so it sits in the middle of the visible area (between the fixed
+  // header and the phone tab bar); a step taller than that area is lined up just below the header.
+  let revealTimer = null;
+  const revealStep = (section) => {
+    if (!section || typeof section.getBoundingClientRect !== 'function' || typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
+    const header = document.querySelector('body > header');
+    const top = (header ? Math.max(0, header.getBoundingClientRect().bottom) : 0) + 8;
+    const nav = document.querySelector('[data-mobile-calculator-nav]');
+    const navTop = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : window.innerHeight;
+    const bottom = Math.min(window.innerHeight, navTop) - 8;
+    const rect = section.getBoundingClientRect();
+    const room = bottom - top;
+    const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;
+    const delta = rect.top - targetTop;
+    if (Math.abs(delta) < 4) return;
+    window.scrollBy({ top: delta, left: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+  };
+
   // One step open at a time; clicking an open step closes it unless keepOpen is set.
-  // anchor: the header that was tapped, kept in place on screen.
+  // anchor: the header that was tapped, kept in place while the steps slide, then the opened step is centered.
   const openStep = (name, keepOpen = false, anchor = null) => {
     const follow = holdInView(anchor);
+    let opened = null;
     page.querySelectorAll('[data-cs-toggle]').forEach(button => {
       const isTarget = button.getAttribute('data-cs-toggle') === name;
-      const isOpen = isTarget && (keepOpen || button.getAttribute('aria-expanded') !== 'true');
+      const wasOpen = button.getAttribute('aria-expanded') === 'true';
+      const isOpen = isTarget && (keepOpen || !wasOpen);
+      if (isOpen && !wasOpen) opened = button;
       button.setAttribute('aria-expanded', String(isOpen));
       slidePanel(el(button.getAttribute('aria-controls')), isOpen);
     });
     follow();
+    if (revealTimer) clearTimeout(revealTimer);
+    revealTimer = null;
+    if (anchor && opened && typeof opened.closest === 'function') {
+      const section = opened.closest('.cs-step');
+      revealTimer = setTimeout(() => { revealTimer = null; revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);
+    }
   };
 
   const render = () => {

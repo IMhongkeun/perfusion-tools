@@ -365,6 +365,7 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+assert(initSource.includes('const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;') && initSource.includes("revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);"), 'An opened step is scrolled to the middle of the screen');
 assert(html.includes('.cs-cann-layout .cs-cann-fig { display: none; }') && html.includes('.cs-cann-layout .cs-cann-fig { display: flex; }'), 'Phones pick cannulation sites with buttons only');
 for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io']) {
   assert(new RegExp(`id="${id}"[^>]*placeholder="0"`).test(html) && !new RegExp(`id="${id}"[^>]*value="0"`).test(html), `${id} starts blank (shown as 0)`);
