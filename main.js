@@ -3014,6 +3014,7 @@ function escapeInstitutionDefaultsText(text) {
 // Renders the "my defaults" bar for one calculator page.
 // config.keys: keys this page uses; config.readCurrentValues(): { values, invalidLabels } from the page inputs;
 // config.applySiteDefaults(): puts the page back on site defaults; config.onChange(): recalculates.
+// config.note (optional): one short line about what this page saves.
 // Small line icons for save / reset buttons (decorative; the button text carries the meaning).
 const SAVE_ICON_SVG = '<svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>';
 const RESET_ICON_SVG = '<svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
@@ -3038,6 +3039,7 @@ function renderInstitutionDefaultsBar(config, message = '') {
         <button type="button" data-defaults-save class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-accent-600 bg-accent-600 px-3 py-2 font-semibold text-white hover:bg-accent-700 dark:border-accent-500 dark:bg-accent-600">${SAVE_ICON_SVG}<span>Save current values as my defaults</span></button>
         ${savedEntries.length ? `<button type="button" data-defaults-reset class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:border-accent-500">${RESET_ICON_SVG}<span>Reset to site defaults</span></button>` : ''}
       </div>
+      ${config.note ? `<p class="text-slate-600 dark:text-slate-300">${escapeInstitutionDefaultsText(config.note)}</p>` : ''}
       <p class="text-slate-500 dark:text-slate-400">Saved only in this browser on this device. Patient values are never saved.</p>
       <p data-defaults-message class="font-medium text-accent-700 dark:text-accent-400" aria-live="polite">${escapeInstitutionDefaultsText(message)}</p>
     </div>`;
@@ -10964,6 +10966,10 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
   };
 }
 
+// Institution defaults the CPB setup page uses (and can save from its Institution defaults box).
+const CPB_SETUP_DEFAULT_KEYS = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', ...Object.values(EBV_COEF_DEFAULT_KEYS),
+  'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits'];
+
 function initCpbSetupPage() {
   const page = el('cpb-setup-page');
   if (!page || initCpbSetupPage.initialized) return;
@@ -10980,12 +10986,13 @@ function initCpbSetupPage() {
   // Lines wrap only between "·" parts, never inside a value such as "Hb ≈ 10.2 g/dL".
   const keepUnits = (text) => text.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join(' · ');
 
-  const saved = readInstitutionDefaults().values;
-  const usesSavedDefaults = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', 'targetDo2i', 'gdpBsaMethod', ...Object.values(EBV_COEF_DEFAULT_KEYS),
-    'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']
-    .some(key => saved[key] !== undefined);
-  const chip = el('cs-defaults-chip');
-  if (chip && chip.classList) chip.classList.toggle('hidden', !usesSavedDefaults);
+  // Re-read after a save or reset in the Institution defaults box so New case and the offers use the new values.
+  let saved = readInstitutionDefaults().values;
+  const showDefaultsChip = () => {
+    const chip = el('cs-defaults-chip');
+    if (chip && chip.classList) chip.classList.toggle('hidden', !CPB_SETUP_DEFAULT_KEYS.some(key => saved[key] !== undefined));
+  };
+  showDefaultsChip();
 
   // Saved institution defaults (else site defaults) for the protocol fields; New case returns to these.
   const applyProtocolDefaults = () => {
@@ -11734,9 +11741,9 @@ function initCpbSetupPage() {
       }
       const result = saveInstitutionDefaults({ rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct });
       if (result.ok) {
-        rbc.savedVolume = rbc.volume;
-        rbc.savedHct = rbc.hct;
+        refreshSavedDefaults();
         setText('cs-rbc-message', 'Saved as your default on this device.');
+        renderInstitutionDefaultsBar(cpbDefaultsConfig);
       } else if (result.invalidKeys && result.invalidKeys.length) {
         setText('cs-rbc-message', `Not saved: ${result.invalidKeys.map(describeInstitutionDefaultRange).join('; ')}.`);
       } else {
@@ -11795,6 +11802,53 @@ function initCpbSetupPage() {
       render();
     });
   }
+
+  // Institution defaults box: saves this page's protocol values (never patient values) for next time.
+  function refreshSavedDefaults() {
+    saved = readInstitutionDefaults().values;
+    rbc.savedVolume = saved.rbcUnitVolumeMl ?? null;
+    rbc.savedHct = saved.rbcUnitHctPercent ?? null;
+    showDefaultsChip();
+  }
+  const cpbDefaultsConfig = {
+    containerId: 'cs-institution-defaults',
+    keys: CPB_SETUP_DEFAULT_KEYS,
+    note: 'Heparin dose is saved from adult cases only; EBV coefficient and circuit prime heparin only when entered.',
+    readCurrentValues: () => {
+      const result = { values: {}, invalidLabels: [] };
+      const patientType = el('cs-pttype')?.value || 'adult_m';
+      collectInstitutionDefaultInput(result, 'primeVolumeMl', el('cs-prime')?.value);
+      // RBC unit values are saved together, and only when both are valid (as the RBC Save button does).
+      if (rbc.volume > 0 && rbc.hct > 0) {
+        collectInstitutionDefaultInput(result, 'rbcUnitVolumeMl', rbc.volume);
+        collectInstitutionDefaultInput(result, 'rbcUnitHctPercent', rbc.hct);
+      }
+      const ebvKey = EBV_COEF_DEFAULT_KEYS[patientType];
+      if (ebvKey) collectInstitutionDefaultInput(result, ebvKey, el('cs-ebv-coef')?.value);
+      collectInstitutionDefaultInput(result, 'targetDo2i', el('cs-target-do2i')?.value);
+      collectInstitutionDefaultInput(result, 'gdpBsaMethod', el('cs-bsa-method')?.value);
+      // Children start at 400 U/kg, so a pediatric case never overwrites the adult heparin dose.
+      if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg', el('cs-hep-dose')?.value);
+      collectInstitutionDefaultInput(result, 'protamineRatio', el('cs-prot-ratio')?.value);
+      collectInstitutionDefaultInput(result, 'protamineBasis', el('cs-prot-basis')?.value);
+      // A blank prime heparin field keeps the saved value (it is only offered, as on the Heparin page).
+      collectInstitutionDefaultInput(result, 'circuitPrimeHeparinUnits', el('cs-hep-prime')?.value);
+      return result;
+    },
+    applySiteDefaults: () => {
+      refreshSavedDefaults();
+      applyProtocolDefaults();
+      hepDoseFollowsDefault = true;
+      rbc.volume = CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl;
+      rbc.hct = CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent;
+      setValue('cs-rbc-vol', rbc.volume);
+      setValue('cs-rbc-hct', rbc.hct);
+      setText('cs-rbc-message', 'Used for RBC in the prime and for blood given during CPB.');
+    },
+    onSaved: refreshSavedDefaults,
+    onChange: () => render()
+  };
+  renderInstitutionDefaultsBar(cpbDefaultsConfig);
 
   // Copy summary / Print: plain text of the step summaries (numbers only, no names or identifiers).
   const summaryText = () => {

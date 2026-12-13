@@ -354,6 +354,14 @@ assert(initSource.includes("setValue('cs-hep-given', plannedBolus)"), 'Planned b
 // Saved institution defaults feed the steps; New case returns to them and clears the UFH given.
 for (const key of ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']) assert(initSource.includes(`saved.${key}`), `${key} default used`);
 assert(initSource.includes("['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));"));
+// Institution defaults box: same bar as the other calculators; pediatric cases never overwrite the adult heparin dose.
+assert(initSource.includes('renderInstitutionDefaultsBar(cpbDefaultsConfig);'), 'CPB setup shows the Institution defaults box');
+assert(initSource.includes("if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg'"), 'Heparin dose is saved from adult cases only');
+assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit values are saved only together and valid');
+assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
+  'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
+assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+assert(html.includes('Save or reset them in Institution defaults below the steps.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
 for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {

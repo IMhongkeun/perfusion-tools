@@ -578,7 +578,7 @@
           </div>
         </header>
         <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">Values you enter are kept on this device until you start a new case (up to 24 h).</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Only the numbers on this page are kept, with no names or identifiers.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below the steps. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
@@ -877,6 +877,8 @@
                 <p class="cs-note">Protamine (mg) = UFH reference ÷ 100 × ratio, as on the Heparin Management page; ≈ shows it rounded to the nearest 10 mg (1 mg below 50 mg) and its volume at 10 mg/mL (the strength of 50 mg/5 mL and 250 mg/25 mL protamine). Check the strength of your product. Use your institutional protocol and clinical assessment (ACT, heparin concentration) before giving it.</p>
               </div>
             </section>
+
+            <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">
               <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">How these numbers are made</summary>
