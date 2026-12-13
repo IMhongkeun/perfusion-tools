@@ -170,6 +170,9 @@ assert(initSource.includes("setText('cs-rbc-message', 'Not saved: enter both uni
 const neonatePlan = computeCpbSetupPlan({ ...base, patientType: 'neonate', heightCm: 55, weightKg: 5, ebvCoefValue: 90, primeVolumeMl: 200, primeRbcUnits: 1, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60 });
 const afterFluid = context.api.computeOnPumpHctAdjustment({ patientType: 'neonate', weightKg: 5, ebvCoefValue: 90, primeVolume: 200 + 300, currentHct: neonatePlan.hct, addedCrystalloid: 100, rbcUnits: 0, rbcUnitVol: 300, rbcUnitHct: 60 });
 assert.strictEqual(afterFluid.predictedHct.toFixed(1), '33.4', 'Adding 100 mL to the RBC-primed circuit dilutes from the full circuit volume');
+const excessiveUf = context.api.computeOnPumpHctAdjustment({ patientType: 'adult_m', weightKg: 70, ebvCoefValue: 70, primeVolume: 1200, currentHct: 24, ultrafiltrationRemoved: 5000 });
+assert.strictEqual(excessiveUf.predictedHct, null, 'Excessive HF removal during CPB must not produce Hct > 100% or fabricated Hb');
+assert(excessiveUf.validationMessage.includes('total RBC volume') && excessiveUf.validationMessage.includes('100%'));
 
 // --- Case kept on this device: survives leaving the page, cleared by New case, ignored after 24 h idle ---
 const caseContext = { JSON, Number, Object, Date, console, window: {} };
@@ -411,9 +414,11 @@ assert(initSource.includes("window.scrollBy({ top: shift, left: 0, behavior: 'in
 assert(initSource.includes("slidePanel(el('cs-whatif'), willOpen);") && initSource.includes('slidePanel(panel, willOpen);'));
 // Copy/print keep the warnings and the UFH amount behind the protamine dose.
 assert(initSource.includes("...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),"), 'Copied summary lists the visible warnings');
-for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning']) {
+for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning', 'cs-sao2-warning']) {
   assert(mainJs.includes(`'${id}'`) && /const CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*/.exec(mainJs)[0].includes(`'${id}'`), `${id} is carried into the summary`);
 }
+assert(html.includes('aria-describedby="cs-sao2-warning"'), 'SaO2 input references #cs-sao2-warning');
+assert(initSource.includes("showInputWarning('cs-sao2-warning', sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');"), 'SaO2 above 100% warns instead of silently clamping');
 assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
 assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
 assert(html.includes('Save or reset them in Institution defaults below the steps.'));
