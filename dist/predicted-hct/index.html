@@ -646,7 +646,8 @@
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Uses the shared setup above</span>
               </div>
               <div class="col-span-2 sm:col-span-1 space-y-1">
-                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Current on-pump Hct (%)</label>
+                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Current on-pump Hct</p>
+                <label for="current_hct" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">Measured now (%)</label>
                 <input id="current_hct" aria-describedby="current_hct-range-warning" type="number" inputmode="decimal" step="0.1" placeholder="24" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" /><p id="current_hct-range-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <button id="onpump_use_pre_hct" type="button" class="hidden text-[11px] font-semibold text-accent-600 dark:text-accent-400 underline underline-offset-2 hover:text-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 rounded">Use Pre-CPB Hct</button>
               </div>
