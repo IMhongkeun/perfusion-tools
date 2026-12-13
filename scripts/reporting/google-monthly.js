@@ -3,7 +3,7 @@
 // Read-only Google APIs. Secrets remain in the caller's private environment.
 const fs = require('node:fs');
 const path = require('node:path');
-const { monthRange, previousMonth, buildReport, writeReport, checkOutputDirectory, ReportError } = require('./monthly-report');
+const { monthRange, previousMonth, dateInTimeZone, buildReport, writeReport, checkOutputDirectory, ReportError } = require('./monthly-report');
 const routes = require('../../sitemap-paths');
 const calculatorModes = {
   bsa: [], gdp: [], heparin: [], predicted_hct: ['pre', 'onpump'], priming_volume: [],
@@ -210,17 +210,25 @@ async function collectGsc(month, period, config, token, dependencies) {
   if (!dates.some(row => row.keys?.[0] === range.end)) source.status = 'partial';
   return { source, diagnostics };
 }
-async function collectMonthly({ month = reportingMonth(), config, env = process.env, asOf = todayKst() }, dependencies = {}) {
-  if (monthRange(month).end >= asOf) fail('INCOMPLETE_MONTH');
+async function collectMonthly({ month, config, env = process.env, asOf, now = new Date() }, dependencies = {}) {
+  const referenceDate = asOf !== undefined ? asOf : todayKst(now);
+  const targetMonth = month || reportingMonth(now);
+  if (monthRange(targetMonth).end >= referenceDate) fail('INCOMPLETE_MONTH');
   const token = await accessToken(env, dependencies);
-  const input = { schemaVersion: 1, month, synthetic: false, sources: [], changes: [] }, diagnostics = [];
-  for (const [period, rangeMonth] of [['current', month], ['previous', previousMonth(month)]]) {
+  const input = { schemaVersion: 1, month: targetMonth, synthetic: false, sources: [], changes: [] }, diagnostics = [];
+  for (const [period, rangeMonth] of [['current', targetMonth], ['previous', previousMonth(targetMonth)]]) {
     for (const [source, collect] of [['ga4', collectGa], ['gsc', collectGsc]]) {
-      try { const result = await collect(rangeMonth, period, config, token, dependencies); input.sources.push(result.source); diagnostics.push(...result.diagnostics); }
-      catch (error) { diagnostics.push({ source, period, code: error instanceof ReportError ? error.message.match(/\[([^\]]+)\]/)[1] : 'GOOGLE_SCHEMA' }); }
+      try {
+        const result = await collect(rangeMonth, period, config, token, dependencies);
+        if (asOf === undefined && result.source.status === 'complete' && result.source.endDate >= dateInTimeZone(now, result.source.timeZone)) {
+          result.source.status = 'partial';
+        }
+        input.sources.push(result.source);
+        diagnostics.push(...result.diagnostics);
+      } catch (error) { diagnostics.push({ source, period, code: error instanceof ReportError ? error.message.match(/\[([^\]]+)\]/)[1] : 'GOOGLE_SCHEMA' }); }
     }
   }
-  const report = buildReport(input, { asOf });
+  const report = buildReport(input, asOf !== undefined ? { asOf: referenceDate } : { now });
   return { input, report, diagnostics };
 }
 async function runCli(args, env = process.env) {

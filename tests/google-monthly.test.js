@@ -131,6 +131,11 @@ function mockGoogle({ missingCustom = false, threshold = false, staleGsc = false
   await assert.rejects(request('https://oauth2.googleapis.com/token', {}, { wait: async () => {}, fetch: async () => { attempts++; throw new Error('PRIVATE_TOKEN'); } }), error => /GOOGLE_NETWORK/.test(error.message) && !error.message.includes('PRIVATE_TOKEN'));
   assert.equal(attempts, 3);
   await assert.rejects(collectMonthly({ month: '2026-12', config, env, asOf }, mock), /INCOMPLETE_MONTH/);
+  // At 2026-11-30T15:30:00Z (Dec 1 KST, Nov 30 LA), GA4 (Asia/Seoul) is complete but GSC (America/Los_Angeles) must be marked partial.
+  const tzBoundary = await collectMonthly({ month: '2026-11', config, env, now: new Date('2026-11-30T15:30:00Z') }, mockGoogle());
+  assert.equal(tzBoundary.input.sources.find(s => s.source === 'ga4' && s.period === 'current').status, 'complete');
+  assert.equal(tzBoundary.input.sources.find(s => s.source === 'gsc' && s.period === 'current').status, 'partial');
+  assert.equal(tzBoundary.report.rows.find(row => row.source === 'GSC' && row.metric === '클릭' && row.item === '전체').difference, '미확인');
   const cliParent = fs.mkdtempSync(path.join(os.tmpdir(), 'google-monthly-test-'));
   const cliOutput = path.join(cliParent, 'must-not-exist');
   const cli = spawnSync(process.execPath, [path.join(__dirname, '../scripts/reporting/google-monthly.js'), '--out', cliOutput], { encoding: 'utf8', env: { ...process.env, GA4_PROPERTY_ID: config.propertyId, GSC_SITE_URL: config.siteUrl, GOOGLE_ACCESS_TOKEN: '', GOOGLE_OAUTH_CLIENT_ID: '', GOOGLE_OAUTH_CLIENT_SECRET: '', GOOGLE_OAUTH_REFRESH_TOKEN: '' } });

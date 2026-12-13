@@ -205,4 +205,26 @@ for (const invalid of [null, false, 0, '']) {
   data.sources[0].endDate = '2026-12-12';
   assert.throws(() => buildReport(data, options), /DATE_RANGE/);
 }
+// Month closure must be checked in each source's declared timezone, not only Asia/Seoul.
+{
+  const kstDec1LaNov30 = new Date('2026-11-30T15:30:00Z'); // 2026-12-01 00:30 KST, 2026-11-30 07:30 America/Los_Angeles
+  const laComplete = fresh();
+  assert.throws(() => validateInput(laComplete, { now: kstDec1LaNov30 }), /INCOMPLETE_MONTH/,
+    'Complete November record in America/Los_Angeles must be rejected while local date is still November 30.');
+
+  const seoulOnly = { schemaVersion: 1, month: '2026-11', synthetic: true, sources: [fresh().sources[2], fresh().sources[3]] };
+  assert.equal(validateInput(seoulOnly, { now: kstDec1LaNov30 }).month, '2026-11',
+    'Complete November record in Asia/Seoul is valid once Asia/Seoul reaches December 1.');
+
+  const laPartial = fresh();
+  laPartial.sources[0].status = 'partial';
+  laPartial.sources[4].status = 'partial'; // UTC is also still 2026-11-30 at 15:30Z
+  const partialReport = buildReport(laPartial, { now: kstDec1LaNov30 });
+  assert.equal(partialReport.asOf, '2026-12-01');
+  assert.equal(partialReport.rows.find(row => row.source === 'GSC' && row.metric === '클릭' && row.item === '전체').difference, '미확인');
+
+  const laDec1 = new Date('2026-12-01T08:01:00Z'); // 2026-12-01 00:01 America/Los_Angeles
+  assert.equal(buildReport(fresh(), { now: laDec1 }).month, '2026-11',
+    'All sources accept complete November records once America/Los_Angeles reaches December 1.');
+}
 console.log('Offline monthly report validation, statistics, privacy, CSV and CLI tests passed.');

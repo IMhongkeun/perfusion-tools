@@ -57,10 +57,22 @@ function previousMonth(month) {
   const [year, number] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
 }
-function koreanToday() {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+function dateInTimeZone(instant, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
   const part = type => parts.find(item => item.type === type).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
+}
+function koreanToday(now = new Date()) {
+  return dateInTimeZone(now, 'Asia/Seoul');
+}
+function resolveClock({ asOf, now } = {}) {
+  if (asOf !== undefined) {
+    if (!validDate(asOf)) fail('SCHEMA');
+    if (now === undefined) return { asOf, instant: null };
+  }
+  const instant = now === undefined ? new Date() : new Date(now);
+  if (!Number.isFinite(instant.getTime())) fail('SCHEMA');
+  return { asOf: asOf !== undefined ? asOf : koreanToday(instant), instant };
 }
 function metrics(value, allowed) {
   keys(value, allowed);
@@ -72,9 +84,10 @@ function metrics(value, allowed) {
   }
   return { ...value };
 }
-function validateInput(input, { asOf = koreanToday() } = {}) {
+function validateInput(input, options = {}) {
+  const { asOf, instant } = resolveClock(options);
   keys(input, ['schemaVersion', 'month', 'synthetic', 'sources', 'changes']);
-  if (input.schemaVersion !== 1 || typeof input.synthetic !== 'boolean' || !Array.isArray(input.sources) || input.sources.length > 6 || !validDate(asOf)) fail('SCHEMA');
+  if (input.schemaVersion !== 1 || typeof input.synthetic !== 'boolean' || !Array.isArray(input.sources) || input.sources.length > 6) fail('SCHEMA');
   monthRange(input.month);
   if (input.month > asOf.slice(0, 7)) fail('FUTURE_MONTH');
   const periods = { current: input.month, previous: previousMonth(input.month) };
@@ -91,9 +104,11 @@ function validateInput(input, { asOf = koreanToday() } = {}) {
     if (typeof source.timeZone !== 'string' || source.timeZone.length > 64) fail('TIME_ZONE');
     try { new Intl.DateTimeFormat('en', { timeZone: source.timeZone }); } catch (_) { fail('TIME_ZONE'); }
     const range = monthRange(periods[source.period]);
+    // When a wall-clock instant is known, evaluate month closure in the source's declared timezone rather than KST.
+    const sourceAsOf = instant ? dateInTimeZone(instant, source.timeZone) : asOf;
     if (!validDate(source.startDate) || !validDate(source.endDate) || source.startDate > source.endDate || source.startDate < range.start || source.endDate > range.end) fail('DATE_RANGE');
-    if (['complete', 'partial'].includes(source.status) && source.endDate > asOf) fail('DATE_RANGE');
-    if (source.status === 'complete' && (source.startDate !== range.start || source.endDate !== range.end || source.endDate >= asOf)) fail('INCOMPLETE_MONTH');
+    if (['complete', 'partial'].includes(source.status) && source.endDate > sourceAsOf) fail('DATE_RANGE');
+    if (source.status === 'complete' && (source.startDate !== range.start || source.endDate !== range.end || source.endDate >= sourceAsOf)) fail('INCOMPLETE_MONTH');
     const routes = source.routes === undefined ? [] : source.routes;
     if (!Array.isArray(routes) || routes.some(route => !allowedPaths.has(route)) || new Set(routes).size !== routes.length ||
         (source.coverage === 'selected_routes' ? routes.length === 0 : routes.length !== 0)) fail('ROUTE_SCOPE');
@@ -220,8 +235,9 @@ function comparable(current, previous) {
 function ratio(numerator, denominator) { return numerator == null || denominator == null || denominator === 0 ? null : numerator / denominator * 100; }
 function display(value) { return value == null ? missing : new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(value); }
 function buildReport(input, options = {}) {
-  const asOf = options.asOf || koreanToday();
-  const data = validateInput(input, { asOf });
+  const clock = resolveClock(options);
+  const data = validateInput(input, clock.instant ? { asOf: clock.asOf, now: clock.instant } : { asOf: clock.asOf });
+  const asOf = clock.asOf;
   const rows = [], warnings = [];
   const get = (source, period) => data.sources.find(item => item.source === source && item.period === period);
   const value = (source, values, key) => {
@@ -337,4 +353,4 @@ if (require.main === module) {
   try { runCli(process.argv.slice(2)); }
   catch (error) { process.stderr.write(`${error instanceof ReportError ? error.message : '보고서 처리 실패 [IO]'}\n`); process.exitCode = 1; }
 }
-module.exports = { validateInput, parseInput, buildReport, renderHtml, renderCsv, writeReport, checkOutputDirectory, monthRange, previousMonth, ReportError };
+module.exports = { validateInput, parseInput, buildReport, renderHtml, renderCsv, writeReport, checkOutputDirectory, monthRange, previousMonth, dateInTimeZone, ReportError };
