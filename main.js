@@ -3736,7 +3736,6 @@ const ONPUMP_SYNCED_FIELDS = [
 ];
 // A change to either of these means a different patient, so earlier direct edits no longer apply.
 const PRE_PATIENT_IDENTITY_FIELDS = ['pttype', 'wt_hct'];
-const HCT_SECTIONS_HELP_TEXT = 'Pre-CPB and on-pump tools are shown together on one screen; shared patient, prime, and RBC settings sync automatically.';
 
 function releaseOnPumpOverrides() {
   let released = false;
@@ -4114,7 +4113,7 @@ function updateHct() {
         : '';
       if (primeSplitEl.classList) primeSplitEl.classList.toggle('hidden', !showPrimeSplit);
     }
-    if (modeHelpEl) modeHelpEl.textContent = HCT_SECTIONS_HELP_TEXT;
+    if (modeHelpEl) modeHelpEl.textContent = '';
     setText('ebv', formatFiniteMl(preResult.ebv));
     setText('total_vol', formatFiniteMl(preResult.totalVol));
     setText('pred_hct', formatFiniteHct(preResult.hct));
@@ -4313,47 +4312,11 @@ function updateTargetHctHelper(onPumpResult) {
   });
 }
 
-function setHctMode(mode, { scroll = false } = {}) {
+function setHctMode(mode) {
   const modeInput = el('hct_mode');
   if (!modeInput) return;
-  const nextMode = mode === 'onpump' ? 'onpump' : 'pre';
-  modeInput.value = nextMode;
-  const isPre = nextMode === 'pre';
-  const preBtn = el('hct-mode-pre');
-  const onPumpBtn = el('hct-mode-onpump');
-  if (preBtn) {
-    preBtn.setAttribute('aria-pressed', String(isPre));
-    preBtn.setAttribute('aria-selected', String(isPre));
-    preBtn.classList.toggle('bg-primary-900', isPre);
-    preBtn.classList.toggle('text-white', isPre);
-    preBtn.classList.toggle('dark:bg-accent-500', isPre);
-    preBtn.classList.toggle('bg-white', !isPre);
-    preBtn.classList.toggle('text-slate-700', !isPre);
-    preBtn.classList.toggle('dark:bg-primary-800', !isPre);
-    preBtn.classList.toggle('dark:text-slate-200', !isPre);
-    preBtn.classList.toggle('border', !isPre);
-  }
-  if (onPumpBtn) {
-    onPumpBtn.setAttribute('aria-pressed', String(!isPre));
-    onPumpBtn.setAttribute('aria-selected', String(!isPre));
-    onPumpBtn.classList.toggle('bg-primary-900', !isPre);
-    onPumpBtn.classList.toggle('text-white', !isPre);
-    onPumpBtn.classList.toggle('dark:bg-accent-500', !isPre);
-    onPumpBtn.classList.toggle('bg-white', isPre);
-    onPumpBtn.classList.toggle('text-slate-700', isPre);
-    onPumpBtn.classList.toggle('dark:bg-primary-800', isPre);
-    onPumpBtn.classList.toggle('dark:text-slate-200', isPre);
-    onPumpBtn.classList.toggle('border', isPre);
-  }
+  modeInput.value = mode === 'onpump' ? 'onpump' : 'pre';
   updateHct();
-  if (scroll) {
-    const targetSection = el(isPre ? 'hct-pre-mode' : 'hct-onpump-mode');
-    if (targetSection && typeof targetSection.scrollIntoView === 'function') {
-      const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      targetSection.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
-    }
-  }
 }
 
 function applyDefaultEbvCoef(pttype) {
@@ -13459,18 +13422,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const netIoSignToggle = el('onpump_net_io_sign_toggle');
     if (netIoSignToggle) netIoSignToggle.addEventListener('click', toggleOnPumpNetIoSign);
-    const modeButtons = Array.from(document.querySelectorAll('[data-hct-mode]'));
-    modeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => setHctMode(btn.dataset.hctMode, { scroll: true }));
-      btn.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        const idx = modeButtons.indexOf(btn);
-        const nextIdx = e.key === 'ArrowRight' ? (idx + 1) % modeButtons.length : (idx - 1 + modeButtons.length) % modeButtons.length;
-        modeButtons[nextIdx].focus();
-        setHctMode(modeButtons[nextIdx].dataset.hctMode, { scroll: true });
-      });
-    });
     const preSection = el('hct-pre-mode');
     if (preSection) {
       const handlePreBaselineSync = (event) => {

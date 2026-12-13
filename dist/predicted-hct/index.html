@@ -519,9 +519,9 @@
       </div>
     </aside>
 
-    <main class="p-4 md:p-8 max-w-3xl mx-auto w-full space-y-8">
+    <main class="p-4 md:p-6 max-w-3xl mx-auto w-full space-y-4">
       <section class="bg-white dark:bg-primary-900 rounded-2xl shadow-card dark:shadow-none border border-slate-200 dark:border-primary-800 overflow-hidden">
-        <div class="p-6 space-y-3">
+        <div class="p-4 space-y-2">
           <h1 id="page-heading" class="text-2xl font-bold text-primary-900 dark:text-white">Predicted Hematocrit Calculator</h1>
           <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Estimate hematocrit after CPB priming, hemodilution, RBC transfusion, or volume addition/removal using volume-balance assumptions.</p>
           <div class="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300" aria-label="Supported predicted hematocrit use cases">
@@ -535,36 +535,17 @@
 
       <section id="view-hct" class="animate-in fade-in duration-300">
         <div class="bg-white dark:bg-primary-900 rounded-2xl shadow-card dark:shadow-none border border-slate-200 dark:border-primary-800 overflow-hidden">
-          <div class="p-6 border-b border-slate-100 dark:border-primary-800 bg-slate-50/50 dark:bg-primary-800/30">
-            <h2 class="text-xl font-bold text-primary-900 dark:text-white">Predicted Hct <span class="text-slate-400 font-normal text-base">on CPB</span></h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Dilutional hematocrit calculator</p>
-          </div>
+          <div class="p-4 grid sm:grid-cols-2 gap-4">
+            <input id="hct_mode" type="hidden" value="pre" />
 
-          <div class="p-6 grid sm:grid-cols-2 gap-6">
-            <div class="sm:col-span-2 text-sm text-slate-600 dark:text-slate-300 rounded-xl bg-slate-50 dark:bg-primary-800/40 border border-slate-200 dark:border-primary-700 p-4">
-              This predicted hematocrit calculator supports planning and education. Estimate hematocrit after CPB priming, hemodilution, RBC transfusion, or volume addition/removal using volume-balance assumptions; confirm clinically relevant values with measured blood gas or laboratory hematocrit.
-            </div>
-
-            <div id="hct-institution-defaults" class="sm:col-span-2" data-institution-defaults></div>
-
-            <div class="sm:col-span-2">
-              <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Jump to section</label>
-              <input id="hct_mode" type="hidden" value="pre" />
-              <div class="mt-1 inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/40 p-1 gap-1" role="tablist" aria-label="Hematocrit calculator sections">
-                <button id="hct-mode-pre" type="button" role="tab" aria-selected="true" aria-pressed="true" data-hct-mode="pre" class="min-h-11 px-4 py-2 rounded-lg text-sm font-semibold bg-primary-900 text-white dark:bg-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500">Pre-CPB</button>
-                <button id="hct-mode-onpump" type="button" role="tab" aria-selected="false" aria-pressed="false" data-hct-mode="onpump" class="min-h-11 px-4 py-2 rounded-lg text-sm font-semibold bg-white dark:bg-primary-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-primary-700 focus:outline-none focus:ring-2 focus:ring-accent-500">On-pump</button>
-              </div>
-              <p id="hct-mode-help" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Pre-CPB and on-pump tools are shown together on one screen; shared patient, prime, and RBC settings sync automatically.</p>
-            </div>
-
-            <div id="hct-pre-mode" class="sm:col-span-2 grid sm:grid-cols-2 gap-6 scroll-mt-24">
-            <div class="sm:col-span-2 flex items-baseline justify-between border-b border-slate-200 dark:border-primary-800 pb-2">
+            <div id="hct-pre-mode" class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 items-start scroll-mt-24">
+            <div class="col-span-2 sm:col-span-3 flex items-baseline justify-between gap-2 border-b border-slate-200 dark:border-primary-800 pb-1.5">
               <h3 class="text-sm font-bold uppercase tracking-wide text-primary-900 dark:text-accent-400">1. Shared setup &amp; Pre-CPB prime</h3>
               <span class="text-[11px] text-slate-500 dark:text-slate-400">Shared with On-pump below</span>
             </div>
-            <div class="sm:col-span-2">
+            <div class="col-span-2 space-y-1">
               <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Patient Type (EBV Coef)</label>
-              <select id="pttype" data-selection-summary class="mt-1 w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white cursor-pointer">
+              <select id="pttype" data-selection-summary class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white cursor-pointer">
                 <option value="adult_m">Adult — Male (70 mL/kg)</option>
                 <option value="adult_f">Adult — Female (65 mL/kg)</option>
                 <option value="child">Child (75 mL/kg)</option>
@@ -586,17 +567,14 @@
               <input id="pre_hct" aria-describedby="pre_hct-range-warning" type="number" inputmode="decimal" step="0.1" placeholder="40" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none transition-all dark:text-white" /><p id="pre_hct-range-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
             </div>
 
-            <div class="bg-slate-50 dark:bg-primary-800/50 p-4 rounded-xl border border-slate-100 dark:border-primary-700/50 sm:col-span-2 grid sm:grid-cols-2 gap-4">
-               <div class="sm:col-span-2 text-xs font-bold text-primary-900 dark:text-accent-400 uppercase tracking-wide mb-1">Circuit Prime</div>
-               <div class="space-y-1">
-                 <label class="text-xs text-slate-500 dark:text-slate-400">Prime Volume (mL)</label>
-                 <input id="prime" type="number" inputmode="numeric" step="1" value="1200" aria-describedby="hct-prime-default-note" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
-                 <p id="hct-prime-default-note" class="text-xs text-slate-600 dark:text-slate-400">Example value; replace with your circuit prime volume.</p>
-               </div>
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Prime Volume (mL)</label>
+              <input id="prime" type="number" inputmode="numeric" step="1" value="1200" aria-describedby="hct-prime-default-note" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+              <p id="hct-prime-default-note" class="text-[11px] text-slate-600 dark:text-slate-400">Example value; replace with your circuit prime volume.</p>
             </div>
 
-            <div class="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-100 dark:border-red-900/20 sm:col-span-2 grid sm:grid-cols-3 gap-4">
-              <div class="sm:col-span-3 text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wide mb-1">RBC Prime</div>
+            <div class="bg-red-50 dark:bg-red-900/10 p-3 rounded-xl border border-red-100 dark:border-red-900/20 col-span-2 sm:col-span-3 grid grid-cols-3 gap-2 items-end">
+              <div class="col-span-3 text-xs font-bold text-red-800 dark:text-red-400 uppercase tracking-wide">RBC Prime</div>
               <div class="space-y-1">
                  <label class="text-xs text-slate-500 dark:text-slate-400">RBC Units</label>
                  <input id="rbc_units" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
@@ -609,21 +587,22 @@
                  <label class="text-xs text-slate-500 dark:text-slate-400">Unit Hct (%)</label>
                  <input id="rbc_hct" type="number" inputmode="numeric" step="1" value="60" aria-describedby="hct-pre-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-red-200 dark:border-red-900/30 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 outline-none dark:text-white" />
               </div>
-              <div class="sm:col-span-3 space-y-1">
+              <div class="col-span-3 space-y-1">
                 <label class="inline-flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
                   <input id="rbc_replace_prime" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500" />
                   <span><strong class="font-semibold">Deduct RBC volume from crystalloid prime</strong> — keep total prime fixed</span>
                 </label>
                 <p id="hct-pre-prime-split" class="hidden text-xs text-slate-600 dark:text-slate-300" aria-live="polite"></p>
               </div>
-              <p id="hct-pre-rbc-assumptions" class="sm:col-span-3 text-xs text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
+              <p id="hct-pre-rbc-assumptions" class="col-span-3 text-[11px] text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
             </div>
 
-            <div id="hct-primary-results" class="sm:col-span-2 rounded-2xl bg-primary-900 dark:bg-black/30 p-5 text-white space-y-3">
+            <div id="hct-primary-results" class="col-span-2 sm:col-span-3 rounded-2xl bg-primary-900 dark:bg-black/30 p-3 text-white space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-accent-300">Pre-CPB predicted result</p>
                 <p id="hct-pre-result-status" role="status" class="text-xs text-slate-300">Input required</p>
               </div>
+              <p id="hct-mode-help" class="empty:hidden text-xs text-amber-200" aria-live="polite"></p>
               <div class="grid grid-cols-3 gap-4 divide-x divide-primary-800 dark:divide-white/10 text-center">
               <div>
                 <div id="hct-left-label" class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">EBV</div>
@@ -643,27 +622,25 @@
             </div>
             </div>
 
-            <div id="hct-onpump-mode" class="sm:col-span-2 grid sm:grid-cols-2 gap-4 pt-6 border-t-2 border-slate-200 dark:border-primary-800 scroll-mt-24">
-              <div class="sm:col-span-2 flex flex-wrap items-baseline justify-between gap-2">
+            <div id="hct-onpump-mode" class="sm:col-span-2 grid grid-cols-2 gap-3 items-start pt-4 border-t-2 border-slate-200 dark:border-primary-800 scroll-mt-24">
+              <div class="col-span-2 flex flex-wrap items-baseline justify-between gap-2">
                 <h3 class="text-sm font-bold uppercase tracking-wide text-primary-900 dark:text-accent-400">2. On-pump Hct adjustment</h3>
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Follows Pre-CPB setup unless overridden below</span>
               </div>
               <div class="space-y-1">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Current on-pump Hct (%)</label>
-                  <button id="onpump_use_pre_hct" type="button" class="hidden text-[11px] font-semibold text-accent-600 dark:text-accent-400 underline underline-offset-2 hover:text-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 rounded">Use Pre-CPB Hct</button>
-                </div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Current on-pump Hct (%)</label>
                 <input id="current_hct" aria-describedby="current_hct-range-warning" type="number" inputmode="decimal" step="0.1" placeholder="24" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" /><p id="current_hct-range-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
+                <button id="onpump_use_pre_hct" type="button" class="hidden text-[11px] font-semibold text-accent-600 dark:text-accent-400 underline underline-offset-2 hover:text-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 rounded">Use Pre-CPB Hct</button>
               </div>
               <div class="space-y-1">
-                <label for="onpump_net_io_change" class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Net I/O change from CPB base (mL)</label>
+                <label for="onpump_net_io_change" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Net I/O change from CPB base (mL)</label>
                 <div class="relative">
                   <input id="onpump_net_io_change" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g., 500 or -500" value="0" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 pr-14 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
                   <button id="onpump_net_io_sign_toggle" type="button" aria-label="Toggle Net I/O sign" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-2.5 py-1 text-sm font-bold text-primary-900 dark:text-accent-300 hover:border-accent-500/50 focus:outline-none focus:ring-2 focus:ring-accent-500">±</button>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">Positive = net addition · Negative = prior HF/UF or other net removal.</p>
               </div>
-              <details id="onpump-baseline-override" class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/30 p-3">
+              <details id="onpump-baseline-override" class="col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/30 p-3">
                 <summary class="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">Baseline patient &amp; prime inputs (synced from Pre-CPB — expand to edit separately)<span id="onpump_override_notice" class="hidden block mt-1 text-amber-700 dark:text-amber-300" aria-live="polite"></span></summary>
                 <div class="mt-3 grid sm:grid-cols-2 gap-4">
                   <div class="space-y-1">
@@ -686,61 +663,53 @@
                   </div>
                 </div>
               </details>
-              <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-3">
+              <div class="col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-2">
                 <p class="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">Baseline CPB volume</p>
-                <div class="grid sm:grid-cols-2 gap-2 text-xs text-slate-700 dark:text-slate-300">
-                  <div>Patient blood volume: <span id="onpump_ebv_auto" class="font-mono">—</span></div>
-                  <div>Base CPB volume: <span id="onpump_base_cpb_volume" class="font-mono">—</span></div>
-                  <div>Current total volume: <span id="onpump_estimated_auto" class="font-mono">—</span></div>
-                  <div>Current RBC volume: <span id="onpump_current_rbc_summary" class="font-mono">—</span></div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div>Patient blood volume<span id="onpump_ebv_auto" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
+                  <div>Base CPB volume<span id="onpump_base_cpb_volume" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
+                  <div>Current total volume<span id="onpump_estimated_auto" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
+                  <div>Current RBC volume<span id="onpump_current_rbc_summary" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">Current Hct is treated as already reflecting prior dilution, transfusion, and UF/HF effects. Enter only the net volume change from the initial CPB base to estimate current total volume.</p>
               </div>
-              <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-4 space-y-4">
+              <div class="col-span-2 space-y-3">
                 <div>
                   <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Volume adjustments</p>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Estimate Hct changes from fluid addition, RBC transfusion, and ultrafiltration.</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Estimate Hct changes from fluid addition, RBC transfusion, and ultrafiltration.</p>
                 </div>
-                <div class="grid lg:grid-cols-2 gap-4">
-                  <div class="rounded-xl border border-slate-200 dark:border-primary-700 border-t-2 border-t-accent-500 bg-white dark:bg-primary-900/30 p-4 space-y-4">
-                    <div class="text-sm font-semibold text-primary-900 dark:text-white">Additions</div>
-                    <div class="space-y-1">
-                      <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Crystalloid / colloid added (mL)</label>
-                      <input id="onpump_fluids" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
-                    </div>
-                    <div class="border-t border-slate-200 dark:border-primary-700 pt-4 space-y-3">
-                      <div class="text-sm font-semibold text-primary-900 dark:text-white">RBC addition</div>
-                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                        <div class="space-y-1.5">
-                          <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Units</label>
-                          <input id="onpump_rbc_units" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
-                        </div>
-                        <div class="space-y-1.5">
-                          <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Vol/unit (mL)</label>
-                          <input id="onpump_rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
-                        </div>
-                        <div class="space-y-1.5">
-                          <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Hct (%)</label>
-                          <input id="onpump_rbc_hct" type="number" inputmode="numeric" step="1" value="60" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
-                        </div>
-                      </div>
-                      <p id="hct-onpump-rbc-assumptions" class="text-xs text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
-                    </div>
+                <div class="grid grid-cols-2 gap-3 items-end">
+                  <div class="space-y-1">
+                    <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Crystalloid / colloid added (mL)</label>
+                    <input id="onpump_fluids" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
                   </div>
-                  <div class="rounded-xl border border-slate-200 dark:border-primary-700 border-t-2 border-t-amber-500 bg-white dark:bg-primary-900/30 p-4 space-y-4">
-                    <div class="text-sm font-semibold text-primary-900 dark:text-white">Removals</div>
-                    <div class="space-y-1">
-                      <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Ultrafiltration / hemofiltration removed (mL)</label>
-                      <input id="onpump_removed" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-amber-500 outline-none transition-all dark:text-white" />
-                    </div>
-                    <div class="pt-2 border-t border-slate-100 dark:border-primary-800 space-y-1">
-                      <label class="inline-flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                  <div class="space-y-1">
+                    <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Ultrafiltration / hemofiltration removed (mL)</label>
+                    <input id="onpump_removed" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-amber-500 outline-none transition-all dark:text-white" />
+                  </div>
+                </div>
+                <div class="rounded-xl border border-red-100 dark:border-red-900/20 bg-red-50 dark:bg-red-900/10 p-3 space-y-2">
+                  <p class="text-xs font-bold uppercase tracking-wide text-red-800 dark:text-red-400">RBC addition</p>
+                  <div class="grid grid-cols-3 gap-2 items-end">
+                  <div class="space-y-1">
+                    <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Units</label>
+                    <input id="onpump_rbc_units" type="number" inputmode="numeric" step="1" placeholder="0" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Vol/unit (mL)</label>
+                    <input id="onpump_rbc_unit_vol" type="number" inputmode="numeric" step="1" value="300" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-xs font-semibold leading-tight text-slate-500 dark:text-slate-400 tracking-wide">Hct (%)</label>
+                    <input id="onpump_rbc_hct" type="number" inputmode="numeric" step="1" value="60" aria-describedby="hct-onpump-rbc-assumptions" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none dark:text-white" />
+                  </div>
+                  </div>
+                  <label class="inline-flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
                         <input id="onpump_match_rbc_hf" type="checkbox" checked class="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
                         <span><strong class="font-semibold">Match RBC volume with HF</strong> — auto-remove equal volume (uncheck if no HF)</span>
                       </label>
-                      <p id="onpump_hf_total_note" class="hidden text-xs text-slate-600 dark:text-slate-300" aria-live="polite"></p>
-                    </div>
-                  </div>
+                  <p id="onpump_hf_total_note" class="hidden text-xs text-slate-600 dark:text-slate-300" aria-live="polite"></p>
+                  <p id="hct-onpump-rbc-assumptions" class="text-[11px] text-slate-600 dark:text-slate-400">Example product assumptions; verify volume per unit and Hct against the actual RBC product.</p>
                 </div>
                 <div id="onpump-extra-results" class="onpump-result-summary">
                   <p class="onpump-result-summary__label">Planned adjustment result</p>
@@ -752,7 +721,7 @@
                   </div>
                 </div>
 
-                <div id="reservoir-preview-card" class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/30 p-4 space-y-3">
+                <div id="reservoir-preview-card" class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/30 p-3 space-y-2">
                   <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
                       <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Venous reservoir level preview</p>
@@ -760,9 +729,9 @@
                     </div>
                     <span id="reservoir_status_badge" class="hidden rounded-full px-2.5 py-0.5 text-[11px] font-semibold"></span>
                   </div>
-                  <div class="grid sm:grid-cols-[200px_minmax(0,1fr)] gap-4 items-center">
+                  <div class="grid sm:grid-cols-[160px_minmax(0,1fr)] gap-3 items-center">
                     <div class="flex flex-col items-center">
-                      <svg id="hsvr-svg" class="hsvr-svg w-44 sm:w-48 h-auto select-none" data-state="empty" viewBox="0 0 240 320" role="img" aria-label="Venous reservoir level illustration">
+                      <svg id="hsvr-svg" class="hsvr-svg w-36 sm:w-40 h-auto select-none" data-state="empty" viewBox="0 0 240 320" role="img" aria-label="Venous reservoir level illustration">
                         <defs>
                           <clipPath id="hsvr-inner-clip">
                             <path d="M 42 50 L 198 50 L 198 206 C 198 228 181 244 168 258 C 160 267 156 274 152 282 L 88 282 C 84 274 80 267 72 258 C 59 244 42 228 42 206 Z" />
@@ -945,13 +914,13 @@
                   </div>
                 </div>
               </div>
-              <div id="target-hct-helper-section" class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 sm:p-4 space-y-3">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div id="target-hct-helper-section" class="col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Target Hct helper</p>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Alternative scenarios to reach the target Hct from the current on-pump state. These scenarios are alternatives, not additive doses.</p>
                   </div>
-                  <div class="sm:w-56 space-y-1">
+                  <div class="sm:w-40 sm:shrink-0 space-y-1">
                     <label for="target_hct" class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Target Hct (%)</label>
                     <input id="target_hct" type="number" inputmode="decimal" step="0.1" placeholder="27" class="w-full bg-white dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
                   </div>
@@ -987,6 +956,8 @@
                 </div>
               </div>
             </div>
+            <p class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">This predicted hematocrit calculator supports planning and education. Estimate hematocrit after CPB priming, hemodilution, RBC transfusion, or volume addition/removal using volume-balance assumptions; confirm clinically relevant values with measured blood gas or laboratory hematocrit.</p>
+            <div id="hct-institution-defaults" class="sm:col-span-2" data-institution-defaults></div>
           </div>
 
           <div class="bg-slate-50 dark:bg-primary-800/30 border-t border-slate-100 dark:border-primary-700/50 p-6 space-y-4">

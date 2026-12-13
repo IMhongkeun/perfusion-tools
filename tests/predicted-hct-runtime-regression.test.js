@@ -443,7 +443,7 @@ function runBrowserCollisionAcceptanceTests(exports) {
   assert.strictEqual(exports.elements.ebv.innerHTML, '4900');
   assert.strictEqual(exports.elements.total_vol.innerHTML, '6100');
   assert.strictEqual(exports.elements.pred_hct.innerHTML, '32.1%');
-  assert.strictEqual(exports.elements['hct-mode-help'].textContent, 'Pre-CPB and on-pump tools are shown together on one screen; shared patient, prime, and RBC settings sync automatically.');
+  assert.strictEqual(exports.elements['hct-mode-help'].textContent, '', 'No validation message once the Pre-CPB inputs are valid.');
   assert.notStrictEqual(exports.elements['hct-mode-help'].textContent, '70');
 
   setValues(exports, {
