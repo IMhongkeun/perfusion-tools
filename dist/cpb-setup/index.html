@@ -683,6 +683,10 @@
                   <span id="cs-rbc-unit-tag" class="rounded-full px-2 py-0.5"></span>
                   <button type="button" id="cs-rbc-edit" class="cs-link" aria-expanded="false" aria-controls="cs-rbc-edit-panel">Edit</button>
                 </div>
+                <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                  <input id="cs-prime-replace-crystalloid" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span>Deduct RBC volume from crystalloid prime (keep total prime fixed)</span>
+                </label>
                 <div id="cs-rbc-edit-panel" class="hidden rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60">
                   <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                     <label class="cs-field">Unit volume (mL)<input id="cs-rbc-vol" type="number" inputmode="numeric" step="1" min="0" /></label>
@@ -702,6 +706,10 @@
                       <label class="cs-field">UF/HF removed (mL)<input id="cs-uf-removed" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
                       <label class="cs-field">Net I/O so far (mL)<input id="cs-net-io" type="number" inputmode="numeric" step="50" placeholder="0" /></label>
                     </div>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                      <input id="cs-whatif-match-rbc-hf" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                      <span>Match RBC volume with HF (volume-neutral; uncheck if no HF)</span>
+                    </label>
                     <p id="cs-whatif-result" class="cs-note" aria-live="polite"></p>
                   </div>
                 </div>
