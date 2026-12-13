@@ -1020,6 +1020,20 @@ function runPrimeDeductionAndAutoHfTests() {
   synced.syncPreBaselineToOnPump('wt_hct');
   assert.strictEqual(synced.elements.onpump_weight.value, '80');
 
+  // Effective prime sync: additive prime includes RBC product volume; crystalloid replacement uses max(prime, rbcVol).
+  const neoSync = loadRuntime();
+  setValues(neoSync, { pttype: 'neonate', wt_hct: 3, ebv_coef: 90, pre_hct: 40, prime: 200, rbc_units: 1, rbc_unit_vol: 300, rbc_hct: 60, onpump_prime: '' });
+  neoSync.elements.rbc_replace_prime.checked = false;
+  neoSync.syncPreBaselineToOnPump('rbc_units');
+  assert.strictEqual(neoSync.elements.onpump_prime.value, '500', 'Additive RBC prime syncs 200 + 300 = 500 mL into On-pump.');
+  neoSync.elements.rbc_replace_prime.checked = true;
+  neoSync.syncPreBaselineToOnPump('rbc_replace_prime');
+  assert.strictEqual(neoSync.elements.onpump_prime.value, '300', 'Crystalloid replacement syncs max(200, 300) = 300 mL into On-pump (570 mL total base CPB volume).');
+  neoSync.elements.onpump_prime.dataset.manualOverride = 'true';
+  neoSync.elements.onpump_prime.value = '450';
+  neoSync.syncPreBaselineToOnPump('rbc_replace_prime');
+  assert.strictEqual(neoSync.elements.onpump_prime.value, '450', 'Explicit On-pump prime override is preserved.');
+
   // Reservoir level preview: calibrated SVG scale, Hct blood palette, normal/low/depleted/over-capacity states.
   assert.strictEqual(runtime.reservoirVolumeToY(0), 282);
   assert.strictEqual(runtime.reservoirVolumeToY(200), 258);

@@ -3709,12 +3709,27 @@ function updateHctRangeWarnings() {
   showInputWarning('current_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('current_hct')));
 }
 
+function getEffectivePrePrimeVolumeString() {
+  const primeEl = el('prime');
+  if (!primeEl) return '';
+  const rawPrimeText = String(primeEl.value ?? '').trim();
+  if (rawPrimeText === '') return '';
+  const primeVal = readOptionalNumericInputValue('prime');
+  if (!Number.isFinite(primeVal) || primeVal < 0) return primeEl.value;
+  const rbcUnits = readHctNumericInputValue('rbc_units');
+  const rbcUnitVol = readHctNumericInputValue('rbc_unit_vol');
+  const hasRbcPrime = Number.isFinite(rbcUnits) && rbcUnits > 0 && Number.isFinite(rbcUnitVol) && rbcUnitVol > 0;
+  if (!hasRbcPrime) return String(primeVal);
+  const rbcVol = rbcUnits * rbcUnitVol;
+  const replaceCrystalloid = Boolean(el('rbc_replace_prime')?.checked);
+  return String(replaceCrystalloid ? Math.max(primeVal, rbcVol) : primeVal + rbcVol);
+}
+
 function syncPreBaselineToOnPump(changedPreId = null) {
   const fieldPairs = [
     ['pttype', 'onpump_pttype'],
     ['ebv_coef', 'onpump_ebv_coef'],
     ['wt_hct', 'onpump_weight'],
-    ['prime', 'onpump_prime'],
     ['rbc_unit_vol', 'onpump_rbc_unit_vol'],
     ['rbc_hct', 'onpump_rbc_hct']
   ];
@@ -3729,20 +3744,30 @@ function syncPreBaselineToOnPump(changedPreId = null) {
       else delete onPumpEl.dataset.institutionDefault;
     }
   };
+  const copyEffectivePrime = ({ onlyIfEmpty = false } = {}) => {
+    const onPumpPrime = el('onpump_prime');
+    if (!onPumpPrime || onPumpPrime.dataset?.manualOverride === 'true') return;
+    if (onlyIfEmpty && String(onPumpPrime.value ?? '').trim() !== '') return;
+    onPumpPrime.value = getEffectivePrePrimeVolumeString();
+  };
   if (changedPreId) {
     const pair = fieldPairs.find(([preId]) => preId === changedPreId);
     if (pair) copyField(pair[0], pair[1]);
-    // Once the user starts entering Pre-CPB patient values, carry the default prime volume into On-pump too.
+    if (['prime', 'rbc_units', 'rbc_unit_vol', 'rbc_replace_prime'].includes(changedPreId)) {
+      copyEffectivePrime();
+    }
+    // Once the user starts entering Pre-CPB patient values, carry the effective prime volume into On-pump too.
     if (changedPreId === 'wt_hct' || changedPreId === 'pre_hct') {
       copyField('pttype', 'onpump_pttype');
       copyField('ebv_coef', 'onpump_ebv_coef', { onlyIfEmpty: true });
-      copyField('prime', 'onpump_prime', { onlyIfEmpty: true });
+      copyEffectivePrime({ onlyIfEmpty: true });
       copyField('rbc_unit_vol', 'onpump_rbc_unit_vol', { onlyIfEmpty: true });
       copyField('rbc_hct', 'onpump_rbc_hct', { onlyIfEmpty: true });
     }
     return;
   }
   fieldPairs.forEach(([preId, onPumpId]) => copyField(preId, onPumpId));
+  copyEffectivePrime();
 }
 
 const RESERVOIR_MAX_SCALE_ML = 4000;
