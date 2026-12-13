@@ -102,6 +102,9 @@ assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage acces
 assert.strictEqual((initSource.match(/saveInstitutionDefaults\(/g) || []).length, 1);
 assert(initSource.includes('saveInstitutionDefaults({ rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct })'));
 assert(!/gtag|clarity/.test(initSource), 'No analytics calls with clinical values');
+assert(initSource.indexOf('primeVolumeMl < 0 || primeRbcUnits < 0') > 0
+  && initSource.indexOf('primeVolumeMl < 0 || primeRbcUnits < 0') < initSource.indexOf('Math.max(primeVolumeMl'),
+  'Negative prime entries are rejected before the during-CPB baseline can clamp them');
 
 // --- Calculations reuse the site's formulas ---
 const context = { Math, Number, console };

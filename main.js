@@ -12149,6 +12149,9 @@ function initCpbSetupPage() {
     const whatIfHct = currentHct ?? plan.hct;
     if (primeVolumeMl === null) {
       showResult('cs-whatif-result', null, 'Enter the prime volume (mL) first.');
+    } else if (primeVolumeMl < 0 || primeRbcUnits < 0) {
+      // Checked on the raw entries: the RBC-inclusive baseline below would otherwise clamp a negative prime into a valid volume.
+      showResult('cs-whatif-result', null, 'Prime volume and RBC units in the prime cannot be negative.');
     } else if (weightKg > 0 && whatIfHct > 0) {
       const matchRbcWithHf = Boolean(el('cs-whatif-match-rbc-hf')?.checked);
       const additionalUfRemoved = numberValue('cs-uf-removed') ?? 0;
