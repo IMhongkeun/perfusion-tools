@@ -8350,6 +8350,7 @@ function attachPressureDropChartExplorer(panel, svg, series, committedFlow, onCo
   let pinnedFlow = false;
   let touchDragging = false;
   let touchStartedPinned = false;
+  let flowBeforeTouch = null;
   let touchStartX = 0;
   let touchMoved = false;
   const update = flow => {
@@ -8408,6 +8409,7 @@ function attachPressureDropChartExplorer(panel, svg, series, committedFlow, onCo
     touchDragging = event.pointerType === 'touch';
     if (touchDragging) {
       touchStartedPinned = pinnedFlow;
+      flowBeforeTouch = exploredFlow;
       touchStartX = event.clientX;
       touchMoved = false;
       pinnedFlow = false;
@@ -8428,7 +8430,7 @@ function attachPressureDropChartExplorer(panel, svg, series, committedFlow, onCo
     if (touchDragging) {
       touchDragging = false;
       pinnedFlow = touchStartedPinned;
-      update(exploredFlow);
+      update(flowBeforeTouch);
     }
   });
   // Slider remains the accessible 0.1 L/min control and pins its selection.
@@ -11577,7 +11579,7 @@ function initCpbSetupPage() {
     if (!hasCaseInput()) {
       clearCpbSetupCase();
       caseState.startedAt = null;
-      setText('cs-case-status', 'Values you enter are kept on this device until you start a new case (up to 24 h).');
+      setText('cs-case-status', 'This browser saves case values locally. New case clears them. A case can be restored for 24 h after its last save.');
       return;
     }
     const now = Date.now();
