@@ -63,7 +63,7 @@ assert(!getPlausibleRangeWarning('heightCm', 1.7, { useImperialUnits: true }).in
 const pageWarnings = {
   'bsa/index.html': ['bsa_height-range-warning', 'bsa_weight-range-warning'],
   'gdp/index.html': ['h_cm-range-warning', 'w_kg-range-warning', 'hb-range-warning', 'sao2-range-warning'],
-  'predicted-hct/index.html': ['wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning'],
+  'predicted-hct/index.html': ['wt_hct-range-warning', 'pre_hct-range-warning', 'current_hct-range-warning'],
   'heparin/index.html': ['hep2-initial-ufh-given-negative-warning', 'hep2-additional-ufh-negative-warning', 'hep2-prime-heparin-negative-warning', 'hep2-custom-ufh-negative-warning'],
   'cpb-setup/index.html': ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-sao2-warning']
 };

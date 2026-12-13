@@ -3687,7 +3687,7 @@ function formatFiniteHct(value) {
 function getHctResultStatus(isOnPumpMode, validationMessage) {
   if (!validationMessage) return { label: 'Estimated result', message: '' };
   const requiredInputs = isOnPumpMode
-    ? [['onpump_weight', 'Weight'], ['current_hct', 'Current Hct'], ['onpump_prime', 'Initial prime volume'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
+    ? [['wt_hct', 'Weight'], ['current_hct', 'Current Hct'], ['prime', 'Prime volume'], ['onpump_rbc_unit_vol', 'RBC unit volume'], ['onpump_rbc_hct', 'RBC product Hct']]
     : [['wt_hct', 'Weight'], ['pre_hct', 'Pre-CPB Hct'], ['prime', 'Prime volume']];
   if (!isOnPumpMode && num('rbc_units') > 0) {
     requiredInputs.push(['rbc_unit_vol', 'RBC unit volume'], ['rbc_hct', 'RBC product Hct']);
@@ -3705,7 +3705,6 @@ function updateHctRangeWarnings() {
   // Out-of-range warnings never block the calculation; they only flag likely typos or unit mistakes.
   showInputWarning('wt_hct-range-warning', getPlausibleRangeWarning('weightKg', readOptionalNumericInputValue('wt_hct')));
   showInputWarning('pre_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('pre_hct')));
-  showInputWarning('onpump_weight-range-warning', getPlausibleRangeWarning('weightKg', readOptionalNumericInputValue('onpump_weight')));
   showInputWarning('current_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('current_hct')));
 }
 
@@ -3725,21 +3724,15 @@ function getEffectivePrePrimeVolumeString() {
   return String(replaceCrystalloid ? Math.max(primeVal, rbcVol) : primeVal + rbcVol);
 }
 
-// On-pump baseline fields that follow Pre-CPB until the user edits them directly.
-const ONPUMP_SYNCED_FIELDS = [
-  ['onpump_pttype', 'Patient type'],
-  ['onpump_ebv_coef', 'EBV coefficient'],
-  ['onpump_weight', 'Weight'],
-  ['onpump_prime', 'Prime volume'],
-  ['onpump_rbc_unit_vol', 'RBC unit volume'],
-  ['onpump_rbc_hct', 'RBC product Hct']
-];
+// On-pump takes patient and prime values straight from the shared setup. Only the RBC product
+// assumptions have their own On-pump fields; they follow Pre-CPB until the user edits them.
+const ONPUMP_SYNCED_FIELDS = ['onpump_rbc_unit_vol', 'onpump_rbc_hct'];
 // A change to either of these means a different patient, so earlier direct edits no longer apply.
 const PRE_PATIENT_IDENTITY_FIELDS = ['pttype', 'wt_hct'];
 
 function releaseOnPumpOverrides() {
   let released = false;
-  ONPUMP_SYNCED_FIELDS.forEach(([id]) => {
+  ONPUMP_SYNCED_FIELDS.forEach((id) => {
     const input = el(id);
     if (input?.dataset?.manualOverride !== 'true') return;
     delete input.dataset.manualOverride;
@@ -3750,27 +3743,16 @@ function releaseOnPumpOverrides() {
 
 // Clearing a directly edited field hands it back to the Pre-CPB value.
 function restoreOnPumpSyncIfCleared(input) {
-  if (!input || !ONPUMP_SYNCED_FIELDS.some(([id]) => id === input.id)) return false;
+  if (!input || !ONPUMP_SYNCED_FIELDS.includes(input.id)) return false;
   if (input.validity?.badInput || String(input.value ?? '').trim() !== '') return false;
   delete input.dataset.manualOverride;
   syncPreBaselineToOnPump();
   return true;
 }
 
-function updateOnPumpOverrideNotice() {
-  const notice = el('onpump_override_notice');
-  if (!notice) return;
-  const edited = ONPUMP_SYNCED_FIELDS.filter(([id]) => el(id)?.dataset?.manualOverride === 'true').map(([, label]) => label);
-  notice.textContent = edited.length ? `Edited here, not following Pre-CPB: ${edited.join(', ')}.` : '';
-  if (notice.classList) notice.classList.toggle('hidden', !edited.length);
-}
-
 function syncPreBaselineToOnPump(changedPreId = null) {
   if (PRE_PATIENT_IDENTITY_FIELDS.includes(changedPreId) && releaseOnPumpOverrides()) changedPreId = null;
   const fieldPairs = [
-    ['pttype', 'onpump_pttype'],
-    ['ebv_coef', 'onpump_ebv_coef'],
-    ['wt_hct', 'onpump_weight'],
     ['rbc_unit_vol', 'onpump_rbc_unit_vol'],
     ['rbc_hct', 'onpump_rbc_hct']
   ];
@@ -3780,37 +3762,15 @@ function syncPreBaselineToOnPump(changedPreId = null) {
     if (!preEl || !onPumpEl || onPumpEl.dataset?.manualOverride === 'true') return;
     if (onlyIfEmpty && String(onPumpEl.value ?? '').trim() !== '') return;
     onPumpEl.value = preEl.value;
-    // Setting a select from script fires no change event, so refresh its visible summary here.
-    if (preId === 'pttype' && typeof refreshInstitutionDefaultSelectSummary === 'function') refreshInstitutionDefaultSelectSummary(onPumpEl);
-    if (preId === 'ebv_coef') {
-      if (preEl.dataset?.institutionDefault === 'true') onPumpEl.dataset.institutionDefault = 'true';
-      else delete onPumpEl.dataset.institutionDefault;
-    }
-  };
-  const copyEffectivePrime = ({ onlyIfEmpty = false } = {}) => {
-    const onPumpPrime = el('onpump_prime');
-    if (!onPumpPrime || onPumpPrime.dataset?.manualOverride === 'true') return;
-    if (onlyIfEmpty && String(onPumpPrime.value ?? '').trim() !== '') return;
-    onPumpPrime.value = getEffectivePrePrimeVolumeString();
   };
   if (changedPreId) {
-    const pair = fieldPairs.find(([preId]) => preId === changedPreId);
-    if (pair) copyField(pair[0], pair[1]);
-    if (['prime', 'rbc_units', 'rbc_unit_vol', 'rbc_replace_prime'].includes(changedPreId)) {
-      copyEffectivePrime();
-    }
-    // Once the user starts entering Pre-CPB patient values, carry the effective prime volume into On-pump too.
-    if (changedPreId === 'wt_hct' || changedPreId === 'pre_hct') {
-      copyField('pttype', 'onpump_pttype');
-      copyField('ebv_coef', 'onpump_ebv_coef', { onlyIfEmpty: true });
-      copyEffectivePrime({ onlyIfEmpty: true });
-      copyField('rbc_unit_vol', 'onpump_rbc_unit_vol', { onlyIfEmpty: true });
-      copyField('rbc_hct', 'onpump_rbc_hct', { onlyIfEmpty: true });
-    }
+    fieldPairs.forEach(([preId, onPumpId]) => {
+      if (preId === changedPreId) copyField(preId, onPumpId);
+      else if (changedPreId === 'wt_hct' || changedPreId === 'pre_hct') copyField(preId, onPumpId, { onlyIfEmpty: true });
+    });
     return;
   }
   fieldPairs.forEach(([preId, onPumpId]) => copyField(preId, onPumpId));
-  copyEffectivePrime();
 }
 
 const RESERVOIR_MAX_SCALE_ML = 4500;
@@ -3868,13 +3828,13 @@ function reservoirVolumeToY(volumeMl, maxScaleMl = RESERVOIR_MAX_SCALE_ML) {
 }
 
 function hctToBloodPalette(hctPercent) {
-  const h = Number.isFinite(hctPercent) && hctPercent > 0 ? Math.max(12, Math.min(45, hctPercent)) : 28;
-  const t = (h - 12) / (45 - 12);
+  const h = Number.isFinite(hctPercent) && hctPercent > 0 ? Math.max(15, Math.min(42, hctPercent)) : 28;
+  const t = (h - 15) / (42 - 15);
   const lerp = (a, b) => Math.round(a + (b - a) * t);
-  const top = `rgb(${lerp(218, 118)}, ${lerp(68, 18)}, ${lerp(72, 28)})`;
-  const mid = `rgb(${lerp(186, 86)}, ${lerp(38, 11)}, ${lerp(46, 20)})`;
-  const bottom = `rgb(${lerp(132, 52)}, ${lerp(20, 6)}, ${lerp(28, 12)})`;
-  const meniscus = `rgb(${lerp(235, 148)}, ${lerp(96, 36)}, ${lerp(98, 46)})`;
+  const top = `rgb(${lerp(236, 112)}, ${lerp(104, 8)}, ${lerp(98, 20)})`;
+  const mid = `rgb(${lerp(216, 82)}, ${lerp(66, 4)}, ${lerp(68, 14)})`;
+  const bottom = `rgb(${lerp(176, 48)}, ${lerp(38, 2)}, ${lerp(46, 8)})`;
+  const meniscus = `rgb(${lerp(248, 142)}, ${lerp(148, 24)}, ${lerp(136, 36)})`;
   return { top, mid, bottom, meniscus, dot: mid };
 }
 
@@ -3931,10 +3891,19 @@ function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, to
   };
 }
 
+function sloshReservoir(fluidGroup, drawn) {
+  const slosh = el('hsvr-slosh');
+  if (!slosh?.classList || !fluidGroup?.dataset || fluidGroup.dataset.drawn === drawn) return;
+  fluidGroup.dataset.drawn = drawn;
+  slosh.classList.remove('is-sloshing');
+  slosh.getBoundingClientRect?.(); // force a reflow so the animation restarts
+  slosh.classList.add('is-sloshing');
+}
+
 function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rbcUnits = 0, rbcUnitVol = 300, additionalUfRemoved, matchRbcWithHf }) {
   const svg = el('hsvr-svg');
   if (!svg) return;
-  const profile = getReservoirProfile(readOptionalNumericInputValue('onpump_weight'));
+  const profile = getReservoirProfile(readOptionalNumericInputValue('wt_hct'));
   applyReservoirProfile(profile);
   const levelInput = el('onpump_reservoir_level');
   const rawLevel = levelInput && levelInput.validity?.badInput ? NaN : readOptionalNumericInputValue('onpump_reservoir_level');
@@ -3978,6 +3947,7 @@ function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rb
   if (preview.state === 'empty' || preview.state === 'invalid') {
     const isLevelInvalid = preview.state === 'invalid' && (!Number.isFinite(rawLevel) || rawLevel < 0);
     if (fluidGroup && fluidGroup.style) { fluidGroup.style.transform = 'translateY(282px)'; fluidGroup.style.opacity = '0'; }
+    if (fluidGroup?.dataset) delete fluidGroup.dataset.drawn;
     if (currentMarker && currentMarker.style) { currentMarker.style.transform = 'translateY(282px)'; currentMarker.style.opacity = '0'; }
     if (readoutMain) readoutMain.textContent = preview.state === 'invalid' ? (isLevelInvalid ? 'Check level' : 'Check volumes') : 'Enter level';
     if (readoutSub) readoutSub.textContent = preview.state === 'invalid' ? (isLevelInvalid ? 'Must be ≥ 0 mL' : 'Invalid fluid/RBC/UF') : 'Optional preview';
@@ -4000,6 +3970,7 @@ function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rb
     fluidGroup.style.transform = `translateY(${preview.predictedY.toFixed(1)}px)`;
     fluidGroup.style.opacity = preview.displayLevelMl > 0 ? '1' : '0';
   }
+  sloshReservoir(fluidGroup, `${preview.predictedY.toFixed(1)}|${preview.predictedPalette.mid}`);
   if (currentMarker && currentMarker.style) {
     currentMarker.style.transform = `translateY(${preview.currentY.toFixed(1)}px)`;
     currentMarker.style.opacity = preview.currentLevelMl > 0 ? '1' : '0';
@@ -4136,12 +4107,13 @@ function updateHct() {
   const onPumpFluids = readHctNumericInputValue('onpump_fluids');
   const onPumpRbcUnits = readHctNumericInputValue('onpump_rbc_units');
   const onPumpRbcUnitVol = readHctNumericInputValue('onpump_rbc_unit_vol');
+  // RBC-inclusive prime from the shared setup; a blank prime stays undefined so it is reported as required.
+  const effectivePrimeText = getEffectivePrePrimeVolumeString();
   const r = computeOnPumpHctAdjustment({
-    patientType: el('onpump_pttype')?.value,
-    weightKg: readHctNumericInputValue('onpump_weight'),
-    ebvCoefValue: readOptionalNumericInputValue('onpump_ebv_coef'),
-    // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
-    primeVolume: readOptionalNumericInputValue('onpump_prime'),
+    patientType: el('pttype')?.value,
+    weightKg: readHctNumericInputValue('wt_hct'),
+    ebvCoefValue: readOptionalNumericInputValue('ebv_coef'),
+    primeVolume: effectivePrimeText === '' ? readOptionalNumericInputValue('prime') : Number(effectivePrimeText),
     currentHct: readHctNumericInputValue('current_hct'),
     netIoChange: getOnPumpNetIoChange(),
     addedCrystalloid: onPumpFluids,
@@ -4192,7 +4164,6 @@ function updateHct() {
     matchRbcWithHf
   });
   updateTargetHctHelper(r);
-  updateOnPumpOverrideNotice();
 }
 
 function formatTargetVolume(value) {
@@ -4361,7 +4332,7 @@ function syncEbvCoefWithInstitutionDefault(selectId, inputId) {
 }
 
 const HCT_INSTITUTION_DEFAULT_INPUTS = [
-  ['prime', 'primeVolumeMl'], ['onpump_prime', 'primeVolumeMl'],
+  ['prime', 'primeVolumeMl'],
   ['rbc_unit_vol', 'rbcUnitVolumeMl'], ['onpump_rbc_unit_vol', 'rbcUnitVolumeMl'],
   ['rbc_hct', 'rbcUnitHctPercent'], ['onpump_rbc_hct', 'rbcUnitHctPercent']
 ];
@@ -4372,10 +4343,8 @@ function applyHctInstitutionDefaults() {
     const input = el(id);
     if (input && savedValues[key] !== undefined) input.value = String(savedValues[key]);
   });
-  ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
+  updateEbvPatientTypeLabels('pttype');
   syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
-  syncEbvCoefWithInstitutionDefault('onpump_pttype', 'onpump_ebv_coef');
-  if (typeof syncPreBaselineToOnPump === 'function') syncPreBaselineToOnPump('prime');
 }
 
 function applyHctSiteDefaults() {
@@ -4384,32 +4353,26 @@ function applyHctSiteDefaults() {
     const input = el(id);
     if (input) input.value = input.defaultValue;
   });
-  const onPumpPrime = el('onpump_prime');
-  if (onPumpPrime?.dataset) delete onPumpPrime.dataset.manualOverride;
-  ['ebv_coef', 'onpump_ebv_coef'].forEach(id => {
-    const input = el(id);
-    if (input && input.dataset.institutionDefault === 'true') {
-      input.value = '';
-      delete input.dataset.institutionDefault;
-    }
-  });
-  ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
-  if (typeof syncPreBaselineToOnPump === 'function') syncPreBaselineToOnPump('prime');
+  const coefInput = el('ebv_coef');
+  if (coefInput && coefInput.dataset.institutionDefault === 'true') {
+    coefInput.value = '';
+    delete coefInput.dataset.institutionDefault;
+  }
+  updateEbvPatientTypeLabels('pttype');
 }
 
 function readHctInstitutionDefaultInputs() {
   const isOnPumpMode = (el('hct_mode')?.value || 'pre') === 'onpump';
-  // Keep RBC-inclusive synced On-pump prime out of the shared crystalloid prime default unless explicitly overridden.
-  const onPumpPrimeOverridden = el('onpump_prime')?.dataset?.manualOverride === 'true';
+  // Patient and crystalloid prime values only exist in the shared setup.
   const ids = isOnPumpMode
-    ? { prime: onPumpPrimeOverridden ? 'onpump_prime' : 'prime', rbcVolume: 'onpump_rbc_unit_vol', rbcHct: 'onpump_rbc_hct', coef: 'onpump_ebv_coef', patientType: 'onpump_pttype' }
-    : { prime: 'prime', rbcVolume: 'rbc_unit_vol', rbcHct: 'rbc_hct', coef: 'ebv_coef', patientType: 'pttype' };
+    ? { rbcVolume: 'onpump_rbc_unit_vol', rbcHct: 'onpump_rbc_hct' }
+    : { rbcVolume: 'rbc_unit_vol', rbcHct: 'rbc_hct' };
   const result = { values: {}, invalidLabels: [] };
-  collectInstitutionDefaultInput(result, 'primeVolumeMl', el(ids.prime)?.value);
+  collectInstitutionDefaultInput(result, 'primeVolumeMl', el('prime')?.value);
   collectInstitutionDefaultInput(result, 'rbcUnitVolumeMl', el(ids.rbcVolume)?.value);
   collectInstitutionDefaultInput(result, 'rbcUnitHctPercent', el(ids.rbcHct)?.value);
-  const coefKey = EBV_COEF_DEFAULT_KEYS[el(ids.patientType)?.value];
-  if (coefKey) collectInstitutionDefaultInput(result, coefKey, el(ids.coef)?.value);
+  const coefKey = EBV_COEF_DEFAULT_KEYS[el('pttype')?.value];
+  if (coefKey) collectInstitutionDefaultInput(result, coefKey, el('ebv_coef')?.value);
   return result;
 }
 
@@ -13147,6 +13110,12 @@ function initBackToTopButton() {
 
 window.addEventListener('DOMContentLoaded', () => {
   removeLegacyBsaPatientPayload();
+  // Scrolling the page over a focused number field must not change its value. Dropping focus keeps
+  // the typed number and lets the page scroll as usual.
+  document.addEventListener?.('wheel', (event) => {
+    const target = event.target;
+    if (target && target.type === 'number' && target === document.activeElement) target.blur();
+  }, { passive: true });
   document.documentElement.style.scrollPaddingTop = '0px';
   resetScrollToTop();
   setTimeout(resetScrollToTop, 10);
@@ -13391,18 +13360,9 @@ window.addEventListener('DOMContentLoaded', () => {
       if (x) x.addEventListener('input', updateHct);
     });
     // A typed EBV coefficient is the user's own value, so stop treating it as an auto-filled institution default.
-    ['ebv_coef', 'onpump_ebv_coef'].forEach(id => {
-      const coefInput = el(id);
-      if (coefInput) coefInput.addEventListener('input', () => { delete coefInput.dataset.institutionDefault; });
-    });
-    const onPumpPatientTypeSelect = el('onpump_pttype');
-    if (onPumpPatientTypeSelect) {
-      onPumpPatientTypeSelect.addEventListener('change', () => {
-        syncEbvCoefWithInstitutionDefault('onpump_pttype', 'onpump_ebv_coef');
-        updateHct();
-      });
-    }
-    ['hct_mode', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_reservoir_level', 'target_hct'].forEach(id => {
+    const hctCoefInput = el('ebv_coef');
+    if (hctCoefInput) hctCoefInput.addEventListener('input', () => { delete hctCoefInput.dataset.institutionDefault; });
+    ['hct_mode', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_reservoir_level', 'target_hct'].forEach(id => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
       if (x) x.addEventListener('change', updateHct);
@@ -13444,7 +13404,6 @@ window.addEventListener('DOMContentLoaded', () => {
         if (modeInput && modeInput.value !== 'onpump') setHctMode('onpump');
         // Restore only on change, so a field can be emptied and retyped without being refilled mid-edit.
         if (event.type === 'change' && restoreOnPumpSyncIfCleared(target)) updateHct();
-        else updateOnPumpOverrideNotice();
       };
       onPumpSection.addEventListener('input', handleOnPumpInteraction);
       onPumpSection.addEventListener('change', handleOnPumpInteraction);

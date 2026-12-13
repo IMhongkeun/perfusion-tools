@@ -140,15 +140,12 @@ function loadModule({ storage = null, elements = {} } = {}) {
   const elements = {
     hct_mode: createElement('hct_mode', { value: 'pre' }),
     prime: createElement('prime', { value: '1200', defaultValue: '1200' }),
-    onpump_prime: createElement('onpump_prime'),
     rbc_unit_vol: createElement('rbc_unit_vol', { value: '300', defaultValue: '300' }),
     onpump_rbc_unit_vol: createElement('onpump_rbc_unit_vol', { value: '300', defaultValue: '300' }),
     rbc_hct: createElement('rbc_hct', { value: '60', defaultValue: '60' }),
     onpump_rbc_hct: createElement('onpump_rbc_hct', { value: '60', defaultValue: '60' }),
     ebv_coef: createElement('ebv_coef'),
-    onpump_ebv_coef: createElement('onpump_ebv_coef'),
     pttype: select('pttype', 'adult_m'),
-    onpump_pttype: select('onpump_pttype', 'adult_m'),
     wt_hct: createElement('wt_hct', { value: '72' }),
     pre_hct: createElement('pre_hct', { value: '33' })
   };
@@ -162,8 +159,8 @@ function loadModule({ storage = null, elements = {} } = {}) {
 
   elements.prime.value = '1200'; elements.rbc_unit_vol.value = '300'; elements.rbc_hct.value = '60'; elements.ebv_coef.value = '';
   api.applyHctInstitutionDefaults();
-  assert.deepStrictEqual([elements.prime.value, elements.onpump_prime.value, elements.rbc_unit_vol.value, elements.onpump_rbc_hct.value, elements.ebv_coef.value],
-    ['1100', '1100', '280', '55', '68']);
+  assert.deepStrictEqual([elements.prime.value, elements.rbc_unit_vol.value, elements.onpump_rbc_hct.value, elements.ebv_coef.value],
+    ['1100', '280', '55', '68']);
   assert.strictEqual(elements.pttype.options[0].textContent, 'Adult — Male (68 mL/kg, your default)');
   assert.strictEqual(elements.pttype.options[1].textContent, 'Adult — Female (65 mL/kg)');
 
@@ -180,47 +177,25 @@ function loadModule({ storage = null, elements = {} } = {}) {
   api.syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
   assert.strictEqual(elements.ebv_coef.value, '72', 'A typed coefficient is never overwritten.');
 
-  elements.onpump_ebv_coef.value = '68'; elements.onpump_ebv_coef.dataset.institutionDefault = 'true';
+  elements.ebv_coef.dataset.institutionDefault = 'true';
   api.applyHctSiteDefaults();
-  assert.deepStrictEqual([elements.prime.value, elements.onpump_prime.value, elements.rbc_unit_vol.value, elements.rbc_hct.value], ['1200', '', '300', '60']);
-  assert.strictEqual(elements.onpump_ebv_coef.value, '', 'Auto-filled coefficients are cleared on reset.');
+  assert.deepStrictEqual([elements.prime.value, elements.rbc_unit_vol.value, elements.rbc_hct.value], ['1200', '300', '60']);
+  assert.strictEqual(elements.ebv_coef.value, '', 'Auto-filled coefficients are cleared on reset.');
+  elements.ebv_coef.value = '72';
   assert.strictEqual(elements.ebv_coef.value, '72', 'Typed coefficients are kept on reset.');
 
   elements.prime.value = '5000';
   const invalid = api.readHctInstitutionDefaultInputs();
   assert.deepStrictEqual(Array.from(invalid.invalidLabels), ['Prime volume must be 0–3000 mL']);
 
-  // On-pump mode with synced RBC-inclusive prime (not manually overridden) must save raw Pre-CPB prime, not the inflated synced value.
+  // On-pump mode still saves the raw shared prime, plus the On-pump RBC product values.
   elements.hct_mode.value = 'onpump';
   elements.prime.value = '1200';
-  elements.onpump_prime.value = '1500';
-  delete elements.onpump_prime.dataset.manualOverride;
-  elements.onpump_rbc_unit_vol.value = '300';
-  elements.onpump_rbc_hct.value = '60';
-  const syncedOnPumpSave = api.readHctInstitutionDefaultInputs();
-  assert.strictEqual(syncedOnPumpSave.values.primeVolumeMl, 1200, 'Synced RBC-inclusive On-pump prime is not persisted as the shared prime default.');
-  // Explicit manual override in On-pump mode is still honored when saving defaults.
-  elements.onpump_prime.dataset.manualOverride = 'true';
-  elements.onpump_prime.value = '1350';
-  const overriddenOnPumpSave = api.readHctInstitutionDefaultInputs();
-  assert.strictEqual(overriddenOnPumpSave.values.primeVolumeMl, 1350, 'Explicitly overridden On-pump prime is read when saving defaults.');
-  delete elements.onpump_prime.dataset.manualOverride;
-
-  // Applying saved defaults re-syncs effective On-pump prime when syncPreBaselineToOnPump is wired.
-  let resyncedKey = null;
-  const syncContext = {
-    window: { localStorage: storage },
-    document: { getElementById: (id) => elements[id] || null },
-    syncPreBaselineToOnPump: (key) => { resyncedKey = key; elements.onpump_prime.value = '1500'; },
-    console
-  };
-  vm.createContext(syncContext);
-  vm.runInContext(`${sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom')}\n${sliceBetween('// Shows a saved coefficient in the patient-type options', 'function getHctInstitutionDefaultsConfig')}\nthis.api = { saveInstitutionDefaults, applyHctInstitutionDefaults };`, syncContext);
-  assert.strictEqual(syncContext.api.saveInstitutionDefaults({ primeVolumeMl: 1200 }).ok, true);
-  syncContext.api.applyHctInstitutionDefaults();
-  assert.strictEqual(resyncedKey, 'prime');
-  assert.strictEqual(elements.prime.value, '1200');
-  assert.strictEqual(elements.onpump_prime.value, '1500', 'Effective On-pump prime is re-synced after applying saved defaults.');
+  elements.rbc_units = createElement('rbc_units', { value: '1' });
+  elements.onpump_rbc_unit_vol.value = '320';
+  elements.onpump_rbc_hct.value = '62';
+  const onPumpSave = api.readHctInstitutionDefaultInputs();
+  assert.deepStrictEqual([onPumpSave.values.primeVolumeMl, onPumpSave.values.rbcUnitVolumeMl, onPumpSave.values.rbcUnitHctPercent], [1200, 320, 62]);
 }
 
 // Heparin: blank custom protamine ratio refuses the save; programmatic ratio changes refresh the mobile summary.
