@@ -2442,7 +2442,7 @@ function updateHeparinUI() {
   const protamineValid = Number.isFinite(protamineRatio) && protamineRatio > 0;
   const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;
   // Protamine is sold at 10 mg/mL and drawn up in 1 mL steps: round to the nearest 10 mg and show the volume.
-  const protamineRounded = Number.isFinite(protamineMg) ? Math.round(protamineMg / HEPARIN_PROTAMINE_ROUND_MG) * HEPARIN_PROTAMINE_ROUND_MG : null;
+  const protamineDrawUp = Number.isFinite(protamineMg) ? roundProtamineForDrawUp(protamineMg) : null;
   let ufhReferenceText = '-';
   if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel})`;
   else if (needsInitialUfhGiven) ufhReferenceText = 'Enter initial UFH given';
@@ -2450,7 +2450,7 @@ function updateHeparinUI() {
   setText('hep2-selected-basis', ufhReferenceLabel);
   setText('hep2-selected-ratio', protamineValid ? `${protamineRatio.toFixed(2)} mg / 100 U heparin` : '-');
   setText('hep2-protamine-mg', Number.isFinite(protamineMg) ? `${protamineMg.toFixed(1)} mg` : '-');
-  setText('hep2-protamine-rounded', Number.isFinite(protamineRounded) ? `${protamineRounded.toLocaleString()} mg = ${protamineRounded / HEPARIN_PROTAMINE_MG_PER_ML} mL` : '-');
+  setText('hep2-protamine-rounded', protamineDrawUp ? `${protamineDrawUp.mg.toLocaleString()} mg = ${protamineDrawUp.ml} mL` : '-');
 
   const ratioLabelNode = el('hep2-ratio-label');
   let ratioLabel = '-';
@@ -2501,6 +2501,14 @@ const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG = 300;
 // Protamine sulfate is supplied at 10 mg/mL (50 mg/5 mL, 250 mg/25 mL); doses are drawn up to the nearest 1 mL.
 const HEPARIN_PROTAMINE_ROUND_MG = 10;
 const HEPARIN_PROTAMINE_MG_PER_ML = 10;
+// Below 50 mg (small children) a 10 mg step is too coarse and can round a real dose to 0, so use 1 mg (0.1 mL).
+const HEPARIN_PROTAMINE_SMALL_DOSE_MG = 50;
+function roundProtamineForDrawUp(mg) {
+  if (!(mg > 0)) return null;
+  const step = mg < HEPARIN_PROTAMINE_SMALL_DOSE_MG ? 1 : HEPARIN_PROTAMINE_ROUND_MG;
+  const roundedMg = Math.round(mg / step) * step;
+  return { mg: roundedMg, ml: Math.round(roundedMg / HEPARIN_PROTAMINE_MG_PER_ML * 10) / 10 };
+}
 
 function setProtamineRatioSelection(ratio) {
   const select = el('hep2-protamine-ratio-mode');
@@ -10910,9 +10918,6 @@ const CPB_SETUP_HEPARIN_DOSES = [250, 300, 350, 400];
 // above 20 kg). It is a starting point only: confirm with ACT and heparin concentration.
 const CPB_SETUP_PEDIATRIC_HEPARIN_DOSE = 400;
 const CPB_SETUP_PROTAMINE_RATIOS = [0.6, 0.8, 0.9, 1.0];
-// Protamine is sold at 10 mg/mL (50 mg/5 mL, 250 mg/25 mL), so it is drawn up in 10 mg = 1 mL steps.
-const CPB_SETUP_PROTAMINE_ROUND_MG = 10;
-const CPB_SETUP_PROTAMINE_MG_PER_ML = 10;
 const CPB_SETUP_PROTAMINE_BASES = [
   { id: 'total', label: 'Total UFH', short: 'total UFH' },
   { id: 'initial', label: 'Initial bolus', short: 'initial bolus' },
@@ -10920,7 +10925,7 @@ const CPB_SETUP_PROTAMINE_BASES = [
 ];
 
 // Same formula as the Heparin Management page: protamine mg = UFH reference ÷ 100 × ratio, also shown
-// rounded to the nearest 10 mg (= 1 mL at 10 mg/mL) for drawing up, as on the Heparin Management page. Total and initial references need the initial UFH actually given (not the plan);
+// rounded for drawing up as on the Heparin Management page: nearest 10 mg (= 1 mL at 10 mg/mL), or 1 mg below 50 mg. Total and initial references need the initial UFH actually given (not the plan);
 // a blank or negative additional or prime amount counts as 0.
 function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additional, prime, customReference }) {
   const given = initialGiven > 0 ? initialGiven : null;
@@ -10936,8 +10941,8 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
   const mg = byBasis[basis] ?? null;
   return {
     references, byBasis, ratioValid, reference: references[basis] ?? null, mg,
-    rounded: mg !== null ? Math.round(mg / CPB_SETUP_PROTAMINE_ROUND_MG) * CPB_SETUP_PROTAMINE_ROUND_MG : null,
-    roundedMl: mg !== null ? Math.round(mg / CPB_SETUP_PROTAMINE_ROUND_MG) * CPB_SETUP_PROTAMINE_ROUND_MG / CPB_SETUP_PROTAMINE_MG_PER_ML : null,
+    rounded: mg !== null ? roundProtamineForDrawUp(mg).mg : null,
+    roundedMl: mg !== null ? roundProtamineForDrawUp(mg).ml : null,
     needsGiven: basis !== 'custom' && given === null
   };
 }
@@ -11352,8 +11357,9 @@ function initCpbSetupPage() {
   // The dose follows the patient type's default (adult: saved or 300 U/kg, child: 400 U/kg) until the user picks one.
   const isPediatricType = (type) => ['child', 'infant', 'neonate'].includes(type);
   const defaultHeparinDose = (type) => (isPediatricType(type) ? CPB_SETUP_PEDIATRIC_HEPARIN_DOSE : (saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG));
-  const restoredDose = String(el('cs-hep-dose')?.value ?? '').trim();
-  let hepDoseFollowsDefault = restoredDose === '' || Number(restoredDose) === defaultHeparinDose(el('cs-pttype')?.value);
+  // A restored case keeps its dose only if it actually stored one (cases saved before this step had none).
+  const storedDose = storedCase && storedCase.fields ? String(storedCase.fields['cs-hep-dose'] ?? '').trim() : '';
+  let hepDoseFollowsDefault = storedDose === '' || Number(storedDose) === defaultHeparinDose(el('cs-pttype')?.value);
   const doseChips = buildChips('cs-hep-dose-chips', CPB_SETUP_HEPARIN_DOSES.map(dose => ({ value: dose, label: String(dose) })), (dose) => { hepDoseFollowsDefault = false; setValue('cs-hep-dose', dose); });
   const doseInput = el('cs-hep-dose');
   if (doseInput) doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });

@@ -317,7 +317,7 @@ assert(mainJs.includes('const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];'));
 // --- Steps 5–6: heparin and protamine reuse the Heparin Management rules ---
 const hepContext = { Math, Number, console };
 vm.createContext(hepContext);
-vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'CPB_SETUP_PROTAMINE_ROUND_MG', 'CPB_SETUP_PROTAMINE_MG_PER_ML', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
+vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'HEPARIN_PROTAMINE_ROUND_MG', 'HEPARIN_PROTAMINE_MG_PER_ML', 'HEPARIN_PROTAMINE_SMALL_DOSE_MG', 'roundProtamineForDrawUp', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
 const { computeCpbSetupProtamine } = hepContext.api;
 const prot = (args) => JSON.parse(JSON.stringify(computeCpbSetupProtamine(args)));
 // 21,600 U given + 5,000 additional + 5,000 prime = 31,600 U total; × 0.8 / 100 = 252.8 mg (≈ 250 mg).
@@ -335,6 +335,14 @@ close(pr.mg, 160, 9, 'Negative or blank extras count as 0');
 assert.strictEqual(prot({ basis: 'initial', ratio: 0.8, initialGiven: 20235 }).rounded, 160, '161.9 mg → 160 mg');
 assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16500 }).rounded, 170, '165 mg → 170 mg');
 assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16400 }).roundedMl, 16, '164 mg → 160 mg = 16 mL');
+// Small doses use 1 mg (0.1 mL) steps so a real dose is never shown as 0.
+pr = prot({ basis: 'initial', ratio: 0.6, initialGiven: 800 });
+assert.strictEqual(pr.rounded, 5, '4.8 mg → 5 mg, not 0'); assert.strictEqual(pr.roundedMl, 0.5);
+pr = prot({ basis: 'initial', ratio: 1, initialGiven: 4840 });
+assert.strictEqual(pr.rounded, 48); assert.strictEqual(pr.roundedMl, 4.8);
+assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 5040 }).rounded, 50, '50.4 mg → 50 mg (10 mg steps from 50 mg)');
+// A case restored without a stored dose follows the patient type's default (e.g. 400 U/kg for a child).
+assert(initSource.includes("const storedDose = storedCase && storedCase.fields ? String(storedCase.fields['cs-hep-dose'] ?? '').trim() : '';"));
 // Same formula as the Heparin Management page (UFH reference ÷ 100 × ratio).
 assert(mainJs.includes('const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;'));
 assert(mainJs.includes('const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);'));
