@@ -347,6 +347,8 @@
     .dark .cs-step-summary { color: #cbd5e1; }
     .cs-step-chev::after { content: 'Edit'; font-size: .75rem; color: #64748b; }
     .cs-step-head[aria-expanded="true"] .cs-step-chev::after { content: 'Close'; }
+    /* An open step shows its inputs and result, so the one-line summary is only shown while it is closed. */
+    .cs-step-head[aria-expanded="true"] .cs-step-summary { display: none; }
     .cs-step-body { padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
     .cs-step-body.hidden { display: none; }
     .cs-field { display: flex; flex-direction: column; justify-content: space-between; gap: .2rem; font-size: .72rem; color: #475569; }
