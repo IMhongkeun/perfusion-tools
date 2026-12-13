@@ -66,7 +66,8 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 const initSource = extract('initCpbSetupPage');
 const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
   'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
-  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup']);
+  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden',
+  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -202,7 +203,17 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
-assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula }'));
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }'));
+// Initial UFH given follows the step 5 plan until typed; the choice survives a reload; older cases keep their value.
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '18000' }, live: {}, rbc: null, givenManual: true }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, true, 'A typed amount stays typed after reload');
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '21000' }, live: {}, rbc: null }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, false);
+fakeStorage.setItem(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, startedAt: t0, savedAt: t0, fields: { 'cs-hep-given': '20000' } }));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, null, 'Older cases have no flag');
+assert(initSource.includes("String(storedCase.fields?.['cs-hep-given'] ?? '').trim() === '');"), 'An older case with an entered amount keeps it');
+assert(initSource.includes("if (givenInput) givenInput.addEventListener('input', () => { hepGivenFollowsPlan = false; });"), 'Typing an amount stops following the plan');
+assert(initSource.includes("toggleHidden('cs-hep-use-plan', !plannedBolus || givenIsPlan);") && initSource.includes("const planNote = givenIsPlan && basis !== 'custom' ? ', initial = planned bolus' : '';"), 'The protamine result says when the initial UFH is the plan');
 for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
 assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
 assert(initSource.includes("setValue('cs-pttype', 'adult_m');\n      applyProtocolDefaults();"), 'New case restores prime, target DO2i and BSA formula defaults');
@@ -313,5 +324,117 @@ assert(initSource.includes('renderCannulation(liveFlow);'), 'Cannula ΔP follows
 // Graft connectors: 1/4" and 3/8" only (1/2" does not fit 8–10 mm grafts), 8 and 10 mm grafts.
 assert(mainJs.includes(`const CPB_SETUP_GRAFT_CONNECTORS = [{ label: '1/4"', inch: 0.25 }, { label: '3/8"', inch: 0.375 }];`));
 assert(mainJs.includes('const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];'));
+
+// --- Steps 5–6: heparin and protamine reuse the Heparin Management rules ---
+const hepContext = { Math, Number, console };
+vm.createContext(hepContext);
+vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'HEPARIN_PROTAMINE_ROUND_MG', 'HEPARIN_PROTAMINE_MG_PER_ML', 'HEPARIN_PROTAMINE_SMALL_DOSE_MG', 'roundProtamineForDrawUp', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
+const { computeCpbSetupProtamine } = hepContext.api;
+const prot = (args) => JSON.parse(JSON.stringify(computeCpbSetupProtamine(args)));
+// 21,600 U given + 5,000 additional + 5,000 prime = 31,600 U total; × 0.8 / 100 = 252.8 mg (≈ 250 mg).
+let pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 21600, additional: 5000, prime: 5000, customReference: null });
+close(pr.mg, 252.8, 9, 'Total UFH protamine'); assert.strictEqual(pr.rounded, 250, 'Nearest 10 mg'); assert.strictEqual(pr.roundedMl, 25, '250 mg = 25 mL at 10 mg/mL'); assert.strictEqual(pr.reference, 31600);
+close(pr.byBasis.initial, 172.8, 9, 'Initial-bolus protamine'); assert.strictEqual(pr.byBasis.custom, null);
+pr = prot({ basis: 'custom', ratio: 1.0, initialGiven: null, additional: 0, prime: 0, customReference: 20000 });
+close(pr.mg, 200, 9, 'Custom reference protamine'); assert.strictEqual(pr.needsGiven, false);
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: null, additional: 5000, prime: 5000 });
+assert.strictEqual(pr.mg, null, 'No total without the initial UFH given'); assert.strictEqual(pr.needsGiven, true);
+pr = prot({ basis: 'initial', ratio: null, initialGiven: 20000 });
+assert.strictEqual(pr.mg, null); assert.strictEqual(pr.ratioValid, false);
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: -5000, prime: null });
+close(pr.mg, 160, 9, 'Negative or blank extras count as 0');
+assert.strictEqual(prot({ basis: 'initial', ratio: 0.8, initialGiven: 20235 }).rounded, 160, '161.9 mg → 160 mg');
+assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16500 }).rounded, 170, '165 mg → 170 mg');
+assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16400 }).roundedMl, 16, '164 mg → 160 mg = 16 mL');
+// Small doses use 1 mg (0.1 mL) steps so a real dose is never shown as 0.
+pr = prot({ basis: 'initial', ratio: 0.6, initialGiven: 800 });
+assert.strictEqual(pr.rounded, 5, '4.8 mg → 5 mg, not 0'); assert.strictEqual(pr.roundedMl, 0.5);
+pr = prot({ basis: 'initial', ratio: 1, initialGiven: 4840 });
+assert.strictEqual(pr.rounded, 48); assert.strictEqual(pr.roundedMl, 4.8);
+assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 5040 }).rounded, 50, '50.4 mg → 50 mg (10 mg steps from 50 mg)');
+// A case restored without a stored dose follows the patient type's default (e.g. 400 U/kg for a child).
+assert(initSource.includes("const storedDose = storedCase && storedCase.fields ? storedCase.fields['cs-hep-dose'] : undefined;"));
+assert(initSource.includes("let hepDoseFollowsDefault = storedDose === undefined\n    || (storedDose.trim() !== '' && Number(storedDose) === defaultHeparinDose("), 'A dose cleared by the user stays blank on restore');
+assert(initSource.includes("applyProtocolDefaults({ keepCaseValues: true });") && /if \(keepCaseValues\) return;\s*setValue\('cs-hep-strategy', 'auto'\);\s*setValue\('cs-hep-prime', ''\);/.test(initSource),
+  'Reset to site defaults keeps the circuit prime heparin given and the dosing-weight choice');
+// Same formula as the Heparin Management page (UFH reference ÷ 100 × ratio).
+assert(mainJs.includes('const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;'));
+assert(mainJs.includes('const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);'));
+// Heparin bolus uses the Heparin Management plan; children are dosed on TBW; the plan is never used as UFH given unless copied.
+assert(initSource.includes('computeHeparinPlan({ heightCm, weightKg, sex, doseUnit: dose, weightStrategy: strategy, bsaMethod })'));
+assert(initSource.includes("const strategy = pediatric ? 'tbw' : (el('cs-hep-strategy')?.value || 'auto');"));
+assert(initSource.includes("initialGiven: numberValue('cs-hep-given')"));
+assert(initSource.includes("setValue('cs-hep-given', plannedBolus)"), 'Planned bolus copied only on request');
+// Saved institution defaults feed the steps; New case returns to them and clears the UFH given.
+for (const key of ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']) assert(initSource.includes(`saved.${key}`), `${key} default used`);
+assert(initSource.includes("['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));"));
+// Institution defaults box: same bar as the other calculators; pediatric cases never overwrite the adult heparin dose.
+assert(initSource.includes('renderInstitutionDefaultsBar(cpbDefaultsConfig);'), 'CPB setup shows the Institution defaults box');
+assert(initSource.includes("if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'heparinDoseUnitsPerKg'"), 'Heparin dose is saved from adult cases only');
+assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit values are saved only together and valid');
+assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
+  'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
+assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+// Plain-language dosing-weight explainer at the bottom of both pages, with the worked example checked below.
+for (const page of [html, read('heparin/index.html')]) {
+  assert(page.includes('Dosing weight: TBW, IBW, ABW and Auto') || page.includes('Heparin dosing weight: TBW, IBW, ABW and Auto'));
+  assert(page.includes('male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.'));
+}
+{
+  const ctx = { Math, Number, console };
+  vm.createContext(ctx);
+  vm.runInContext(['clamp', 'isFiniteNumber', 'BSA', 'computeBSA', 'computeDevineIbw', 'computeHeparinPlan'].map(extract).join('\n') + '\nthis.api = { computeHeparinPlan };', ctx);
+  const example = (weightStrategy) => ctx.api.computeHeparinPlan({ heightCm: 170, weightKg: 110, sex: 'male', doseUnit: 300, weightStrategy, bsaMethod: 'Mosteller' });
+  assert.strictEqual(example('tbw').initialBolus, 33000, 'Explainer example: TBW');
+  assert.strictEqual(example('abw').initialBolus, 25083, 'Explainer example: ABW');
+  assert.strictEqual(example('auto').initialBolus, 25083, 'Explainer example: Auto = ABW (0.4) at BMI 38');
+  assert.strictEqual(example('ibw').initialBolus, 19805, 'Explainer example: IBW');
+  assert.strictEqual(example('abw').dosingWeight.toFixed(1), '83.6');
+}
+assert(initSource.includes('const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;') && initSource.includes("revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);"), 'An opened step is scrolled to the middle of the screen');
+assert(html.includes('.cs-cann-layout .cs-cann-fig { display: none; }') && html.includes('.cs-cann-layout .cs-cann-fig { display: flex; }'), 'Phones pick cannulation sites with buttons only');
+for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io']) {
+  assert(new RegExp(`id="${id}"[^>]*placeholder="0"`).test(html) && !new RegExp(`id="${id}"[^>]*value="0"`).test(html), `${id} starts blank (shown as 0)`);
+}
+assert(html.includes('.cs-step-head[aria-expanded="true"] .cs-step-summary { display: none; }'), 'Open steps do not repeat their result in the header');
+assert(html.includes('@media (max-width: 768px) { .cs-field select { min-height: 44px; } }'), 'Selects match the 44 px inputs on phones');
+// Outputs stand out: result lines put the bold value first; prompts stay plain notes.
+assert(initSource.includes("showResult('cs-hct-result', ['Predicted on-CPB Hct ', { value: `${plan.hct.toFixed(1)}%` }]"), 'Predicted Hct is the bold result');
+for (const id of ['cs-patient-result', 'cs-flow-result', 'cs-whatif-result', 'cs-hep-result', 'cs-prot-result']) {
+  assert(initSource.includes(`showResult('${id}', [`), `${id} shows its value as a result`);
+}
+assert(html.includes('.cs-result-main .cs-out {') && html.includes('<span>RBC unit <span id="cs-rbc-unit-text"></span></span>'), 'Result styles; RBC unit (an input) is not bold');
+// Steps slide open and closed, keep the tapped header in place, and respect reduced motion.
+assert(initSource.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"));
+assert(initSource.includes("button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle'), false, button));"));
+assert(initSource.includes("window.scrollBy({ top: shift, left: 0, behavior: 'instant' })"), 'Header is held in place without smooth-scroll lag');
+assert(initSource.includes("slidePanel(el('cs-whatif'), willOpen);") && initSource.includes('slidePanel(panel, willOpen);'));
+// Copy/print keep the warnings and the UFH amount behind the protamine dose.
+assert(initSource.includes("...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),"), 'Copied summary lists the visible warnings');
+for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning']) {
+  assert(mainJs.includes(`'${id}'`) && /const CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*/.exec(mainJs)[0].includes(`'${id}'`), `${id} is carried into the summary`);
+}
+assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
+assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
+assert(html.includes('Save or reset them in Institution defaults below the steps.'));
+assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
+  'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
+for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {
+  assert(caseApi.CPB_SETUP_CASE_FIELDS.includes(id), `${id} kept with the case`);
+}
+assert(!html.includes('Coming next'), 'All six steps are in place');
+// Copy summary / Print use the step summaries only (no analytics, no identifiers) and print just that text.
+assert(initSource.includes("navigator.clipboard.writeText(value)") && initSource.includes("setText('cs-print', summaryText());"));
+assert(initSource.includes("window.addEventListener('beforeprint', preparePrint)"), 'Browser printing (Ctrl/Cmd+P) also prints the current summary');
+// Pediatric heparin starts at 400 U/kg and follows the patient type until the user picks a dose.
+assert(mainJs.includes('const CPB_SETUP_PEDIATRIC_HEPARIN_DOSE = 400;'));
+assert(initSource.includes('if (hepDoseFollowsDefault && numberValue(\'cs-hep-dose\') !== defaultHeparinDose(patientType)) setValue(\'cs-hep-dose\', defaultHeparinDose(patientType));'));
+assert(initSource.includes("doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });"), 'A typed dose is kept');
+// Mobile summary starts folded; desktop always shows it.
+assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includes('@media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }'));
+assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
+// Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
+assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');
+assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'calculated as 0 U']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U']"), 'Negative UFH entries are flagged');
 
 console.log('CPB setup tests passed.');

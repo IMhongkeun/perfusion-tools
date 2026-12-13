@@ -80,8 +80,8 @@ const heparinSource = sliceBetween('const readOptionalNumber = (id) => {', 'cons
 assert(heparinSource.includes('return Number.isFinite(value) && value >= 0 ? value : null;'), 'Negative heparin entries remain excluded from totals.');
 assert(heparinSource.includes("isNegativeInput('hep2-prime-heparin')"));
 
-// Heparin: the planned bolus is never assumed to be the dose given (AI usability review finding).
-// The protamine estimate needs the initial dose entered or copied with "Use planned bolus".
+// Heparin: the initial dose given follows the planned bolus until the user types a dose (user request);
+// the protamine result says when the plan is used, and a typed dose is never overwritten by the plan.
 function loadHeparinRuntime() {
   const elements = new Map();
   function createElement(id) {
@@ -122,34 +122,43 @@ function loadHeparinRuntime() {
 {
   const { api, get } = loadHeparinRuntime();
   api.initHeparinManagement();
-  assert.strictEqual(get('hep2-use-planned-bolus').disabled, true, 'No plan yet: the copy button is disabled.');
+  assert.strictEqual(get('hep2-use-planned-bolus').disabled, true, 'No plan yet: the button is disabled.');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '', 'No plan yet: nothing is filled in.');
 
   get('hep2-height').value = '170';
   get('hep2-weight').value = '72';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-bolus').textContent, (21600).toLocaleString(), 'Planned bolus is unchanged (72 kg x 300 U/kg).');
-  assert.strictEqual(get('hep2-initial-ufh-given').value, '', 'The given-dose field must not be auto-filled from the plan.');
-  assert.strictEqual(get('hep2-protamine-mg').textContent, '-', 'No protamine estimate until the given dose is entered.');
-  assert.strictEqual(get('hep2-protamine-rounded').textContent, '-');
-  assert.strictEqual(get('hep2-ufh-reference-used').textContent, 'Enter initial UFH given');
-  assert.strictEqual(get('hep2-systemic-ufh').textContent, 'Enter initial UFH given');
-  assert.strictEqual(get('hep2-use-planned-bolus').disabled, false);
-  assert(get('hep2-use-planned-bolus').textContent.includes((21600).toLocaleString()), 'The button shows the planned amount it will copy.');
-
-  get('hep2-use-planned-bolus').dispatch('click');
-  assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'An explicit click copies the planned bolus.');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'The given-dose field follows the plan.');
   assert.strictEqual(get('hep2-protamine-mg').textContent, '172.8 mg', 'Protamine math is unchanged: 21,600 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '170 mg = 17 mL', 'Practical dose: nearest 10 mg at 10 mg/mL.');
+  assert(get('hep2-ufh-reference-used').textContent.includes('initial = planned bolus'), 'The result says the plan is used.');
+  assert(get('hep2-use-planned-bolus').classList.contains('hidden'), 'While following the plan, the button is hidden.');
+  assert.strictEqual(get('hep2-initial-ufh-given-note').textContent, 'From the planned bolus above. Change it if the dose given differs.');
+
+  get('hep2-weight').value = '80';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '24000', 'The field follows a changed plan until edited.');
+  get('hep2-weight').value = '72';
+  api.updateHeparinUI();
 
   get('hep2-initial-ufh-given').value = '20000';
+  get('hep2-initial-ufh-given').dispatch('input');
+  assert(!get('hep2-use-planned-bolus').classList.contains('hidden'), 'After a typed dose the button can bring the plan back.');
+  assert(!get('hep2-ufh-reference-used').textContent.includes('planned bolus'), 'A typed dose is not labelled as the plan.');
   get('hep2-additional-ufh').value = '5000';
   get('hep2-prime-heparin').value = '4000';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '232.0 mg', 'Total basis uses the entered given dose: 29,000 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '230 mg = 23 mL');
   get('hep2-weight').value = '80';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-ufh-given').value, '20000', 'A changed plan never overwrites the entered given dose.');
-
+  get('hep2-use-planned-bolus').dispatch('click');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '24000', 'Use planned bolus follows the plan again.');
   get('hep2-initial-ufh-given').value = '';
+  get('hep2-initial-ufh-given').dispatch('input');
+
   get('hep2-protamine-basis').value = 'custom';
   get('hep2-custom-ufh').value = '25000';
   api.updateHeparinUI();
