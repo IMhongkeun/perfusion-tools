@@ -3798,10 +3798,16 @@ function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, to
   if (!Number.isFinite(currentLevelMl) || currentLevelMl < 0) {
     return { state: 'invalid', currentLevelMl, predictedLevelMl: null, displayLevelMl: null, netDeltaMl: 0, rbcNetVolumeMl: 0, temporaryRbcSpikeMl: 0, message: 'Enter a current reservoir level of 0 mL or greater.' };
   }
-  const safeFluid = Number.isFinite(addedCrystalloid) && addedCrystalloid > 0 ? addedCrystalloid : 0;
-  const safeRbc = Number.isFinite(totalRbcProductVolume) && totalRbcProductVolume > 0 ? totalRbcProductVolume : 0;
-  const safeAutoHf = Number.isFinite(autoHfRemoved) && autoHfRemoved > 0 ? autoHfRemoved : 0;
-  const safeAdditionalUf = Number.isFinite(additionalUfRemoved) && additionalUfRemoved > 0 ? additionalUfRemoved : 0;
+  if (!Number.isFinite(addedCrystalloid) || addedCrystalloid < 0
+    || !Number.isFinite(totalRbcProductVolume) || totalRbcProductVolume < 0
+    || !Number.isFinite(autoHfRemoved) || autoHfRemoved < 0
+    || !Number.isFinite(additionalUfRemoved) || additionalUfRemoved < 0) {
+    return { state: 'invalid', currentLevelMl, predictedLevelMl: null, displayLevelMl: null, netDeltaMl: 0, rbcNetVolumeMl: 0, temporaryRbcSpikeMl: 0, message: 'Check planned fluid, RBC, and HF/UF volume inputs.' };
+  }
+  const safeFluid = addedCrystalloid;
+  const safeRbc = totalRbcProductVolume;
+  const safeAutoHf = autoHfRemoved;
+  const safeAdditionalUf = additionalUfRemoved;
   const rbcNetVolumeMl = safeRbc - safeAutoHf;
   const netDeltaMl = safeFluid + rbcNetVolumeMl - safeAdditionalUf;
   const predictedLevelMl = currentLevelMl + netDeltaMl;
@@ -3838,20 +3844,29 @@ function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, to
   };
 }
 
-function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, additionalUfRemoved, matchRbcWithHf }) {
+function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rbcUnits = 0, rbcUnitVol = 300, additionalUfRemoved, matchRbcWithHf }) {
   const svg = el('hsvr-svg');
   if (!svg) return;
   const levelInput = el('onpump_reservoir_level');
   const rawLevel = levelInput && levelInput.validity?.badInput ? NaN : readOptionalNumericInputValue('onpump_reservoir_level');
-  const safeRbcTotal = Number.isFinite(onPumpResult.totalRbcProductVolume) ? onPumpResult.totalRbcProductVolume : 0;
-  const safeAutoHf = Number.isFinite(onPumpResult.autoHfRemoved) ? onPumpResult.autoHfRemoved : (matchRbcWithHf ? safeRbcTotal : 0);
+  // Calculate planned RBC product volume independently from validated volume inputs so missing/invalid
+  // unrelated Hct inputs (e.g., blank current Hct) never drop a valid RBC addition to 0 mL.
+  let totalRbcProductVolume = 0;
+  if (!Number.isFinite(rbcUnits) || rbcUnits < 0) {
+    totalRbcProductVolume = NaN;
+  } else if (rbcUnits > 0) {
+    totalRbcProductVolume = (Number.isFinite(rbcUnitVol) && rbcUnitVol > 0) ? (rbcUnits * rbcUnitVol) : NaN;
+  }
+  const autoHfRemoved = Number.isFinite(totalRbcProductVolume)
+    ? (matchRbcWithHf ? totalRbcProductVolume : 0)
+    : NaN;
   const preview = computeReservoirLevelPreview({
     currentLevelMl: rawLevel,
     addedCrystalloid,
-    totalRbcProductVolume: safeRbcTotal,
-    autoHfRemoved: safeAutoHf,
+    totalRbcProductVolume,
+    autoHfRemoved,
     additionalUfRemoved,
-    currentHct,
+    currentHct: Number.isFinite(currentHct) && currentHct > 0 ? currentHct : null,
     predictedHct: onPumpResult.predictedHct
   });
 
@@ -3870,10 +3885,11 @@ function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, ad
   const spikeNote = el('reservoir_spike_note');
 
   if (preview.state === 'empty' || preview.state === 'invalid') {
+    const isLevelInvalid = preview.state === 'invalid' && (!Number.isFinite(rawLevel) || rawLevel < 0);
     if (fluidGroup && fluidGroup.style) { fluidGroup.style.transform = 'translateY(282px)'; fluidGroup.style.opacity = '0'; }
     if (currentMarker && currentMarker.style) { currentMarker.style.transform = 'translateY(282px)'; currentMarker.style.opacity = '0'; }
-    if (readoutMain) readoutMain.textContent = preview.state === 'invalid' ? 'Check level' : 'Enter level';
-    if (readoutSub) readoutSub.textContent = preview.state === 'invalid' ? 'Must be ≥ 0 mL' : 'Optional preview';
+    if (readoutMain) readoutMain.textContent = preview.state === 'invalid' ? (isLevelInvalid ? 'Check level' : 'Check volumes') : 'Enter level';
+    if (readoutSub) readoutSub.textContent = preview.state === 'invalid' ? (isLevelInvalid ? 'Must be ≥ 0 mL' : 'Invalid fluid/RBC/UF') : 'Optional preview';
     if (badge && badge.classList) badge.classList.add('hidden');
     if (waterfall && waterfall.classList) waterfall.classList.add('hidden');
     if (spikeNote && spikeNote.classList) spikeNote.classList.add('hidden');
@@ -4026,6 +4042,9 @@ function updateHct() {
   // 2) On-pump calculation and outputs
   const matchRbcWithHf = Boolean(el('onpump_match_rbc_hf')?.checked);
   const additionalUfRemoved = readHctNumericInputValue('onpump_removed');
+  const onPumpFluids = readHctNumericInputValue('onpump_fluids');
+  const onPumpRbcUnits = readHctNumericInputValue('onpump_rbc_units');
+  const onPumpRbcUnitVol = readHctNumericInputValue('onpump_rbc_unit_vol');
   const r = computeOnPumpHctAdjustment({
     patientType: el('onpump_pttype')?.value,
     weightKg: readHctNumericInputValue('onpump_weight'),
@@ -4034,9 +4053,9 @@ function updateHct() {
     primeVolume: readOptionalNumericInputValue('onpump_prime'),
     currentHct: readHctNumericInputValue('current_hct'),
     netIoChange: getOnPumpNetIoChange(),
-    addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
-    rbcUnits: readHctNumericInputValue('onpump_rbc_units'),
-    rbcUnitVol: readHctNumericInputValue('onpump_rbc_unit_vol'),
+    addedCrystalloid: onPumpFluids,
+    rbcUnits: onPumpRbcUnits,
+    rbcUnitVol: onPumpRbcUnitVol,
     rbcUnitHct: readHctNumericInputValue('onpump_rbc_hct'),
     ultrafiltrationRemoved: additionalUfRemoved,
     matchRbcWithHf
@@ -4074,8 +4093,10 @@ function updateHct() {
   setText('current_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.currentTotalVolume)} mL`);
   setText('final_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.finalTotalVolume)} mL`);
   updateReservoirPreview(r, {
-    currentHct: readHctNumericInputValue('current_hct'),
-    addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
+    currentHct: readOptionalNumericInputValue('current_hct'),
+    addedCrystalloid: onPumpFluids,
+    rbcUnits: onPumpRbcUnits,
+    rbcUnitVol: onPumpRbcUnitVol,
     additionalUfRemoved,
     matchRbcWithHf
   });

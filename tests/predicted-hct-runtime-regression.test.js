@@ -1084,6 +1084,29 @@ function runPrimeDeductionAndAutoHfTests() {
   rv.updateHct();
   assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity');
   assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,300 mL');
+
+  // Unrelated blank Hct input must NOT drop valid RBC volume to 0 in the reservoir preview.
+  rv.elements.onpump_match_rbc_hf.checked = false;
+  setValues(rv, {
+    current_hct: '', onpump_fluids: 0, onpump_removed: 0,
+    onpump_rbc_units: 1, onpump_rbc_unit_vol: 300, onpump_reservoir_level: 3800
+  });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity', 'Blank current Hct still reflects +300 mL RBC -> 4,100 mL over_capacity.');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,100 mL');
+  setValues(rv, { current_hct: 24 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,100 mL');
+
+  // Invalid volume inputs (e.g., missing/non-positive RBC unit vol while RBC units > 0, or negative fluids) show invalid state instead of normal.
+  setValues(rv, { onpump_rbc_units: 1, onpump_rbc_unit_vol: 0, onpump_reservoir_level: 1000 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'invalid');
+  assert(rv.elements.reservoir_waterfall.classList.contains('hidden'));
+  setValues(rv, { onpump_rbc_units: 0, onpump_rbc_unit_vol: 300, onpump_fluids: -100, onpump_reservoir_level: 1000 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'invalid');
 }
 
 function run() {
