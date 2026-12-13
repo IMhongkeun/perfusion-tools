@@ -411,8 +411,13 @@
       body > *:not(#cs-print) { display: none !important; }
       #cs-print { display: block !important; margin: 0; white-space: pre-wrap; font: 11pt/1.45 system-ui, sans-serif; color: #000; }
     }
-    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; }
-    @media (min-width: 640px) { .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
+    /* Phones: the body drawing is too small to tap, so sites are picked with the buttons only. */
+    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "sites" "blocks"; }
+    .cs-cann-layout .cs-cann-fig { display: none; }
+    @media (min-width: 640px) {
+      .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; align-items: start; }
+      .cs-cann-layout .cs-cann-fig { display: flex; }
+    }
     .cs-cann-fig { grid-area: fig; display: flex; flex-direction: column; gap: .4rem; }
     .cs-cann-sites { grid-area: sites; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .cs-cann-blocks { grid-area: blocks; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
