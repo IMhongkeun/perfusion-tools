@@ -159,6 +159,50 @@
       #target-hct-cards .onpump-result-summary__row { padding: 0.625rem 0; }
     }
 
+    /* Realistic Hard-Shell Venous Reservoir (HSVR) preview */
+    .hsvr-fluid-group {
+      transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
+    }
+    .hsvr-current-marker {
+      transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+    .hsvr-shell-outline {
+      stroke: #64748b;
+      transition: stroke 250ms ease;
+    }
+    .dark .hsvr-shell-outline {
+      stroke: #94a3b8;
+    }
+    .hsvr-svg[data-state="low"] .hsvr-shell-outline {
+      stroke: #d97706;
+    }
+    .hsvr-svg[data-state="depleted"] .hsvr-shell-outline,
+    .hsvr-svg[data-state="over_capacity"] .hsvr-shell-outline {
+      stroke: #dc2626;
+    }
+    .hsvr-tick-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9px;
+      font-weight: 600;
+      fill: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+    .dark .hsvr-tick-text {
+      fill: #cbd5e1;
+    }
+    .hsvr-tick-text--low {
+      fill: #b45309;
+      font-weight: 700;
+    }
+    .dark .hsvr-tick-text--low {
+      fill: #fbbf24;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hsvr-fluid-group, .hsvr-current-marker, .hsvr-shell-outline {
+        transition: none;
+      }
+    }
+
     /* Shared expanded lower-section pattern for methodology, FAQ, references, and related tools */
     .calculator-lower-section {
       border-radius: 1rem;
@@ -705,6 +749,202 @@
                   <div id="onpump_result_values" class="hidden mt-2 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
                     <p class="onpump-result-summary__secondary">Hct <span id="current_hct_result" class="font-semibold text-slate-100">—</span> → <span id="pred_hct_result" class="text-xl font-bold text-white">—</span> <span id="hct_change" class="ml-1 font-bold text-accent-300"></span></p>
                     <p class="onpump-result-summary__secondary">Volume <span id="current_volume_result" class="text-slate-100">—</span> → <span id="final_volume_result" class="font-semibold text-slate-100">—</span></p>
+                  </div>
+                </div>
+
+                <div id="reservoir-preview-card" class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900/30 p-4 space-y-3">
+                  <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Venous reservoir level preview</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400">Optional visual check of volume shift from planned fluid, RBC, and HF changes.</p>
+                    </div>
+                    <span id="reservoir_status_badge" class="hidden rounded-full px-2.5 py-0.5 text-[11px] font-semibold"></span>
+                  </div>
+                  <div class="grid sm:grid-cols-[200px_minmax(0,1fr)] gap-4 items-center">
+                    <div class="flex flex-col items-center">
+                      <svg id="hsvr-svg" class="hsvr-svg w-44 sm:w-48 h-auto select-none" data-state="empty" viewBox="0 0 240 320" role="img" aria-label="Venous reservoir level illustration">
+                        <defs>
+                          <clipPath id="hsvr-inner-clip">
+                            <path d="M 42 50 L 198 50 L 198 206 C 198 228 181 244 168 258 C 160 267 156 274 152 282 L 88 282 C 84 274 80 267 72 258 C 59 244 42 228 42 206 Z" />
+                          </clipPath>
+                          <linearGradient id="hsvr-poly-body" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.32" />
+                            <stop offset="16%" stop-color="#f8fafc" stop-opacity="0.45" />
+                            <stop offset="50%" stop-color="#ffffff" stop-opacity="0.08" />
+                            <stop offset="86%" stop-color="#e2e8f0" stop-opacity="0.22" />
+                            <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.34" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-cap-grad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#e2e8f0" />
+                            <stop offset="55%" stop-color="#cbd5e1" />
+                            <stop offset="100%" stop-color="#94a3b8" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-port-blue" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#1d4ed8" />
+                            <stop offset="45%" stop-color="#3b82f6" />
+                            <stop offset="100%" stop-color="#1e40af" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-glass-sheen" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.36" />
+                            <stop offset="10%" stop-color="#ffffff" stop-opacity="0.1" />
+                            <stop offset="22%" stop-color="#ffffff" stop-opacity="0" />
+                            <stop offset="88%" stop-color="#ffffff" stop-opacity="0" />
+                            <stop offset="96%" stop-color="#ffffff" stop-opacity="0.18" />
+                            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.3" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-filter-mesh" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.22" />
+                            <stop offset="50%" stop-color="#cbd5e1" stop-opacity="0.12" />
+                            <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.24" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-blood-grad" x1="0" y1="0" x2="0" y2="1">
+                            <stop id="hsvr-blood-stop-top" offset="0%" stop-color="#b4232d" />
+                            <stop id="hsvr-blood-stop-mid" offset="42%" stop-color="#8f1722" />
+                            <stop id="hsvr-blood-stop-bottom" offset="100%" stop-color="#5c0b14" />
+                          </linearGradient>
+                          <linearGradient id="hsvr-blood-side" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#000000" stop-opacity="0.22" />
+                            <stop offset="18%" stop-color="#ffffff" stop-opacity="0.12" />
+                            <stop offset="55%" stop-color="#ffffff" stop-opacity="0" />
+                            <stop offset="85%" stop-color="#000000" stop-opacity="0.08" />
+                            <stop offset="100%" stop-color="#000000" stop-opacity="0.26" />
+                          </linearGradient>
+                        </defs>
+
+                        <!-- Top ports: venous inlet (left), cardiotomy suction manifold (center), filtered vent (right) -->
+                        <g aria-hidden="true">
+                          <!-- Venous inlet barbed connector + blue collar -->
+                          <rect x="57" y="9" width="12" height="19" rx="2" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+                          <line x1="56" y1="14" x2="70" y2="14" stroke="#64748b" stroke-width="1" />
+                          <line x1="56" y1="19" x2="70" y2="19" stroke="#64748b" stroke-width="1" />
+                          <rect x="53" y="26" width="20" height="12" rx="2.5" fill="url(#hsvr-port-blue)" />
+                          <!-- Cardiotomy / suction ports -->
+                          <rect x="108" y="16" width="6" height="14" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
+                          <rect x="122" y="16" width="6" height="14" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
+                          <rect x="136" y="16" width="6" height="14" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
+                          <rect x="102" y="28" width="46" height="10" rx="2.5" fill="#94a3b8" />
+                          <!-- VAVD / filtered vent port cap -->
+                          <rect x="172" y="20" width="12" height="10" rx="2" fill="#f8fafc" stroke="#64748b" stroke-width="1" />
+                          <rect x="169" y="29" width="18" height="9" rx="2" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
+                        </g>
+
+                        <!-- Shell interior background -->
+                        <path d="M 42 50 L 198 50 L 198 206 C 198 228 181 244 168 258 C 160 267 156 274 152 282 L 88 282 C 84 274 80 267 72 258 C 59 244 42 228 42 206 Z" fill="url(#hsvr-poly-body)" />
+
+                        <!-- Internal hardware clipped inside reservoir: cardiotomy defoamer sock + venous drop tube + caution zone + fluid -->
+                        <g clip-path="url(#hsvr-inner-clip)">
+                          <!-- Venous inlet drop tube (left) -->
+                          <rect x="58" y="50" width="10" height="168" rx="4" fill="#94a3b8" fill-opacity="0.2" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="0.8" />
+                          <!-- Internal cardiotomy filter / defoamer sock (center-right) -->
+                          <rect x="102" y="50" width="76" height="138" rx="14" fill="url(#hsvr-filter-mesh)" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="0.9" />
+                          <g stroke="#94a3b8" stroke-opacity="0.2" stroke-width="0.8">
+                            <line x1="115" y1="54" x2="115" y2="182" />
+                            <line x1="128" y1="54" x2="128" y2="184" />
+                            <line x1="141" y1="54" x2="141" y2="184" />
+                            <line x1="154" y1="54" x2="154" y2="184" />
+                            <line x1="167" y1="54" x2="167" y2="182" />
+                          </g>
+
+                          <!-- Low-level caution zone (0–200 mL) -->
+                          <rect x="38" y="258" width="164" height="26" fill="#f59e0b" fill-opacity="0.2" />
+                          <line x1="42" y1="258" x2="198" y2="258" stroke="#d97706" stroke-width="1" stroke-dasharray="3 2.5" stroke-opacity="0.8" />
+
+                          <!-- Dynamic blood fluid (local y=0 is the blood surface) -->
+                          <g id="hsvr-fluid-group" class="hsvr-fluid-group" style="transform: translateY(282px); opacity: 0;">
+                            <rect x="36" y="0" width="168" height="260" fill="url(#hsvr-blood-grad)" />
+                            <rect x="36" y="0" width="168" height="260" fill="url(#hsvr-blood-side)" />
+                            <!-- 3D liquid meniscus surface -->
+                            <ellipse id="hsvr-meniscus" cx="120" cy="0" rx="80" ry="4.5" fill="#d14b56" fill-opacity="0.72" />
+                            <path d="M 42 0 Q 82 -2.5 120 0 T 198 0" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.2" />
+                          </g>
+
+                          <!-- Current level reference marker -->
+                          <g id="hsvr-current-marker" class="hsvr-current-marker" style="transform: translateY(282px); opacity: 0;">
+                            <line x1="42" y1="0" x2="198" y2="0" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="4 3" />
+                            <line x1="42" y1="1.2" x2="198" y2="1.2" stroke="#ffffff" stroke-opacity="0.65" stroke-width="0.9" stroke-dasharray="4 3" />
+                          </g>
+
+                          <!-- Front polycarbonate specular glass reflection -->
+                          <rect x="42" y="50" width="156" height="232" fill="url(#hsvr-glass-sheen)" pointer-events="none" />
+                        </g>
+
+                        <!-- Molded top lid flange -->
+                        <rect x="34" y="38" width="172" height="12" rx="5" fill="url(#hsvr-cap-grad)" stroke="#64748b" stroke-width="1.2" />
+                        <line x1="42" y1="41" x2="198" y2="41" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1" />
+
+                        <!-- Outer shell stroke -->
+                        <path class="hsvr-shell-outline" d="M 42 50 L 198 50 L 198 206 C 198 228 181 244 168 258 C 160 267 156 274 152 282 L 88 282 C 84 274 80 267 72 258 C 59 244 42 228 42 206 Z" fill="none" stroke-width="2" />
+
+                        <!-- Bottom outlet sump collar & 3/8" barbed pump connector -->
+                        <g aria-hidden="true">
+                          <path d="M 96 282 L 144 282 L 140 293 L 100 293 Z" fill="url(#hsvr-cap-grad)" stroke="#64748b" stroke-width="1.1" />
+                          <rect x="112" y="293" width="16" height="19" rx="2" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+                          <line x1="110" y1="299" x2="130" y2="299" stroke="#64748b" stroke-width="1" />
+                          <line x1="110" y1="305" x2="130" y2="305" stroke="#64748b" stroke-width="1" />
+                        </g>
+
+                        <!-- Front graduated scale (mL) -->
+                        <g aria-hidden="true">
+                          <g stroke="#64748b" stroke-width="1">
+                            <line x1="42" y1="50" x2="52" y2="50" />
+                            <line x1="42" y1="76" x2="50" y2="76" />
+                            <line x1="42" y1="102" x2="52" y2="102" />
+                            <line x1="42" y1="128" x2="50" y2="128" />
+                            <line x1="42" y1="154" x2="52" y2="154" />
+                            <line x1="42" y1="180" x2="50" y2="180" />
+                            <line x1="42" y1="206" x2="53" y2="206" />
+                            <line x1="50" y1="232" x2="60" y2="232" />
+                          </g>
+                          <line x1="72" y1="258" x2="82" y2="258" stroke="#d97706" stroke-width="1.4" />
+                          <text x="38" y="53" text-anchor="end" class="hsvr-tick-text">4000</text>
+                          <text x="38" y="105" text-anchor="end" class="hsvr-tick-text">3000</text>
+                          <text x="38" y="157" text-anchor="end" class="hsvr-tick-text">2000</text>
+                          <text x="38" y="209" text-anchor="end" class="hsvr-tick-text">1000</text>
+                          <text x="46" y="235" text-anchor="end" class="hsvr-tick-text">500</text>
+                          <text x="68" y="261" text-anchor="end" class="hsvr-tick-text hsvr-tick-text--low">200</text>
+                        </g>
+
+                        <!-- Center readout badge inside tank -->
+                        <g id="hsvr-readout-group">
+                          <rect id="hsvr-readout-bg" x="66" y="148" width="108" height="32" rx="8" fill="#0f172a" fill-opacity="0.72" />
+                          <text id="hsvr-readout-main" x="120" y="164" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" font-family="system-ui, sans-serif">Enter level</text>
+                          <text id="hsvr-readout-sub" x="120" y="176" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="600" font-family="system-ui, sans-serif">Optional preview</text>
+                        </g>
+                      </svg>
+                      <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center">Illustrative 4,000 mL scale · Low band ≤ 200 mL</p>
+                    </div>
+
+                    <div class="space-y-3 min-w-0">
+                      <div class="space-y-1">
+                        <label for="onpump_reservoir_level" class="text-xs font-semibold text-slate-600 dark:text-slate-300 tracking-wide">Current reservoir level (mL) <span class="font-normal text-slate-400">(optional)</span></label>
+                        <input id="onpump_reservoir_level" type="number" inputmode="numeric" step="50" min="0" placeholder="e.g., 1000" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
+                      </div>
+                      <p id="reservoir_alert_message" class="hidden rounded-lg px-3 py-2 text-xs font-semibold" aria-live="polite"></p>
+                      <div id="reservoir_waterfall" class="hidden rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span class="inline-flex items-center gap-1.5"><span id="reservoir_current_dot" class="inline-block h-2.5 w-2.5 rounded-full bg-red-700"></span>Current level</span>
+                          <span id="reservoir_current_val" class="font-mono font-semibold text-slate-800 dark:text-slate-100">—</span>
+                        </div>
+                        <div id="reservoir_row_fluid" class="hidden flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span>Fluid added</span>
+                          <span id="reservoir_fluid_val" class="font-mono font-medium text-sky-700 dark:text-sky-300"></span>
+                        </div>
+                        <div id="reservoir_row_rbc" class="hidden flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span id="reservoir_rbc_label">RBC addition</span>
+                          <span id="reservoir_rbc_val" class="font-mono font-medium"></span>
+                        </div>
+                        <div id="reservoir_row_uf" class="hidden flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span>Additional HF/UF</span>
+                          <span id="reservoir_uf_val" class="font-mono font-medium text-amber-700 dark:text-amber-300"></span>
+                        </div>
+                        <div class="pt-1.5 border-t border-slate-200 dark:border-primary-700 flex items-center justify-between gap-2">
+                          <span class="inline-flex items-center gap-1.5 font-semibold text-primary-900 dark:text-white"><span id="reservoir_predicted_dot" class="inline-block h-2.5 w-2.5 rounded-full bg-red-800"></span>Estimated level</span>
+                          <span class="font-mono font-bold text-primary-900 dark:text-white"><span id="reservoir_predicted_val">—</span> <span id="reservoir_delta_val" class="ml-1 text-[11px] font-semibold"></span></span>
+                        </div>
+                      </div>
+                      <p id="reservoir_spike_note" class="hidden text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite"></p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400">Visual reference only; follow your reservoir manufacturer’s minimum operating level and low-level alarm.</p>
+                    </div>
                   </div>
                 </div>
               </div>

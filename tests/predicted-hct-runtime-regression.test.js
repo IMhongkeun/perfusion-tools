@@ -38,6 +38,7 @@ function createElement(id, value = '') {
     innerHTML: '',
     textContent: '',
     dataset: {},
+    style: {},
     classList: createClassList(),
     setAttribute(name, value) { this[name] = String(value); },
     addEventListener() {},
@@ -49,7 +50,9 @@ const elementIds = [
   'hct_mode', 'hct-pre-mode', 'hct-onpump-mode', 'hct-left-label', 'hct-right-label', 'onpump-extra-results', 'hct-primary-results', 'hct-mode-help',
   'hct-pre-result-status', 'hct-onpump-result-status',
   'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct', 'rbc_replace_prime', 'hct-pre-prime-split',
-  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_use_pre_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note',
+  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_use_pre_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note', 'onpump_reservoir_level',
+  'hsvr-svg', 'hsvr-fluid-group', 'hsvr-current-marker', 'hsvr-blood-stop-top', 'hsvr-blood-stop-mid', 'hsvr-blood-stop-bottom', 'hsvr-meniscus', 'hsvr-readout-main', 'hsvr-readout-sub',
+  'reservoir_status_badge', 'reservoir_alert_message', 'reservoir_waterfall', 'reservoir_current_dot', 'reservoir_predicted_dot', 'reservoir_current_val', 'reservoir_row_fluid', 'reservoir_fluid_val', 'reservoir_row_rbc', 'reservoir_rbc_label', 'reservoir_rbc_val', 'reservoir_row_uf', 'reservoir_uf_val', 'reservoir_predicted_val', 'reservoir_delta_val', 'reservoir_spike_note',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
   'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
@@ -91,7 +94,7 @@ function loadRuntime() {
   // Include the later Z-score validator in the same global VM context. The previous
   // isolated Hct slice missed the browser override caused by its duplicate name.
   const zScoreValidator = sliceBetween('function validateZScorePositiveNumber', 'function cmToMm');
-  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
+  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, reservoirVolumeToY, hctToBloodPalette, computeReservoirLevelPreview, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
   return context.__exports;
 }
 
@@ -1016,6 +1019,57 @@ function runPrimeDeductionAndAutoHfTests() {
   synced.elements.wt_hct.value = '65';
   synced.syncPreBaselineToOnPump('wt_hct');
   assert.strictEqual(synced.elements.onpump_weight.value, '80');
+
+  // Reservoir level preview: calibrated SVG scale, Hct blood palette, normal/low/depleted/over-capacity states.
+  assert.strictEqual(runtime.reservoirVolumeToY(0), 282);
+  assert.strictEqual(runtime.reservoirVolumeToY(200), 258);
+  assert.strictEqual(runtime.reservoirVolumeToY(500), 232);
+  assert.strictEqual(runtime.reservoirVolumeToY(1000), 206);
+  assert.strictEqual(runtime.reservoirVolumeToY(4000), 50);
+  const lowHctColor = runtime.hctToBloodPalette(15);
+  const highHctColor = runtime.hctToBloodPalette(42);
+  assert.notStrictEqual(lowHctColor.mid, highHctColor.mid, 'Blood shade darkens with higher Hct');
+
+  const rv = loadRuntime();
+  setValues(rv, {
+    onpump_weight: 70, onpump_ebv_coef: 70, onpump_prime: 1200, onpump_net_io_change: 0,
+    current_hct: 25, onpump_fluids: 0, onpump_rbc_units: 1, onpump_rbc_unit_vol: 300, onpump_rbc_hct: 60, onpump_removed: 200, onpump_reservoir_level: ''
+  });
+  rv.elements.onpump_match_rbc_hf.checked = true;
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'empty', 'Blank reservoir level stays empty without affecting Hct.');
+  assert(rv.elements.reservoir_waterfall.classList.contains('hidden'));
+
+  // Normal level with volume-neutral RBC + 200 mL additional HF: 1000 -> 800 mL, temporary +300 mL spike note.
+  setValues(rv, { onpump_reservoir_level: 1000 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'normal');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '800 mL');
+  assert(!rv.elements.reservoir_spike_note.classList.contains('hidden'));
+  assert(rv.elements.reservoir_spike_note.textContent.includes('300 mL'));
+
+  // Unchecking RBC-matched HF adds +300 mL RBC - 200 mL UF = +100 mL (1000 -> 1100 mL).
+  rv.elements.onpump_match_rbc_hf.checked = false;
+  rv.updateHct();
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '1,100 mL');
+  assert(rv.elements.reservoir_spike_note.classList.contains('hidden'));
+
+  // Low-level caution zone (<= 200 mL), depleted (<= 0 mL), and over-capacity (> 4000 mL).
+  rv.elements.onpump_match_rbc_hf.checked = true;
+  setValues(rv, { onpump_rbc_units: 0, onpump_fluids: 0, onpump_removed: 100, onpump_reservoir_level: 250 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'low');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '150 mL');
+
+  setValues(rv, { onpump_removed: 400, onpump_reservoir_level: 250 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'depleted');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '0 mL');
+
+  setValues(rv, { onpump_removed: 0, onpump_fluids: 500, onpump_reservoir_level: 3800 });
+  rv.updateHct();
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,300 mL');
 }
 
 function run() {

@@ -3745,6 +3745,186 @@ function syncPreBaselineToOnPump(changedPreId = null) {
   fieldPairs.forEach(([preId, onPumpId]) => copyField(preId, onPumpId));
 }
 
+const RESERVOIR_MAX_SCALE_ML = 4000;
+const RESERVOIR_LOW_LEVEL_ML = 200;
+
+function reservoirVolumeToY(volumeMl) {
+  const v = Math.max(0, Math.min(RESERVOIR_MAX_SCALE_ML, Number(volumeMl) || 0));
+  if (v <= 200) return 282 - (v / 200) * 24;
+  if (v <= 500) return 258 - ((v - 200) / 300) * 26;
+  return 232 - ((v - 500) / 3500) * 182;
+}
+
+function hctToBloodPalette(hctPercent) {
+  const h = Number.isFinite(hctPercent) && hctPercent > 0 ? Math.max(12, Math.min(45, hctPercent)) : 28;
+  const t = (h - 12) / (45 - 12);
+  const lerp = (a, b) => Math.round(a + (b - a) * t);
+  const top = `rgb(${lerp(218, 118)}, ${lerp(68, 18)}, ${lerp(72, 28)})`;
+  const mid = `rgb(${lerp(186, 86)}, ${lerp(38, 11)}, ${lerp(46, 20)})`;
+  const bottom = `rgb(${lerp(132, 52)}, ${lerp(20, 6)}, ${lerp(28, 12)})`;
+  const meniscus = `rgb(${lerp(235, 148)}, ${lerp(96, 36)}, ${lerp(98, 46)})`;
+  return { top, mid, bottom, meniscus, dot: mid };
+}
+
+function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, totalRbcProductVolume = 0, autoHfRemoved = 0, additionalUfRemoved = 0, currentHct = null, predictedHct = null, maxCapacityMl = RESERVOIR_MAX_SCALE_ML, lowLevelMl = RESERVOIR_LOW_LEVEL_ML }) {
+  if (currentLevelMl === null || currentLevelMl === undefined) {
+    return { state: 'empty', currentLevelMl: null, predictedLevelMl: null, displayLevelMl: null, netDeltaMl: 0, rbcNetVolumeMl: 0, temporaryRbcSpikeMl: 0, message: '' };
+  }
+  if (!Number.isFinite(currentLevelMl) || currentLevelMl < 0) {
+    return { state: 'invalid', currentLevelMl, predictedLevelMl: null, displayLevelMl: null, netDeltaMl: 0, rbcNetVolumeMl: 0, temporaryRbcSpikeMl: 0, message: 'Enter a current reservoir level of 0 mL or greater.' };
+  }
+  const safeFluid = Number.isFinite(addedCrystalloid) && addedCrystalloid > 0 ? addedCrystalloid : 0;
+  const safeRbc = Number.isFinite(totalRbcProductVolume) && totalRbcProductVolume > 0 ? totalRbcProductVolume : 0;
+  const safeAutoHf = Number.isFinite(autoHfRemoved) && autoHfRemoved > 0 ? autoHfRemoved : 0;
+  const safeAdditionalUf = Number.isFinite(additionalUfRemoved) && additionalUfRemoved > 0 ? additionalUfRemoved : 0;
+  const rbcNetVolumeMl = safeRbc - safeAutoHf;
+  const netDeltaMl = safeFluid + rbcNetVolumeMl - safeAdditionalUf;
+  const predictedLevelMl = currentLevelMl + netDeltaMl;
+  const displayLevelMl = Math.max(0, predictedLevelMl);
+  let state = 'normal';
+  let message = '';
+  if (predictedLevelMl <= 0) {
+    state = 'depleted';
+    message = 'Insufficient reservoir volume — planned removal exceeds the current level.';
+  } else if (predictedLevelMl > maxCapacityMl) {
+    state = 'over_capacity';
+    message = `Estimated level (${Math.round(predictedLevelMl).toLocaleString()} mL) exceeds the ${maxCapacityMl.toLocaleString()} mL visual scale.`;
+  } else if (predictedLevelMl <= lowLevelMl) {
+    state = 'low';
+    message = `Low-level caution zone (≤ ${lowLevelMl} mL) — check your reservoir's minimum operating level.`;
+  }
+  return {
+    state,
+    currentLevelMl,
+    predictedLevelMl,
+    displayLevelMl,
+    netDeltaMl,
+    addedCrystalloid: safeFluid,
+    totalRbcProductVolume: safeRbc,
+    autoHfRemoved: safeAutoHf,
+    additionalUfRemoved: safeAdditionalUf,
+    rbcNetVolumeMl,
+    temporaryRbcSpikeMl: safeAutoHf > 0 ? safeRbc : 0,
+    currentPalette: hctToBloodPalette(currentHct),
+    predictedPalette: hctToBloodPalette(predictedHct ?? currentHct),
+    currentY: reservoirVolumeToY(currentLevelMl),
+    predictedY: reservoirVolumeToY(displayLevelMl),
+    message
+  };
+}
+
+function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, additionalUfRemoved, matchRbcWithHf }) {
+  const svg = el('hsvr-svg');
+  if (!svg) return;
+  const levelInput = el('onpump_reservoir_level');
+  const rawLevel = levelInput && levelInput.validity?.badInput ? NaN : readOptionalNumericInputValue('onpump_reservoir_level');
+  const safeRbcTotal = Number.isFinite(onPumpResult.totalRbcProductVolume) ? onPumpResult.totalRbcProductVolume : 0;
+  const safeAutoHf = Number.isFinite(onPumpResult.autoHfRemoved) ? onPumpResult.autoHfRemoved : (matchRbcWithHf ? safeRbcTotal : 0);
+  const preview = computeReservoirLevelPreview({
+    currentLevelMl: rawLevel,
+    addedCrystalloid,
+    totalRbcProductVolume: safeRbcTotal,
+    autoHfRemoved: safeAutoHf,
+    additionalUfRemoved,
+    currentHct,
+    predictedHct: onPumpResult.predictedHct
+  });
+
+  svg.setAttribute('data-state', preview.state);
+  const fluidGroup = el('hsvr-fluid-group');
+  const currentMarker = el('hsvr-current-marker');
+  const stopTop = el('hsvr-blood-stop-top');
+  const stopMid = el('hsvr-blood-stop-mid');
+  const stopBottom = el('hsvr-blood-stop-bottom');
+  const meniscus = el('hsvr-meniscus');
+  const readoutMain = el('hsvr-readout-main');
+  const readoutSub = el('hsvr-readout-sub');
+  const badge = el('reservoir_status_badge');
+  const alertEl = el('reservoir_alert_message');
+  const waterfall = el('reservoir_waterfall');
+  const spikeNote = el('reservoir_spike_note');
+
+  if (preview.state === 'empty' || preview.state === 'invalid') {
+    if (fluidGroup && fluidGroup.style) { fluidGroup.style.transform = 'translateY(282px)'; fluidGroup.style.opacity = '0'; }
+    if (currentMarker && currentMarker.style) { currentMarker.style.transform = 'translateY(282px)'; currentMarker.style.opacity = '0'; }
+    if (readoutMain) readoutMain.textContent = preview.state === 'invalid' ? 'Check level' : 'Enter level';
+    if (readoutSub) readoutSub.textContent = preview.state === 'invalid' ? 'Must be ≥ 0 mL' : 'Optional preview';
+    if (badge && badge.classList) badge.classList.add('hidden');
+    if (waterfall && waterfall.classList) waterfall.classList.add('hidden');
+    if (spikeNote && spikeNote.classList) spikeNote.classList.add('hidden');
+    if (alertEl) {
+      alertEl.textContent = preview.message;
+      if (alertEl.classList) alertEl.classList.toggle('hidden', !preview.message);
+      alertEl.className = `${preview.message ? '' : 'hidden '}rounded-lg px-3 py-2 text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-800`;
+    }
+    return;
+  }
+
+  if (stopTop) stopTop.setAttribute('stop-color', preview.predictedPalette.top);
+  if (stopMid) stopMid.setAttribute('stop-color', preview.predictedPalette.mid);
+  if (stopBottom) stopBottom.setAttribute('stop-color', preview.predictedPalette.bottom);
+  if (meniscus) meniscus.setAttribute('fill', preview.predictedPalette.meniscus);
+  if (fluidGroup && fluidGroup.style) {
+    fluidGroup.style.transform = `translateY(${preview.predictedY.toFixed(1)}px)`;
+    fluidGroup.style.opacity = preview.displayLevelMl > 0 ? '1' : '0';
+  }
+  if (currentMarker && currentMarker.style) {
+    currentMarker.style.transform = `translateY(${preview.currentY.toFixed(1)}px)`;
+    currentMarker.style.opacity = preview.currentLevelMl > 0 ? '1' : '0';
+  }
+  const signedDelta = `${preview.netDeltaMl > 0 ? '+' : preview.netDeltaMl < 0 ? '−' : '±'}${formatTargetVolume(Math.abs(preview.netDeltaMl))} mL`;
+  if (readoutMain) readoutMain.textContent = preview.state === 'depleted' ? '0 mL (low)' : `${formatTargetVolume(preview.displayLevelMl)} mL`;
+  if (readoutSub) readoutSub.textContent = `Now ${formatTargetVolume(preview.currentLevelMl)} · ${signedDelta}`;
+
+  if (badge) {
+    const badgeMap = {
+      normal: { text: 'Within scale', cls: 'rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
+      low: { text: 'Low-level zone', cls: 'rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
+      depleted: { text: 'Insufficient level', cls: 'rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200' },
+      over_capacity: { text: 'Over scale', cls: 'rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200' }
+    };
+    const meta = badgeMap[preview.state];
+    badge.textContent = meta.text;
+    badge.className = meta.cls;
+  }
+  if (alertEl) {
+    const isDanger = preview.state === 'depleted' || preview.state === 'over_capacity';
+    alertEl.textContent = preview.message;
+    alertEl.className = `${preview.message ? '' : 'hidden '}rounded-lg px-3 py-2 text-xs font-semibold ${isDanger ? 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-200 dark:border-red-800' : 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-800'}`;
+  }
+  if (waterfall && waterfall.classList) waterfall.classList.remove('hidden');
+  const curDot = el('reservoir_current_dot');
+  const predDot = el('reservoir_predicted_dot');
+  if (curDot && curDot.style) curDot.style.backgroundColor = preview.currentPalette.dot;
+  if (predDot && predDot.style) predDot.style.backgroundColor = preview.predictedPalette.dot;
+  setText('reservoir_current_val', `${formatTargetVolume(preview.currentLevelMl)} mL`);
+
+  const rowFluid = el('reservoir_row_fluid');
+  if (rowFluid && rowFluid.classList) rowFluid.classList.toggle('hidden', !(preview.addedCrystalloid > 0));
+  setText('reservoir_fluid_val', `+${formatTargetVolume(preview.addedCrystalloid)} mL`);
+
+  const rowRbc = el('reservoir_row_rbc');
+  if (rowRbc && rowRbc.classList) rowRbc.classList.toggle('hidden', !(preview.totalRbcProductVolume > 0));
+  setText('reservoir_rbc_label', preview.autoHfRemoved > 0 ? 'RBC (matched with HF)' : 'RBC addition');
+  setText('reservoir_rbc_val', preview.autoHfRemoved > 0
+    ? `±0 mL (+${formatTargetVolume(preview.totalRbcProductVolume)} / −${formatTargetVolume(preview.autoHfRemoved)})`
+    : `+${formatTargetVolume(preview.totalRbcProductVolume)} mL`);
+
+  const rowUf = el('reservoir_row_uf');
+  if (rowUf && rowUf.classList) rowUf.classList.toggle('hidden', !(preview.additionalUfRemoved > 0));
+  setText('reservoir_uf_val', `−${formatTargetVolume(preview.additionalUfRemoved)} mL`);
+
+  setText('reservoir_predicted_val', `${formatTargetVolume(preview.displayLevelMl)} mL`);
+  setText('reservoir_delta_val', `(${signedDelta})`);
+  if (spikeNote) {
+    const hasSpike = preview.temporaryRbcSpikeMl > 0;
+    spikeNote.textContent = hasSpike
+      ? `Note: if RBC (+${formatTargetVolume(preview.temporaryRbcSpikeMl)} mL) is added before matching HF removal, reservoir level rises temporarily.`
+      : '';
+    if (spikeNote.classList) spikeNote.classList.toggle('hidden', !hasSpike);
+  }
+}
+
 function updateHct() {
   updateHctRangeWarnings();
   const preModeEl = el('hct-pre-mode');
@@ -3868,6 +4048,12 @@ function updateHct() {
   setText('hct_change', r.hctChange === null ? '' : `(${r.hctChange >= 0 ? '+' : ''}${r.hctChange.toFixed(1)} pt)`);
   setText('current_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.currentTotalVolume)} mL`);
   setText('final_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.finalTotalVolume)} mL`);
+  updateReservoirPreview(r, {
+    currentHct: readHctNumericInputValue('current_hct'),
+    addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
+    additionalUfRemoved,
+    matchRbcWithHf
+  });
   updateTargetHctHelper(r);
 }
 
@@ -13108,7 +13294,7 @@ window.addEventListener('DOMContentLoaded', () => {
         updateHct();
       });
     }
-    ['hct_mode', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'target_hct'].forEach(id => {
+    ['hct_mode', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_reservoir_level', 'target_hct'].forEach(id => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
       if (x) x.addEventListener('change', updateHct);
