@@ -365,6 +365,7 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+assert(html.includes('@media (max-width: 768px) { .cs-field select { min-height: 44px; } }'), 'Selects match the 44 px inputs on phones');
 // Outputs stand out: result lines put the bold value first; prompts stay plain notes.
 assert(initSource.includes("showResult('cs-hct-result', ['Predicted on-CPB Hct ', { value: `${plan.hct.toFixed(1)}%` }]"), 'Predicted Hct is the bold result');
 for (const id of ['cs-patient-result', 'cs-flow-result', 'cs-whatif-result', 'cs-hep-result', 'cs-prot-result']) {

@@ -354,6 +354,8 @@
     .cs-field > input, .cs-field > select { margin-top: auto; }
     .dark .cs-field { color: #cbd5e1; }
     .cs-field input, .cs-field select { font: inherit; font-size: .85rem; color: #0f172a; padding: .35rem .55rem; min-height: 2.25rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; width: 100%; box-sizing: border-box; }
+    /* Phones: the site makes inputs 44 px tall for touch; selects match them. */
+    @media (max-width: 768px) { .cs-field select { min-height: 44px; } }
     .dark .cs-field input, .dark .cs-field select { color: #fff; background: #1e293b; border-color: #334155; }
     .cs-link { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; font-weight: 600; color: var(--pt-primary, #216e9d); text-decoration: underline; text-underline-offset: 2px; }
     .dark .cs-link { color: var(--pt-primary, #8bd7ef); }
