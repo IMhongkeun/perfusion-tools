@@ -10901,6 +10901,10 @@ function sanitizeCpbSetupCannulaState(raw) {
 
 // --- Steps 5–6: heparin and protamine ---
 const CPB_SETUP_HEPARIN_DOSES = [250, 300, 350, 400];
+// Pediatric starting dose. Pediatric CPB studies commonly give 400 U/kg (e.g. Guzzetta 2005, JECT 2014;46:224),
+// and the heparin dose response rises as weight falls (JECT 1994: mean 3.9 mg/kg at <= 5 kg vs 3.0 mg/kg
+// above 20 kg). It is a starting point only: confirm with ACT and heparin concentration.
+const CPB_SETUP_PEDIATRIC_HEPARIN_DOSE = 400;
 const CPB_SETUP_PROTAMINE_RATIOS = [0.6, 0.8, 0.9, 1.0];
 const CPB_SETUP_PROTAMINE_BASES = [
   { id: 'total', label: 'Total UFH', short: 'total UFH' },
@@ -11337,7 +11341,14 @@ function initCpbSetupPage() {
     });
   };
   const pressChips = (chips, isOn) => chips.forEach(({ value, node }) => node.setAttribute('aria-pressed', String(isOn(value))));
-  const doseChips = buildChips('cs-hep-dose-chips', CPB_SETUP_HEPARIN_DOSES.map(dose => ({ value: dose, label: String(dose) })), (dose) => setValue('cs-hep-dose', dose));
+  // The dose follows the patient type's default (adult: saved or 300 U/kg, child: 400 U/kg) until the user picks one.
+  const isPediatricType = (type) => ['child', 'infant', 'neonate'].includes(type);
+  const defaultHeparinDose = (type) => (isPediatricType(type) ? CPB_SETUP_PEDIATRIC_HEPARIN_DOSE : (saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG));
+  const restoredDose = String(el('cs-hep-dose')?.value ?? '').trim();
+  let hepDoseFollowsDefault = restoredDose === '' || Number(restoredDose) === defaultHeparinDose(el('cs-pttype')?.value);
+  const doseChips = buildChips('cs-hep-dose-chips', CPB_SETUP_HEPARIN_DOSES.map(dose => ({ value: dose, label: String(dose) })), (dose) => { hepDoseFollowsDefault = false; setValue('cs-hep-dose', dose); });
+  const doseInput = el('cs-hep-dose');
+  if (doseInput) doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });
   const strategyChips = buildChips('cs-hep-strategy-chips', [['auto', 'Auto'], ['tbw', 'TBW'], ['abw', 'ABW'], ['ibw', 'IBW']].map(([value, label]) => ({ value, label })), (value) => setValue('cs-hep-strategy', value));
   const basisChips = buildChips('cs-prot-basis-chips', CPB_SETUP_PROTAMINE_BASES.map(basis => ({ value: basis.id, label: basis.label })), (value) => setValue('cs-prot-basis', value));
   const ratioChips = buildChips('cs-prot-ratio-chips', CPB_SETUP_PROTAMINE_RATIOS.map(ratio => ({ value: ratio, label: ratio.toFixed(1) })), (ratio) => setValue('cs-prot-ratio', ratio));
@@ -11347,8 +11358,12 @@ function initCpbSetupPage() {
   if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { setValue('cs-hep-given', plannedBolus); render(); } });
 
   const renderHeparinProtamine = ({ patientType, heightCm, weightKg, bsaMethod }) => {
-    const pediatric = ['child', 'infant', 'neonate'].includes(patientType);
+    const pediatric = isPediatricType(patientType);
+    if (hepDoseFollowsDefault && numberValue('cs-hep-dose') !== defaultHeparinDose(patientType)) setValue('cs-hep-dose', defaultHeparinDose(patientType));
     const dose = numberValue('cs-hep-dose');
+    setText('cs-hep-dose-note', pediatric && hepDoseFollowsDefault
+      ? `Pediatric starting dose ${CPB_SETUP_PEDIATRIC_HEPARIN_DOSE} U/kg (common in pediatric CPB studies; smaller patients need more). Change it to your protocol.`
+      : '');
     // Children are dosed on total body weight: the adult IBW/ABW rules do not apply.
     const strategy = pediatric ? 'tbw' : (el('cs-hep-strategy')?.value || 'auto');
     const sex = patientType === 'adult_f' ? 'female' : (pediatric ? null : 'male');
@@ -11631,6 +11646,13 @@ function initCpbSetupPage() {
     setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)}` : '');
     renderCannulation(liveFlow);
     renderHeparinProtamine({ patientType, heightCm, weightKg, bsaMethod });
+    const miniParts = [];
+    if (plan.plannedFlow) miniParts.push(`Flow ${plan.plannedFlow.toFixed(2)}`);
+    if (plan.hct !== null && plan.hct !== undefined && Number.isFinite(plan.hct)) miniParts.push(`Hct ${plan.hct.toFixed(1)}%`);
+    if (liveResult) miniParts.push(`DO₂i ${Math.round(liveResult.do2i)}`);
+    const heparinText = String(el('cs-sum-heparin')?.textContent ?? '–');
+    if (heparinText !== '–') miniParts.push(`Hep ${heparinText} U`);
+    setText('cs-summary-mini', miniParts.length ? miniParts.join(' · ') : 'Tap to show');
     saveCase();
   };
 
@@ -11731,6 +11753,7 @@ function initCpbSetupPage() {
       setValue('cs-rbc-hct', rbc.hct);
       Object.assign(cannula, createCpbSetupCannulaState());
       ['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));
+      hepDoseFollowsDefault = true;
       cannUi.openLists = {};
       openStep('patient', true);
       render();
@@ -11793,6 +11816,25 @@ function initCpbSetupPage() {
       preparePrint();
       window.print();
     });
+  }
+
+  // Mobile: the summary panel starts folded to one line; desktop always shows it.
+  const summaryPanel = el('cs-summary');
+  const summaryToggle = el('cs-summary-toggle');
+  const desktopQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
+  const syncSummaryToggle = () => {
+    if (!summaryPanel || !summaryToggle) return;
+    const folded = summaryPanel.getAttribute('data-folded') === 'true';
+    summaryToggle.setAttribute('aria-expanded', String(Boolean(desktopQuery && desktopQuery.matches) || !folded));
+  };
+  if (summaryToggle && summaryPanel) {
+    summaryToggle.addEventListener('click', () => {
+      if (desktopQuery && desktopQuery.matches) return;
+      summaryPanel.setAttribute('data-folded', String(summaryPanel.getAttribute('data-folded') !== 'true'));
+      syncSummaryToggle();
+    });
+    if (desktopQuery && desktopQuery.addEventListener) desktopQuery.addEventListener('change', syncSummaryToggle);
+    syncSummaryToggle();
   }
 
   render();

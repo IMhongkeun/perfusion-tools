@@ -351,6 +351,12 @@ assert(!html.includes('Coming next'), 'All six steps are in place');
 // Copy summary / Print use the step summaries only (no analytics, no identifiers) and print just that text.
 assert(initSource.includes("navigator.clipboard.writeText(value)") && initSource.includes("setText('cs-print', summaryText());"));
 assert(initSource.includes("window.addEventListener('beforeprint', preparePrint)"), 'Browser printing (Ctrl/Cmd+P) also prints the current summary');
+// Pediatric heparin starts at 400 U/kg and follows the patient type until the user picks a dose.
+assert(mainJs.includes('const CPB_SETUP_PEDIATRIC_HEPARIN_DOSE = 400;'));
+assert(initSource.includes('if (hepDoseFollowsDefault && numberValue(\'cs-hep-dose\') !== defaultHeparinDose(patientType)) setValue(\'cs-hep-dose\', defaultHeparinDose(patientType));'));
+assert(initSource.includes("doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });"), 'A typed dose is kept');
+// Mobile summary starts folded; desktop always shows it.
+assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includes('@media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }'));
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
 // Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');

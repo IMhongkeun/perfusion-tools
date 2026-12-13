@@ -382,6 +382,15 @@
     .cs-note { font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
     .dark .cs-note { color: #94a3b8; }
     .cs-step-summary { text-wrap: pretty; }
+    /* Mobile: the summary starts folded to one line; tapping it opens the tiles. Desktop always shows them. */
+    .cs-summary-toggle { display: flex; width: 100%; align-items: center; gap: .5rem; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .cs-summary-mini { flex: 1; min-width: 0; font-size: .72rem; font-weight: 500; color: rgb(224 242 254 / 85%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cs-summary-chev { width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; margin-right: .2rem; }
+    .cs-summary-toggle[aria-expanded="true"] .cs-summary-chev { transform: rotate(-135deg); }
+    .cs-summary-toggle[aria-expanded="true"] .cs-summary-mini { display: none; }
+    .cs-summary-toggle:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; border-radius: .25rem; }
+    @media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }
+    @media (min-width: 1024px) { .cs-summary-toggle { cursor: default; } .cs-summary-mini, .cs-summary-chev { display: none; } }
     #cs-print { display: none; }
     /* Print shows only the summary text: the page script moves #cs-print to <body> before printing. */
     @media print {
@@ -572,8 +581,13 @@
         <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis, circuit prime heparin) are applied. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <aside id="cs-summary" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
-            <h2 class="text-sm font-semibold text-white">Summary</h2>
+          <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
+            <h2 class="text-sm font-semibold text-white">
+              <button type="button" id="cs-summary-toggle" class="cs-summary-toggle" aria-expanded="false" aria-controls="cs-summary-body">
+                <span>Summary</span><span id="cs-summary-mini" class="cs-summary-mini"></span><span class="cs-summary-chev" aria-hidden="true"></span>
+              </button>
+            </h2>
+            <div id="cs-summary-body" class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">BSA</div><div class="text-xl font-bold text-white"><span id="cs-sum-bsa">–</span> <span class="text-xs font-medium text-sky-100">m²</span></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-sky-100">%</span></div><div id="cs-sum-hb" class="text-[11px] text-sky-100/80"></div></div>
@@ -593,6 +607,7 @@
               <button type="button" id="cs-print-summary" class="rounded-lg border border-sky-200/60 px-3 py-2 text-sm font-medium text-white hover:bg-white/10">Print</button>
             </div>
             <p id="cs-copy-status" class="text-[11px] text-sky-100/80" aria-live="polite"></p>
+            </div>
           </aside>
 
           <div id="cs-steps" class="space-y-3">
@@ -800,6 +815,7 @@
                     <div id="cs-hep-dose-chips" class="cs-chip-row" data-role="ven"></div>
                     <label class="cs-field w-24"><span class="sr-only">Dose (U/kg)</span><input id="cs-hep-dose" type="number" inputmode="numeric" step="10" min="0" aria-label="Heparin dose (U/kg)" /></label>
                   </div>
+                  <p id="cs-hep-dose-note" class="cs-note"></p>
                 </div>
                 <div id="cs-hep-strategy-wrap" class="cs-site-group">
                   <div class="cs-site-group-head"><span class="cs-note">Dosing weight</span></div>
@@ -871,6 +887,7 @@
                 <li>Flow for a target DO₂i uses the GDP formula: flow = DO₂i × BSA ÷ (CaO₂ × 10), CaO₂ = 1.34 × Hb × SaO₂ + 0.0031 × PaO₂.</li>
                 <li>"During CPB" uses the Predicted Hematocrit on-pump formula; UF/HF removal is treated as RBC-free fluid.</li>
                 <li>Cannula ΔP is read from the manufacturer pressure–flow curves used on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page, at the live flow from step 3 (each venous cannula at its share of that flow). Values between digitized points are linear; nothing is extrapolated beyond a curve. Curves were measured with water or an unstated medium, not blood.</li>
+                <li>Pediatric heparin starts at 400 U/kg (total body weight). Pediatric CPB studies commonly use 400 U/kg (Guzzetta et al., Anesth Analg 2005; JECT 2014;46:224–8), and heparin dose response rises as weight falls (JECT 1994: mean 3.9 mg/kg at ≤ 5 kg vs 3.0 mg/kg above 20 kg). Even 400 U/kg may not fully suppress thrombin generation in neonates, so confirm with ACT and heparin concentration.</li>
                 <li>Heparin bolus = dosing weight × U/kg, using the Heparin Management page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio; the reference is the UFH actually given, not the plan.</li>
                 <li>Graft and connector sizes are shown only as Fr equivalents of their diameter (mm × 3); their resistance is not calculated.</li>
               </ul>
