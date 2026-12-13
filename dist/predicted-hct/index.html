@@ -885,21 +885,18 @@
 
                         <!-- Front graduated scale (mL) -->
                         <g aria-hidden="true">
-                          <g stroke="#64748b" stroke-width="1">
-                            <line x1="42" y1="50" x2="52" y2="50" />
-                            <line x1="42" y1="76" x2="50" y2="76" />
-                            <line x1="42" y1="102" x2="52" y2="102" />
-                            <line x1="42" y1="128" x2="50" y2="128" />
-                            <line x1="42" y1="154" x2="52" y2="154" />
-                            <line x1="42" y1="180" x2="50" y2="180" />
-                            <line x1="42" y1="206" x2="53" y2="206" />
-                            <line x1="50" y1="232" x2="60" y2="232" />
-                          </g>
+                            <g id="hsvr-upper-ticks">
+                              <line x1="42" y1="50" x2="52" y2="50" stroke="#64748b" stroke-width="1" /><text x="38" y="53" text-anchor="end" class="hsvr-tick-text">4500</text>
+                              <line x1="42" y1="72.8" x2="52" y2="72.8" stroke="#64748b" stroke-width="1" /><text x="38" y="75.8" text-anchor="end" class="hsvr-tick-text">4000</text>
+                              <line x1="42" y1="118.2" x2="52" y2="118.2" stroke="#64748b" stroke-width="1" /><text x="38" y="121.2" text-anchor="end" class="hsvr-tick-text">3000</text>
+                              <line x1="42" y1="163.8" x2="52" y2="163.8" stroke="#64748b" stroke-width="1" /><text x="38" y="166.8" text-anchor="end" class="hsvr-tick-text">2000</text>
+                              <line x1="42" y1="209.2" x2="52" y2="209.2" stroke="#64748b" stroke-width="1" /><text x="38" y="212.2" text-anchor="end" class="hsvr-tick-text">1000</text>
+                              <line x1="42" y1="95.5" x2="50" y2="95.5" stroke="#64748b" stroke-width="1" />
+                              <line x1="42" y1="141" x2="50" y2="141" stroke="#64748b" stroke-width="1" />
+                              <line x1="42" y1="186.5" x2="50" y2="186.5" stroke="#64748b" stroke-width="1" />
+                            </g>
+                          <line x1="50" y1="232" x2="60" y2="232" stroke="#64748b" stroke-width="1" />
                           <line x1="72" y1="258" x2="82" y2="258" stroke="#d97706" stroke-width="1.4" />
-                          <text x="38" y="53" text-anchor="end" class="hsvr-tick-text" id="hsvr-tick-max">4000</text>
-                          <text x="38" y="105" text-anchor="end" class="hsvr-tick-text" id="hsvr-tick-threeQuarter">3000</text>
-                          <text x="38" y="157" text-anchor="end" class="hsvr-tick-text" id="hsvr-tick-half">2000</text>
-                          <text x="38" y="209" text-anchor="end" class="hsvr-tick-text" id="hsvr-tick-quarter">1000</text>
                           <text x="46" y="235" text-anchor="end" class="hsvr-tick-text" id="hsvr-tick-funnel">500</text>
                           <text x="68" y="261" text-anchor="end" class="hsvr-tick-text hsvr-tick-text--low" id="hsvr-tick-low">200</text>
                         </g>
@@ -911,7 +908,7 @@
                           <text id="hsvr-readout-sub" x="120" y="176" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="600" font-family="system-ui, sans-serif">Optional preview</text>
                         </g>
                       </svg>
-                      <p id="hsvr-caption" class="text-[10px] text-slate-500 dark:text-slate-400 text-center">Illustrative 4,000 mL adult scale · Low band ≤ 200 mL</p>
+                      <p id="hsvr-caption" class="text-[10px] text-slate-500 dark:text-slate-400 text-center">Illustrative 4,500 mL adult scale · Low band ≤ 200 mL</p>
                     </div>
 
                     <div class="space-y-3 min-w-0">

@@ -56,7 +56,7 @@ const elementIds = [
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
   'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
-  'onpump_override_notice', 'hsvr-caption', 'hsvr-tick-max', 'hsvr-tick-threeQuarter', 'hsvr-tick-half', 'hsvr-tick-quarter', 'hsvr-tick-funnel', 'hsvr-tick-low',
+  'onpump_override_notice', 'hsvr-caption', 'hsvr-upper-ticks', 'hsvr-tick-funnel', 'hsvr-tick-low',
   'target_hct', 'target-hct-message', 'target-hct-cards', 'target-dilution-card', 'target_rbc_only', 'target_rbc_only_secondary', 'target_rbc_neutral', 'target_rbc_neutral_secondary', 'target_hfuf_only', 'target_hfuf_only_secondary'
 ];
 
@@ -1065,8 +1065,8 @@ function runPrimeDeductionAndAutoHfTests() {
 
   // Reservoir drawing follows weight: small scale up to 15 kg, adult scale above it or when blank.
   assert.strictEqual(runtime.getReservoirProfile(15).maxScaleMl, 1000);
-  assert.strictEqual(runtime.getReservoirProfile(15.1).maxScaleMl, 4000);
-  assert.strictEqual(runtime.getReservoirProfile(undefined).maxScaleMl, 4000);
+  assert.strictEqual(runtime.getReservoirProfile(15.1).maxScaleMl, 4500);
+  assert.strictEqual(runtime.getReservoirProfile(undefined).maxScaleMl, 4500);
   assert.strictEqual(runtime.reservoirVolumeToY(50, 1000), 258);
   assert.strictEqual(runtime.reservoirVolumeToY(125, 1000), 232);
   assert.strictEqual(runtime.reservoirVolumeToY(1000, 1000), 50);
@@ -1074,19 +1074,20 @@ function runPrimeDeductionAndAutoHfTests() {
   setValues(small, { onpump_weight: 3, onpump_reservoir_level: 100 });
   small.updateHct();
   assert.strictEqual(small.elements['hsvr-svg']['data-state'], 'normal', '100 mL is not a low level on the small reservoir.');
-  assert.strictEqual(small.elements['hsvr-tick-max'].innerHTML, '1000');
+  assert(small.elements['hsvr-upper-ticks'].innerHTML.includes('>1000</text>'));
+  assert(!small.elements['hsvr-upper-ticks'].innerHTML.includes('>4500</text>'));
   assert(small.elements['hsvr-caption'].innerHTML.includes('1,000 mL'));
   setValues(small, { onpump_weight: 70 });
   small.updateHct();
   assert.strictEqual(small.elements['hsvr-svg']['data-state'], 'low', '100 mL is a low level on the adult reservoir.');
-  assert.strictEqual(small.elements['hsvr-tick-max'].innerHTML, '4000');
+  assert(small.elements['hsvr-upper-ticks'].innerHTML.includes('>4500</text>'));
 
   // Reservoir level preview: calibrated SVG scale, Hct blood palette, normal/low/depleted/over-capacity states.
   assert.strictEqual(runtime.reservoirVolumeToY(0), 282);
   assert.strictEqual(runtime.reservoirVolumeToY(200), 258);
   assert.strictEqual(runtime.reservoirVolumeToY(500), 232);
-  assert.strictEqual(runtime.reservoirVolumeToY(1000), 206);
-  assert.strictEqual(runtime.reservoirVolumeToY(4000), 50);
+  assert.strictEqual(runtime.reservoirVolumeToY(1000), 209.25);
+  assert.strictEqual(runtime.reservoirVolumeToY(4500), 50);
   const lowHctColor = runtime.hctToBloodPalette(15);
   const highHctColor = runtime.hctToBloodPalette(42);
   assert.notStrictEqual(lowHctColor.mid, highHctColor.mid, 'Blood shade darkens with higher Hct');
@@ -1115,7 +1116,7 @@ function runPrimeDeductionAndAutoHfTests() {
   assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '1,100 mL');
   assert(rv.elements.reservoir_spike_note.classList.contains('hidden'));
 
-  // Low-level caution zone (<= 200 mL), depleted (<= 0 mL), and over-capacity (> 4000 mL).
+  // Low-level caution zone (<= 200 mL), depleted (<= 0 mL), and over-capacity (> 4500 mL).
   rv.elements.onpump_match_rbc_hf.checked = true;
   setValues(rv, { onpump_rbc_units: 0, onpump_fluids: 0, onpump_removed: 100, onpump_reservoir_level: 250 });
   rv.updateHct();
@@ -1127,24 +1128,24 @@ function runPrimeDeductionAndAutoHfTests() {
   assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'depleted');
   assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '0 mL');
 
-  setValues(rv, { onpump_removed: 0, onpump_fluids: 500, onpump_reservoir_level: 3800 });
+  setValues(rv, { onpump_removed: 0, onpump_fluids: 500, onpump_reservoir_level: 4300 });
   rv.updateHct();
   assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity');
-  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,300 mL');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,800 mL');
 
   // Unrelated blank Hct input must NOT drop valid RBC volume to 0 in the reservoir preview.
   rv.elements.onpump_match_rbc_hf.checked = false;
   setValues(rv, {
     current_hct: '', onpump_fluids: 0, onpump_removed: 0,
-    onpump_rbc_units: 1, onpump_rbc_unit_vol: 300, onpump_reservoir_level: 3800
+    onpump_rbc_units: 1, onpump_rbc_unit_vol: 300, onpump_reservoir_level: 4300
   });
   rv.updateHct();
-  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity', 'Blank current Hct still reflects +300 mL RBC -> 4,100 mL over_capacity.');
-  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,100 mL');
+  assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity', 'Blank current Hct still reflects +300 mL RBC -> 4,600 mL over_capacity.');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,600 mL');
   setValues(rv, { current_hct: 24 });
   rv.updateHct();
   assert.strictEqual(rv.elements['hsvr-svg']['data-state'], 'over_capacity');
-  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,100 mL');
+  assert.strictEqual(rv.elements.reservoir_predicted_val.innerHTML, '4,600 mL');
 
   // Invalid volume inputs (e.g., missing/non-positive RBC unit vol while RBC units > 0, or negative fluids) show invalid state instead of normal.
   setValues(rv, { onpump_rbc_units: 1, onpump_rbc_unit_vol: 0, onpump_reservoir_level: 1000 });

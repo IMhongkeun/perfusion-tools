@@ -3814,14 +3814,14 @@ function syncPreBaselineToOnPump(changedPreId = null) {
   copyEffectivePrime();
 }
 
-const RESERVOIR_MAX_SCALE_ML = 4000;
+const RESERVOIR_MAX_SCALE_ML = 4500;
 const RESERVOIR_LOW_LEVEL_ML = 200;
 // Illustrative drawing only. Scales follow common hardshell capacities (about 1,000 mL neonatal/infant,
-// 4,000 mL adult). Low bands sit at or above typical manufacturer minimums and are not safety limits.
+// 4,500 mL adult, e.g. Affinity Fusion). Low bands sit at or above typical manufacturer minimums and are not safety limits.
 const RESERVOIR_PEDIATRIC_MAX_WEIGHT_KG = 15;
 const RESERVOIR_PROFILES = {
-  adult: { name: 'adult', maxScaleMl: RESERVOIR_MAX_SCALE_ML, lowLevelMl: RESERVOIR_LOW_LEVEL_ML, inputStep: 50, placeholder: 'e.g., 1000' },
-  pediatric: { name: 'neonatal–pediatric', maxScaleMl: 1000, lowLevelMl: 50, inputStep: 10, placeholder: 'e.g., 200' }
+  adult: { name: 'adult', maxScaleMl: RESERVOIR_MAX_SCALE_ML, lowLevelMl: RESERVOIR_LOW_LEVEL_ML, funnelLevelMl: 500, majorTicksMl: [4500, 4000, 3000, 2000, 1000], minorTicksMl: [3500, 2500, 1500], inputStep: 50, placeholder: 'e.g., 1000' },
+  pediatric: { name: 'neonatal–pediatric', maxScaleMl: 1000, lowLevelMl: 50, funnelLevelMl: 125, majorTicksMl: [1000, 750, 500, 250], minorTicksMl: [875, 625, 375], inputStep: 10, placeholder: 'e.g., 200' }
 };
 
 // Missing or implausible weight keeps the adult drawing.
@@ -3831,10 +3831,22 @@ function getReservoirProfile(weightKg) {
     : RESERVOIR_PROFILES.adult;
 }
 
+// Ticks on the straight wall move with the scale; the funnel and low-level ticks keep fixed positions.
+function buildReservoirUpperTicks(profile) {
+  const y = (volumeMl) => Number(reservoirVolumeToY(volumeMl, profile.maxScaleMl).toFixed(1));
+  const line = (volumeMl, endX) => `<line x1="42" y1="${y(volumeMl)}" x2="${endX}" y2="${y(volumeMl)}" stroke="#64748b" stroke-width="1" />`;
+  const label = (volumeMl) => `<text x="38" y="${Number((y(volumeMl) + 3).toFixed(1))}" text-anchor="end" class="hsvr-tick-text">${volumeMl}</text>`;
+  return [
+    ...profile.majorTicksMl.map(volumeMl => line(volumeMl, 52) + label(volumeMl)),
+    ...profile.minorTicksMl.map(volumeMl => line(volumeMl, 50))
+  ].join('');
+}
+
 function applyReservoirProfile(profile) {
-  const { maxScaleMl, lowLevelMl } = profile;
-  const ticks = { max: 1, threeQuarter: 0.75, half: 0.5, quarter: 0.25, funnel: 0.125 };
-  Object.entries(ticks).forEach(([name, fraction]) => setText(`hsvr-tick-${name}`, String(maxScaleMl * fraction)));
+  const { maxScaleMl, lowLevelMl, funnelLevelMl } = profile;
+  const upperTicks = el('hsvr-upper-ticks');
+  if (upperTicks) upperTicks.innerHTML = buildReservoirUpperTicks(profile);
+  setText('hsvr-tick-funnel', String(funnelLevelMl));
   setText('hsvr-tick-low', String(lowLevelMl));
   const basis = profile === RESERVOIR_PROFILES.pediatric ? ` (weight ≤ ${RESERVOIR_PEDIATRIC_MAX_WEIGHT_KG} kg)` : '';
   setText('hsvr-caption', `Illustrative ${maxScaleMl.toLocaleString()} mL ${profile.name} scale${basis} · Low band ≤ ${lowLevelMl} mL`);
@@ -3845,13 +3857,15 @@ function applyReservoirProfile(profile) {
   }
 }
 
-// The drawing geometry is defined on the 4,000 mL scale; smaller reservoirs are scaled onto it.
+// Each scale maps its low, funnel and full volumes onto the same three heights of the drawing.
 function reservoirVolumeToY(volumeMl, maxScaleMl = RESERVOIR_MAX_SCALE_ML) {
-  const scaledVolumeMl = (Number(volumeMl) || 0) * (RESERVOIR_MAX_SCALE_ML / maxScaleMl);
-  const v = Math.max(0, Math.min(RESERVOIR_MAX_SCALE_ML, scaledVolumeMl));
-  if (v <= 200) return 282 - (v / 200) * 24;
-  if (v <= 500) return 258 - ((v - 200) / 300) * 26;
-  return 232 - ((v - 500) / 3500) * 182;
+  const { lowLevelMl, funnelLevelMl } = maxScaleMl === RESERVOIR_PROFILES.pediatric.maxScaleMl
+    ? RESERVOIR_PROFILES.pediatric
+    : RESERVOIR_PROFILES.adult;
+  const v = Math.max(0, Math.min(maxScaleMl, Number(volumeMl) || 0));
+  if (v <= lowLevelMl) return 282 - (v / lowLevelMl) * 24;
+  if (v <= funnelLevelMl) return 258 - ((v - lowLevelMl) / (funnelLevelMl - lowLevelMl)) * 26;
+  return 232 - ((v - funnelLevelMl) / (maxScaleMl - funnelLevelMl)) * 182;
 }
 
 function hctToBloodPalette(hctPercent) {
