@@ -3709,9 +3709,43 @@ function updateHctRangeWarnings() {
   showInputWarning('current_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('current_hct')));
 }
 
+function syncPreBaselineToOnPump(changedPreId = null) {
+  const fieldPairs = [
+    ['pttype', 'onpump_pttype'],
+    ['ebv_coef', 'onpump_ebv_coef'],
+    ['wt_hct', 'onpump_weight'],
+    ['prime', 'onpump_prime'],
+    ['rbc_unit_vol', 'onpump_rbc_unit_vol'],
+    ['rbc_hct', 'onpump_rbc_hct']
+  ];
+  const copyField = (preId, onPumpId, { onlyIfEmpty = false } = {}) => {
+    const preEl = el(preId);
+    const onPumpEl = el(onPumpId);
+    if (!preEl || !onPumpEl || onPumpEl.dataset?.manualOverride === 'true') return;
+    if (onlyIfEmpty && String(onPumpEl.value ?? '').trim() !== '') return;
+    onPumpEl.value = preEl.value;
+    if (preId === 'ebv_coef') {
+      if (preEl.dataset?.institutionDefault === 'true') onPumpEl.dataset.institutionDefault = 'true';
+      else delete onPumpEl.dataset.institutionDefault;
+    }
+  };
+  if (changedPreId) {
+    const pair = fieldPairs.find(([preId]) => preId === changedPreId);
+    if (pair) copyField(pair[0], pair[1]);
+    // Once the user starts entering Pre-CPB patient values, carry the default prime volume into On-pump too.
+    if (changedPreId === 'wt_hct' || changedPreId === 'pre_hct') {
+      copyField('pttype', 'onpump_pttype');
+      copyField('ebv_coef', 'onpump_ebv_coef', { onlyIfEmpty: true });
+      copyField('prime', 'onpump_prime', { onlyIfEmpty: true });
+      copyField('rbc_unit_vol', 'onpump_rbc_unit_vol', { onlyIfEmpty: true });
+      copyField('rbc_hct', 'onpump_rbc_hct', { onlyIfEmpty: true });
+    }
+    return;
+  }
+  fieldPairs.forEach(([preId, onPumpId]) => copyField(preId, onPumpId));
+}
+
 function updateHct() {
-  const mode = el('hct_mode')?.value || 'pre';
-  const isOnPumpMode = mode === 'onpump';
   updateHctRangeWarnings();
   const preModeEl = el('hct-pre-mode');
   const onPumpModeEl = el('hct-onpump-mode');
@@ -3719,79 +3753,17 @@ function updateHct() {
   const onPumpExtraResultsEl = el('onpump-extra-results');
   const primaryResultsEl = el('hct-primary-results');
   const rightLabelEl = el('hct-right-label');
-  if (preModeEl) preModeEl.classList.toggle('hidden', isOnPumpMode);
-  if (onPumpModeEl) onPumpModeEl.classList.toggle('hidden', !isOnPumpMode);
-  if (onPumpExtraResultsEl) onPumpExtraResultsEl.classList.toggle('hidden', !isOnPumpMode);
-  if (primaryResultsEl) primaryResultsEl.classList.toggle('hidden', isOnPumpMode);
+  // Unified single-screen layout: Pre-CPB and On-pump stay visible together.
+  if (preModeEl && preModeEl.classList) preModeEl.classList.remove('hidden');
+  if (onPumpModeEl && onPumpModeEl.classList) onPumpModeEl.classList.remove('hidden');
+  if (onPumpExtraResultsEl && onPumpExtraResultsEl.classList) onPumpExtraResultsEl.classList.remove('hidden');
+  if (primaryResultsEl && primaryResultsEl.classList) primaryResultsEl.classList.remove('hidden');
   const modeHelpEl = el('hct-mode-help');
-  if (modeHelpEl) {
-    modeHelpEl.textContent = isOnPumpMode
-      ? 'Estimate hematocrit change from fluid addition, RBC transfusion, and ultrafiltration.'
-      : 'Estimate dilutional hematocrit at CPB initiation.';
-  }
 
-  if (isOnPumpMode) {
-    const matchRbcWithHf = Boolean(el('onpump_match_rbc_hf')?.checked);
-    const additionalUfRemoved = readHctNumericInputValue('onpump_removed');
-    const r = computeOnPumpHctAdjustment({
-      patientType: el('onpump_pttype')?.value,
-      weightKg: readHctNumericInputValue('onpump_weight'),
-      ebvCoefValue: readOptionalNumericInputValue('onpump_ebv_coef'),
-      // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
-      primeVolume: readOptionalNumericInputValue('onpump_prime'),
-      currentHct: readHctNumericInputValue('current_hct'),
-      netIoChange: getOnPumpNetIoChange(),
-      addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
-      rbcUnits: readHctNumericInputValue('onpump_rbc_units'),
-      rbcUnitVol: readHctNumericInputValue('onpump_rbc_unit_vol'),
-      rbcUnitHct: readHctNumericInputValue('onpump_rbc_hct'),
-      ultrafiltrationRemoved: additionalUfRemoved,
-      matchRbcWithHf
-    });
-    if (leftLabelEl) leftLabelEl.textContent = 'Current Vol';
-    if (rightLabelEl) rightLabelEl.textContent = 'Final Vol';
-    const hasOnPumpValidation = !!r.validationMessage;
-    const hfTotalNoteEl = el('onpump_hf_total_note');
-    if (hfTotalNoteEl) {
-      const showHfNote = !hasOnPumpValidation && matchRbcWithHf && r.autoHfRemoved > 0;
-      hfTotalNoteEl.textContent = showHfNote
-        ? `Total HF/UF removed: ${formatTargetVolume(r.totalHfRemoved)} mL (${formatTargetVolume(r.autoHfRemoved)} mL RBC-matched${additionalUfRemoved > 0 ? ` + ${formatTargetVolume(additionalUfRemoved)} mL additional` : ''}).`
-        : '';
-      if (hfTotalNoteEl.classList) hfTotalNoteEl.classList.toggle('hidden', !showHfNote);
-    }
-    const resultStatus = getHctResultStatus(true, r.validationMessage);
-    const onPumpStatusEl = el('hct-onpump-result-status');
-    if (onPumpStatusEl) onPumpStatusEl.textContent = resultStatus.label;
-    setText('ebv', hasOnPumpValidation ? '—' : formatFiniteMl(r.currentTotalVolume));
-    setText('total_vol', hasOnPumpValidation ? '—' : formatFiniteMl(r.finalTotalVolume));
-    setText('pred_hct', hasOnPumpValidation ? '—' : formatFiniteHct(r.predictedHct));
-    setText('current_rbc_vol', Number.isFinite(r.currentRbcVolume) ? `${r.currentRbcVolume.toFixed(0)} mL` : '—');
-    setText('added_rbc_vol', Number.isFinite(r.addedRbcVolume) ? `${r.addedRbcVolume.toFixed(0)} mL` : '—');
-    setText('onpump_ebv', Number.isFinite(r.ebv) ? `${r.ebv.toFixed(0)} mL` : '—');
-    setText('onpump_estimated_volume', Number.isFinite(r.currentTotalVolume) ? `${r.currentTotalVolume.toFixed(0)} mL` : '—');
-    setText('onpump_ebv_auto', Number.isFinite(r.ebv) ? `${r.ebv.toFixed(0)} mL` : '—');
-    setText('onpump_base_cpb_volume', Number.isFinite(r.baseCpbVolume) ? `${r.baseCpbVolume.toFixed(0)} mL` : '—');
-    setText('onpump_estimated_auto', Number.isFinite(r.currentTotalVolume) ? `${r.currentTotalVolume.toFixed(0)} mL` : '—');
-    setText('onpump_current_rbc_summary', Number.isFinite(r.currentRbcVolume) ? `${r.currentRbcVolume.toFixed(0)} mL` : '—');
-    const resultMessageEl = el('onpump_result_message');
-    const resultValuesEl = el('onpump_result_values');
-    if (resultMessageEl) {
-      resultMessageEl.textContent = resultStatus.message;
-      resultMessageEl.classList.toggle('hidden', !r.validationMessage);
-    }
-    if (resultValuesEl) resultValuesEl.classList.toggle('hidden', !!r.validationMessage);
-    setText('current_hct_result', r.validationMessage ? '—' : formatFiniteHct(readHctNumericInputValue('current_hct')));
-    setText('pred_hct_result', r.predictedHct === null ? '—' : formatFiniteHct(r.predictedHct));
-    setText('hct_change', r.hctChange === null ? '' : `(${r.hctChange >= 0 ? '+' : ''}${r.hctChange.toFixed(1)} pt)`);
-    setText('current_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.currentTotalVolume)} mL`);
-    setText('final_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.finalTotalVolume)} mL`);
-    updateTargetHctHelper(r);
-    return;
-  }
-
-  const pttype = el('pttype').value;
+  // 1) Pre-CPB calculation and outputs
+  const pttype = el('pttype')?.value;
   const replaceCrystalloidInPrime = Boolean(el('rbc_replace_prime')?.checked);
-  const payload = {
+  const prePayload = {
     pttype,
     weight: readHctNumericInputValue('wt_hct'),
     pre: readHctNumericInputValue('pre_hct'),
@@ -3805,35 +3777,98 @@ function updateHct() {
     ebvCoefValue: readOptionalNumericInputValue('ebv_coef'),
     replaceCrystalloidInPrime
   };
-  const r = computePredictedHct(payload);
-  const resultStatus = getHctResultStatus(false, r.validationMessage);
+  const preResult = computePredictedHct(prePayload);
+  const preStatus = getHctResultStatus(false, preResult.validationMessage);
   const preStatusEl = el('hct-pre-result-status');
-  if (preStatusEl) preStatusEl.textContent = resultStatus.label;
+  if (preStatusEl) preStatusEl.textContent = preStatus.label;
   if (leftLabelEl) leftLabelEl.textContent = 'EBV';
   if (rightLabelEl) rightLabelEl.textContent = 'Total Vol';
   const primeSplitEl = el('hct-pre-prime-split');
-  if (r.validationMessage) {
+  if (preResult.validationMessage) {
     if (primeSplitEl) {
       primeSplitEl.textContent = '';
       if (primeSplitEl.classList) primeSplitEl.classList.add('hidden');
     }
-    clearPredictedHctPrimaryOutputs(resultStatus.message);
-    if (modeHelpEl) modeHelpEl.textContent = resultStatus.message;
-    return;
+    clearPredictedHctPrimaryOutputs(preStatus.message);
+    if (modeHelpEl) modeHelpEl.textContent = preStatus.message;
+  } else {
+    if (primeSplitEl) {
+      const showPrimeSplit = replaceCrystalloidInPrime && preResult.transfusedRbcVolumeMl > 0;
+      primeSplitEl.textContent = showPrimeSplit
+        ? (preResult.rbcExceedsPrime
+          ? `RBC prime (${formatTargetVolume(preResult.transfusedRbcVolumeMl)} mL) exceeds entered prime (${formatTargetVolume(prePayload.prime)} mL); crystalloid prime reduced to 0 mL (${formatTargetVolume(preResult.effectivePrimeVolumeMl)} mL total prime).`
+          : `Prime split: ${formatTargetVolume(preResult.effectiveCrystalloidPrimeMl)} mL crystalloid + ${formatTargetVolume(preResult.transfusedRbcVolumeMl)} mL RBC = ${formatTargetVolume(preResult.effectivePrimeVolumeMl)} mL total prime.`)
+        : '';
+      if (primeSplitEl.classList) primeSplitEl.classList.toggle('hidden', !showPrimeSplit);
+    }
+    if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';
+    setText('ebv', formatFiniteMl(preResult.ebv));
+    setText('total_vol', formatFiniteMl(preResult.totalVol));
+    setText('pred_hct', formatFiniteHct(preResult.hct));
   }
-  if (primeSplitEl) {
-    const showPrimeSplit = replaceCrystalloidInPrime && r.transfusedRbcVolumeMl > 0;
-    primeSplitEl.textContent = showPrimeSplit
-      ? (r.rbcExceedsPrime
-        ? `RBC prime (${formatTargetVolume(r.transfusedRbcVolumeMl)} mL) exceeds entered prime (${formatTargetVolume(payload.prime)} mL); crystalloid prime reduced to 0 mL (${formatTargetVolume(r.effectivePrimeVolumeMl)} mL total prime).`
-        : `Prime split: ${formatTargetVolume(r.effectiveCrystalloidPrimeMl)} mL crystalloid + ${formatTargetVolume(r.transfusedRbcVolumeMl)} mL RBC = ${formatTargetVolume(r.effectivePrimeVolumeMl)} mL total prime.`)
+
+  // Offer the calculated Pre-CPB Hct directly as a 1-tap starting value for On-pump.
+  const hasPreHct = !preResult.validationMessage && Number.isFinite(preResult.hct);
+  const currentHctInput = el('current_hct');
+  if (currentHctInput) currentHctInput.placeholder = hasPreHct ? preResult.hct.toFixed(1) : '24';
+  const usePreHctBtn = el('onpump_use_pre_hct');
+  if (usePreHctBtn) {
+    usePreHctBtn.textContent = hasPreHct ? `Use Pre-CPB (${preResult.hct.toFixed(1)}%)` : 'Use Pre-CPB Hct';
+    usePreHctBtn.dataset.preHct = hasPreHct ? preResult.hct.toFixed(1) : '';
+    if (usePreHctBtn.classList) usePreHctBtn.classList.toggle('hidden', !hasPreHct);
+  }
+
+  // 2) On-pump calculation and outputs
+  const matchRbcWithHf = Boolean(el('onpump_match_rbc_hf')?.checked);
+  const additionalUfRemoved = readHctNumericInputValue('onpump_removed');
+  const r = computeOnPumpHctAdjustment({
+    patientType: el('onpump_pttype')?.value,
+    weightKg: readHctNumericInputValue('onpump_weight'),
+    ebvCoefValue: readOptionalNumericInputValue('onpump_ebv_coef'),
+    // Blank prime stays undefined so it is reported as a required field instead of being calculated as 0 mL.
+    primeVolume: readOptionalNumericInputValue('onpump_prime'),
+    currentHct: readHctNumericInputValue('current_hct'),
+    netIoChange: getOnPumpNetIoChange(),
+    addedCrystalloid: readHctNumericInputValue('onpump_fluids'),
+    rbcUnits: readHctNumericInputValue('onpump_rbc_units'),
+    rbcUnitVol: readHctNumericInputValue('onpump_rbc_unit_vol'),
+    rbcUnitHct: readHctNumericInputValue('onpump_rbc_hct'),
+    ultrafiltrationRemoved: additionalUfRemoved,
+    matchRbcWithHf
+  });
+  const hasOnPumpValidation = !!r.validationMessage;
+  const hfTotalNoteEl = el('onpump_hf_total_note');
+  if (hfTotalNoteEl) {
+    const showHfNote = !hasOnPumpValidation && matchRbcWithHf && r.autoHfRemoved > 0;
+    hfTotalNoteEl.textContent = showHfNote
+      ? `Total HF/UF removed: ${formatTargetVolume(r.totalHfRemoved)} mL (${formatTargetVolume(r.autoHfRemoved)} mL RBC-matched${additionalUfRemoved > 0 ? ` + ${formatTargetVolume(additionalUfRemoved)} mL additional` : ''}).`
       : '';
-    if (primeSplitEl.classList) primeSplitEl.classList.toggle('hidden', !showPrimeSplit);
+    if (hfTotalNoteEl.classList) hfTotalNoteEl.classList.toggle('hidden', !showHfNote);
   }
-  if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';
-  setText('ebv', formatFiniteMl(r.ebv));
-  setText('total_vol', formatFiniteMl(r.totalVol));
-  setText('pred_hct', formatFiniteHct(r.hct));
+  const onPumpStatus = getHctResultStatus(true, r.validationMessage);
+  const onPumpStatusEl = el('hct-onpump-result-status');
+  if (onPumpStatusEl) onPumpStatusEl.textContent = onPumpStatus.label;
+  setText('current_rbc_vol', Number.isFinite(r.currentRbcVolume) ? `${r.currentRbcVolume.toFixed(0)} mL` : '—');
+  setText('added_rbc_vol', Number.isFinite(r.addedRbcVolume) ? `${r.addedRbcVolume.toFixed(0)} mL` : '—');
+  setText('onpump_ebv', Number.isFinite(r.ebv) ? `${r.ebv.toFixed(0)} mL` : '—');
+  setText('onpump_estimated_volume', Number.isFinite(r.currentTotalVolume) ? `${r.currentTotalVolume.toFixed(0)} mL` : '—');
+  setText('onpump_ebv_auto', Number.isFinite(r.ebv) ? `${r.ebv.toFixed(0)} mL` : '—');
+  setText('onpump_base_cpb_volume', Number.isFinite(r.baseCpbVolume) ? `${r.baseCpbVolume.toFixed(0)} mL` : '—');
+  setText('onpump_estimated_auto', Number.isFinite(r.currentTotalVolume) ? `${r.currentTotalVolume.toFixed(0)} mL` : '—');
+  setText('onpump_current_rbc_summary', Number.isFinite(r.currentRbcVolume) ? `${r.currentRbcVolume.toFixed(0)} mL` : '—');
+  const resultMessageEl = el('onpump_result_message');
+  const resultValuesEl = el('onpump_result_values');
+  if (resultMessageEl) {
+    resultMessageEl.textContent = onPumpStatus.message;
+    resultMessageEl.classList.toggle('hidden', !r.validationMessage);
+  }
+  if (resultValuesEl) resultValuesEl.classList.toggle('hidden', !!r.validationMessage);
+  setText('current_hct_result', r.validationMessage ? '—' : formatFiniteHct(readHctNumericInputValue('current_hct')));
+  setText('pred_hct_result', r.predictedHct === null ? '—' : formatFiniteHct(r.predictedHct));
+  setText('hct_change', r.hctChange === null ? '' : `(${r.hctChange >= 0 ? '+' : ''}${r.hctChange.toFixed(1)} pt)`);
+  setText('current_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.currentTotalVolume)} mL`);
+  setText('final_volume_result', r.validationMessage ? '—' : `${formatTargetVolume(r.finalTotalVolume)} mL`);
+  updateTargetHctHelper(r);
 }
 
 function formatTargetVolume(value) {
@@ -3953,7 +3988,7 @@ function updateTargetHctHelper(onPumpResult) {
   });
 }
 
-function setHctMode(mode) {
+function setHctMode(mode, { scroll = false } = {}) {
   const modeInput = el('hct_mode');
   if (!modeInput) return;
   const nextMode = mode === 'onpump' ? 'onpump' : 'pre';
@@ -3986,6 +4021,14 @@ function setHctMode(mode) {
     onPumpBtn.classList.toggle('border', isPre);
   }
   updateHct();
+  if (scroll) {
+    const targetSection = el(isPre ? 'hct-pre-mode' : 'hct-onpump-mode');
+    if (targetSection && typeof targetSection.scrollIntoView === 'function') {
+      const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      targetSection.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+    }
+  }
 }
 
 function applyDefaultEbvCoef(pttype) {
@@ -11166,6 +11209,8 @@ function initCpbSetupPage() {
   const storedCase = readCpbSetupCase();
   if (storedCase) {
     Object.entries(storedCase.fields).forEach(([id, value]) => setValue(id, value));
+    // Older saved cases had no auto-HF toggle, so preserve non-auto-HF behavior unless explicitly stored.
+    if (storedCase.fields['cs-whatif-match-rbc-hf'] === undefined) setValue('cs-whatif-match-rbc-hf', false);
     Object.entries(storedCase.live).forEach(([key, value]) => { if (value !== null) live[key] = value; });
     if (storedCase.rbc) {
       rbc.volume = storedCase.rbc.volume;
@@ -13085,16 +13130,51 @@ window.addEventListener('DOMContentLoaded', () => {
     if (netIoSignToggle) netIoSignToggle.addEventListener('click', toggleOnPumpNetIoSign);
     const modeButtons = Array.from(document.querySelectorAll('[data-hct-mode]'));
     modeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => setHctMode(btn.dataset.hctMode));
+      btn.addEventListener('click', () => setHctMode(btn.dataset.hctMode, { scroll: true }));
       btn.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         const idx = modeButtons.indexOf(btn);
         const nextIdx = e.key === 'ArrowRight' ? (idx + 1) % modeButtons.length : (idx - 1 + modeButtons.length) % modeButtons.length;
         modeButtons[nextIdx].focus();
-        setHctMode(modeButtons[nextIdx].dataset.hctMode);
+        setHctMode(modeButtons[nextIdx].dataset.hctMode, { scroll: true });
       });
     });
+    const preSection = el('hct-pre-mode');
+    if (preSection) {
+      const handlePreBaselineSync = (event) => {
+        const targetId = event.target?.id;
+        if (targetId) syncPreBaselineToOnPump(targetId);
+        const modeInput = el('hct_mode');
+        if (modeInput && modeInput.value !== 'pre') setHctMode('pre');
+        else updateHct();
+      };
+      preSection.addEventListener('input', handlePreBaselineSync);
+      preSection.addEventListener('change', handlePreBaselineSync);
+    }
+    const onPumpSection = el('hct-onpump-mode');
+    if (onPumpSection) {
+      const onPumpOverrideIds = new Set(['onpump_pttype', 'onpump_ebv_coef', 'onpump_weight', 'onpump_prime', 'onpump_rbc_unit_vol', 'onpump_rbc_hct']);
+      const handleOnPumpInteraction = (event) => {
+        const target = event.target;
+        if (target && onPumpOverrideIds.has(target.id)) target.dataset.manualOverride = 'true';
+        const modeInput = el('hct_mode');
+        if (modeInput && modeInput.value !== 'onpump') setHctMode('onpump');
+      };
+      onPumpSection.addEventListener('input', handleOnPumpInteraction);
+      onPumpSection.addEventListener('change', handleOnPumpInteraction);
+    }
+    const usePreHctBtn = el('onpump_use_pre_hct');
+    if (usePreHctBtn) {
+      usePreHctBtn.addEventListener('click', () => {
+        const preValue = usePreHctBtn.dataset.preHct;
+        const currentInput = el('current_hct');
+        if (!preValue || !currentInput) return;
+        syncPreBaselineToOnPump();
+        currentInput.value = preValue;
+        setHctMode('onpump');
+      });
+    }
     applyHctInstitutionDefaults();
     renderInstitutionDefaultsBar(getHctInstitutionDefaultsConfig());
     setHctMode(el('hct_mode')?.value || 'pre');
@@ -13102,6 +13182,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (pttypeSelect) {
       pttypeSelect.addEventListener('change', () => {
         syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
+        syncPreBaselineToOnPump('pttype');
+        syncPreBaselineToOnPump('ebv_coef');
         updateHct();
       });
     }

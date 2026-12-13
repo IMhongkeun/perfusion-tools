@@ -95,6 +95,7 @@ assert(/resetLive\(\);\n\s*setValue\('cs-sao2', CPB_SETUP_SITE_DEFAULTS\.sao2\);
 assert(initSource.includes('? Math.max(primeVolumeMl, primeRbcUnits * (rbc.volume || 0))\n        : primeVolumeMl + primeRbcUnits * (rbc.volume || 0)'), 'On-pump baseline reflects additive or crystalloid-replaced RBC prime volume');
 assert(/id="cs-prime-replace-crystalloid" type="checkbox"/.test(html) && !/id="cs-prime-replace-crystalloid"[^>]*\bchecked\b/.test(html), 'CPB Setup crystalloid prime deduction starts unchecked');
 assert(/id="cs-whatif-match-rbc-hf" type="checkbox" checked/.test(html), 'CPB Setup during-CPB RBC-matched HF starts checked');
+assert(initSource.includes("if (storedCase.fields['cs-whatif-match-rbc-hf'] === undefined) setValue('cs-whatif-match-rbc-hf', false);"), 'Older saved CPB Setup cases without the auto-HF field preserve non-auto-HF behavior');
 
 // Privacy: storage goes only through the helpers below and saveInstitutionDefaults (RBC unit).
 assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');

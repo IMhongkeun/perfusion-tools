@@ -49,7 +49,7 @@ const elementIds = [
   'hct_mode', 'hct-pre-mode', 'hct-onpump-mode', 'hct-left-label', 'hct-right-label', 'onpump-extra-results', 'hct-primary-results', 'hct-mode-help',
   'hct-pre-result-status', 'hct-onpump-result-status',
   'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct', 'rbc_replace_prime', 'hct-pre-prime-split',
-  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note',
+  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_use_pre_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
   'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
@@ -91,7 +91,7 @@ function loadRuntime() {
   // Include the later Z-score validator in the same global VM context. The previous
   // isolated Hct slice missed the browser override caused by its duplicate name.
   const zScoreValidator = sliceBetween('function validateZScorePositiveNumber', 'function cmToMm');
-  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
+  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
   return context.__exports;
 }
 
@@ -614,10 +614,9 @@ function runStateTransitionTests(exports) {
   assert(exports.elements.target_hfuf_only.innerHTML.replace(/<[^>]*>/g, '').includes('Remove HF/UF 929 mL'));
   setValues(exports, { onpump_ebv_coef: 0 });
   exports.updateHct();
-  assert.strictEqual(exports.elements.ebv.innerHTML, '—');
-  assert.strictEqual(exports.elements.total_vol.innerHTML, '—');
-  assert.strictEqual(exports.elements.pred_hct.innerHTML, '—');
   assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '—');
+  assert.strictEqual(exports.elements.current_volume_result.innerHTML, '—');
+  assert.strictEqual(exports.elements.final_volume_result.innerHTML, '—');
   assert(exports.elements.onpump_result_message.textContent.includes('EBV coefficient'));
   assertTargetScenariosCleared(exports, 'EBV coefficient', ['1,300', '929', 'Add RBC', 'Remove HF/UF']);
   assertNoInvalidTokens(exports);
@@ -627,7 +626,7 @@ function runStateTransitionTests(exports) {
   assert(exports.elements.target_rbc_only.innerHTML.replace(/<[^>]*>/g, '').includes('Add RBC 1,300 mL'));
   setValues(exports, { onpump_ebv_coef: -1 });
   exports.updateHct();
-  assert.strictEqual(exports.elements.pred_hct.innerHTML, '—');
+  assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '—');
   assertTargetScenariosCleared(exports, 'EBV coefficient', ['1,300', '929', 'Add RBC', 'Remove HF/UF']);
   setValues(exports, { onpump_ebv_coef: 70 });
   exports.updateHct();
@@ -651,9 +650,8 @@ function runStateTransitionTests(exports) {
   assert(exports.elements.target_rbc_only.innerHTML.replace(/<[^>]*>/g, '').includes('Add RBC 1,300 mL'));
   setValues(exports, { onpump_removed: 6500 });
   exports.updateHct();
-  assert.strictEqual(exports.elements.pred_hct.innerHTML, '—');
-  assert.strictEqual(exports.elements.total_vol.innerHTML, '—');
   assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '—');
+  assert.strictEqual(exports.elements.final_volume_result.innerHTML, '—');
   assert(exports.elements.onpump_result_message.textContent.includes('Final volume'));
   assertTargetScenariosCleared(exports, 'final volume', ['1,300', '929', 'Add RBC', 'Remove HF/UF']);
   assertNoInvalidTokens(exports);
@@ -665,7 +663,7 @@ function runStateTransitionTests(exports) {
 
   setValues(exports, { current_hct: 101 });
   exports.updateHct();
-  assert.strictEqual(exports.elements.pred_hct.innerHTML, '—');
+  assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '—');
   assert(exports.elements.onpump_result_message.textContent.includes('Current Hct'));
   setValues(exports, { current_hct: 30 });
   exports.updateHct();
@@ -673,7 +671,7 @@ function runStateTransitionTests(exports) {
 
   setValues(exports, { onpump_rbc_hct: 0 });
   exports.updateHct();
-  assert.strictEqual(exports.elements.pred_hct.innerHTML, '—');
+  assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '—');
   assert(exports.elements.onpump_result_message.textContent.includes('RBC product Hct'));
   setValues(exports, { onpump_rbc_hct: 60 });
   exports.updateHct();
@@ -872,7 +870,11 @@ function runResultStateDisplayTests() {
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Input required');
   assert(elements.onpump_result_message.textContent.includes('Enter required fields: Weight, Current Hct, Initial prime volume.'));
   assert(elements.onpump_result_values.classList.contains('hidden'));
-  assert(elements['hct-primary-results'].classList.contains('hidden'));
+  // Unified single-screen layout keeps both Pre-CPB and On-pump sections visible simultaneously.
+  assert(!elements['hct-primary-results'].classList.contains('hidden'));
+  assert(!elements['hct-pre-mode'].classList.contains('hidden'));
+  assert(!elements['hct-onpump-mode'].classList.contains('hidden'));
+  assert(!elements['onpump-extra-results'].classList.contains('hidden'));
   for (const id of ['onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary', 'pred_hct_result']) {
     assert.strictEqual(elements[id].innerHTML, '—');
   }
@@ -909,7 +911,7 @@ function runResultStateDisplayTests() {
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
   assert(elements.onpump_result_message.textContent.includes('total RBC volume'));
   assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
-  assert.strictEqual(elements.pred_hct.innerHTML, '—');
+  assert.strictEqual(elements.final_volume_result.innerHTML, '—');
   assert(elements['target-hct-message'].textContent.includes('total RBC volume'));
   assert(elements['target-hct-cards'].classList.contains('hidden'));
   setValues(runtime, { onpump_removed: 0, current_hct: 25 });
@@ -997,6 +999,23 @@ function runPrimeDeductionAndAutoHfTests() {
   runtime.updateHct();
   assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '6,350 mL');
   assert(runtime.elements.onpump_hf_total_note.classList.contains('hidden'));
+
+  // Unified screen: Pre-CPB baseline syncs into On-pump unless manually overridden, and exposes Use Pre-CPB Hct.
+  const synced = loadRuntime();
+  setValues(synced, { pttype: 'adult_f', wt_hct: 62, ebv_coef: 65, pre_hct: 36, prime: 1100, onpump_weight: '', onpump_prime: '' });
+  synced.syncPreBaselineToOnPump('wt_hct');
+  synced.updateHct();
+  assert.strictEqual(synced.elements.onpump_weight.value, '62');
+  assert.strictEqual(synced.elements.onpump_prime.value, '1100');
+  assert.strictEqual(synced.elements.onpump_pttype.value, 'adult_f');
+  assert(!synced.elements.onpump_use_pre_hct.classList.contains('hidden'));
+  assert(synced.elements.onpump_use_pre_hct.textContent.includes(synced.elements.pred_hct.innerHTML));
+  // Manual override protects custom On-pump weight from subsequent Pre-CPB edits.
+  synced.elements.onpump_weight.dataset.manualOverride = 'true';
+  synced.elements.onpump_weight.value = '80';
+  synced.elements.wt_hct.value = '65';
+  synced.syncPreBaselineToOnPump('wt_hct');
+  assert.strictEqual(synced.elements.onpump_weight.value, '80');
 }
 
 function run() {
