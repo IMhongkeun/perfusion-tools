@@ -3014,6 +3014,10 @@ function escapeInstitutionDefaultsText(text) {
 // Renders the "my defaults" bar for one calculator page.
 // config.keys: keys this page uses; config.readCurrentValues(): { values, invalidLabels } from the page inputs;
 // config.applySiteDefaults(): puts the page back on site defaults; config.onChange(): recalculates.
+// Small line icons for save / reset buttons (decorative; the button text carries the meaning).
+const SAVE_ICON_SVG = '<svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>';
+const RESET_ICON_SVG = '<svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
 function renderInstitutionDefaultsBar(config, message = '') {
   const container = el(config.containerId);
   if (!container || typeof container.querySelector !== 'function') return;
@@ -3031,8 +3035,8 @@ function renderInstitutionDefaultsBar(config, message = '') {
       <p class="font-semibold text-primary-900 dark:text-white">Institution defaults</p>
       <p data-defaults-status class="text-slate-700 dark:text-slate-200">${escapeInstitutionDefaultsText(statusText)}</p>
       <div class="flex flex-wrap gap-2">
-        <button type="button" data-defaults-save class="min-h-[44px] rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-accent-700 dark:text-accent-400 hover:border-accent-500">Save current values as my defaults</button>
-        ${savedEntries.length ? '<button type="button" data-defaults-reset class="min-h-[44px] rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:border-accent-500">Reset to site defaults</button>' : ''}
+        <button type="button" data-defaults-save class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-accent-600 bg-accent-600 px-3 py-2 font-semibold text-white hover:bg-accent-700 dark:border-accent-500 dark:bg-accent-600">${SAVE_ICON_SVG}<span>Save current values as my defaults</span></button>
+        ${savedEntries.length ? `<button type="button" data-defaults-reset class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:border-accent-500">${RESET_ICON_SVG}<span>Reset to site defaults</span></button>` : ''}
       </div>
       <p class="text-slate-500 dark:text-slate-400">Saved only in this browser on this device. Patient values are never saved.</p>
       <p data-defaults-message class="font-medium text-accent-700 dark:text-accent-400" aria-live="polite">${escapeInstitutionDefaultsText(message)}</p>
