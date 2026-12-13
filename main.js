@@ -2112,6 +2112,8 @@ let hepBsaMethod = 'DuBois';
 // Planned initial bolus from Section 1, kept only so the "Use planned bolus" button can copy it.
 // The protamine section never uses the plan unless the user enters or copies the given dose.
 let hepPlannedInitialBolus = null;
+// Initial UFH given follows the planned bolus until the user types an amount (as on CPB Setup).
+let hepGivenFollowsPlan = true;
 const HEPARIN_BSA_METHOD_LABELS = {
   Mosteller: 'Mosteller',
   DuBois: 'Du Bois'
@@ -2249,8 +2251,20 @@ function updatePlannedBolusButton(plannedInitialBolus) {
   const button = el('hep2-use-planned-bolus');
   if (!button) return;
   const hasPlan = hepPlannedInitialBolus !== null;
+  const givenInput = el('hep2-initial-ufh-given');
+  if (hepGivenFollowsPlan && givenInput) {
+    const planText = hasPlan ? String(hepPlannedInitialBolus) : '';
+    if (givenInput.value !== planText) givenInput.value = planText;
+  }
+  const givenIsPlan = hepGivenFollowsPlan && hasPlan;
   button.disabled = !hasPlan;
   button.textContent = hasPlan ? `Use planned bolus (${hepPlannedInitialBolus.toLocaleString()} U)` : 'Use planned bolus';
+  // The button only brings the plan back after the amount was changed by hand.
+  if (button.classList) button.classList.toggle('hidden', !hasPlan || givenIsPlan);
+  const note = el('hep2-initial-ufh-given-note');
+  if (note) note.textContent = givenIsPlan
+    ? 'From the planned bolus above. Change it if the dose given differs.'
+    : 'Enter the dose actually given.';
 }
 
 function updateHeparinUI() {
@@ -2274,7 +2288,6 @@ function updateHeparinUI() {
   const additionalUfh = readOptionalNumber('hep2-additional-ufh') ?? 0;
   const primeHeparin = readOptionalNumber('hep2-prime-heparin') ?? 0;
   const customUfhReference = readOptionalNumber('hep2-custom-ufh');
-  const enteredInitialUfhGiven = readOptionalNumber('hep2-initial-ufh-given');
   // readOptionalNumber ignores negative values; tell the user instead of changing the total silently.
   const isNegativeInput = (id) => {
     const node = el(id);
@@ -2359,8 +2372,9 @@ function updateHeparinUI() {
 
   setText('hep2-initial-bolus', plan.initialBolus.toLocaleString());
   updatePlannedBolusButton(plan.initialBolus);
-  // Only a dose the user entered (or copied with the button) counts as given; the plan is never assumed.
-  const initialUfhGiven = enteredInitialUfhGiven;
+  // The field follows the planned bolus until the user types a dose (updatePlannedBolusButton fills it).
+  const initialUfhGiven = readOptionalNumber('hep2-initial-ufh-given');
+  const givenIsPlan = hepGivenFollowsPlan && initialUfhGiven !== null && initialUfhGiven === hepPlannedInitialBolus;
   const hasInitialUfhGiven = initialUfhGiven !== null;
   const recapEmpty = el('hep2-recap-empty');
   const recapValues = el('hep2-recap-values');
@@ -2444,7 +2458,9 @@ function updateHeparinUI() {
   // Protamine is sold at 10 mg/mL and drawn up in 1 mL steps: round to the nearest 10 mg and show the volume.
   const protamineDrawUp = Number.isFinite(protamineMg) ? roundProtamineForDrawUp(protamineMg) : null;
   let ufhReferenceText = '-';
-  if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel})`;
+  // Say when the initial dose in the reference is the plan, not an entered amount.
+  const planNote = givenIsPlan && protamineBasis !== 'custom' ? ', initial = planned bolus' : '';
+  if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel}${planNote})`;
   else if (needsInitialUfhGiven) ufhReferenceText = 'Enter initial UFH given';
   setText('hep2-ufh-reference-used', ufhReferenceText);
   setText('hep2-selected-basis', ufhReferenceLabel);
@@ -2716,12 +2732,13 @@ function initHeparinManagement() {
     if (node) node.addEventListener('change', () => { toggleProtamineCustom(); updateProtamineBasisUi(); updateHeparinUI(); });
   });
   const initialUfhGivenInput = el('hep2-initial-ufh-given');
-  if (initialUfhGivenInput) initialUfhGivenInput.addEventListener('input', updateHeparinUI);
+  if (initialUfhGivenInput) initialUfhGivenInput.addEventListener('input', () => { hepGivenFollowsPlan = false; updateHeparinUI(); });
   const usePlannedBolusButton = el('hep2-use-planned-bolus');
   if (usePlannedBolusButton && initialUfhGivenInput) {
-    // Copy the planned bolus only on an explicit click, after the user confirms it was given.
+    // Brings the planned bolus back after a typed dose, and follows the plan again.
     usePlannedBolusButton.addEventListener('click', () => {
       if (!Number.isFinite(hepPlannedInitialBolus)) return;
+      hepGivenFollowsPlan = true;
       initialUfhGivenInput.value = String(hepPlannedInitialBolus);
       updateHeparinUI();
     });
