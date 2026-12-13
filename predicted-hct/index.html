@@ -677,17 +677,6 @@
               </div>
               <div id="onpump-workbench" class="col-span-2 space-y-2">
                 <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Planned changes (next)</p>
-                <div id="onpump-extra-results" class="onpump-result-summary">
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="onpump-result-summary__label">Planned adjustment result</p>
-                    <p id="hct-onpump-result-status" role="status" class="text-xs text-slate-300">Input required</p>
-                  </div>
-                  <p id="onpump_result_message" class="mt-1 text-xs font-semibold text-amber-200">Enter required fields: Weight, Current Hct.</p>
-                  <div id="onpump_result_values" class="hidden mt-1 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-                    <p class="onpump-result-summary__secondary">Hct <span id="current_hct_result" class="font-semibold text-slate-100">—</span> → <span id="pred_hct_result" class="text-xl font-bold text-white">—</span> <span id="hct_change" class="ml-1 font-bold text-accent-300"></span></p>
-                    <p class="onpump-result-summary__secondary">Volume <span id="current_volume_result" class="text-slate-100">—</span> → <span id="final_volume_result" class="font-semibold text-slate-100">—</span></p>
-                  </div>
-                </div>
                 <div class="grid grid-cols-[minmax(0,1fr)_116px] min-[480px]:grid-cols-[minmax(0,1fr)_180px] gap-3 items-start">
                   <div class="space-y-2">
                     <div class="grid grid-cols-2 gap-2 items-end">
@@ -868,6 +857,17 @@
                       </svg>
                     <p id="hsvr-readout-main" class="font-mono text-sm font-bold text-primary-900 dark:text-white">Enter level</p>
                     <p id="hsvr-readout-sub" class="text-[10px] text-slate-500 dark:text-slate-400">Optional preview</p>
+                  </div>
+                </div>
+                <div id="onpump-extra-results" class="onpump-result-summary">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="onpump-result-summary__label">Planned adjustment result</p>
+                    <p id="hct-onpump-result-status" role="status" class="text-xs text-slate-300">Input required</p>
+                  </div>
+                  <p id="onpump_result_message" class="mt-1 text-xs font-semibold text-amber-200">Enter required fields: Weight, Current Hct.</p>
+                  <div id="onpump_result_values" class="hidden mt-1 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+                    <p class="onpump-result-summary__secondary">Hct <span id="current_hct_result" class="font-semibold text-slate-100">—</span> → <span id="pred_hct_result" class="text-xl font-bold text-white">—</span> <span id="hct_change" class="ml-1 font-bold text-accent-300"></span></p>
+                    <p class="onpump-result-summary__secondary">Volume <span id="current_volume_result" class="text-slate-100">—</span> → <span id="final_volume_result" class="font-semibold text-slate-100">—</span></p>
                   </div>
                 </div>
                 <p id="reservoir_alert_message" class="hidden rounded-lg px-3 py-2 text-xs font-semibold" aria-live="polite"></p>
