@@ -22,7 +22,7 @@ const pages = ['bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc',
   'info', 'privacy', 'terms', 'contact', 'admin/feedback'];
 const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
-for (const file of ['index.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',
+for (const file of ['index.html', '404.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',
   'favicon.svg', 'manifest.webmanifest', 'ads.txt', 'data/cannula-pressure-drop.json', ...appIcons,
   ...pages.map(page => `${page}/index.html`)]) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));

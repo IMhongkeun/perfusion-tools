@@ -213,6 +213,17 @@ const toolSearchScript = indexHtml.match(/<script>\s*renderInitialHomeDiscovery\
 assert(toolSearchScript, 'Homepage search initialization script should exist.');
 assert.doesNotThrow(() => new vm.Script(toolSearchScript), 'Homepage search script must have valid JavaScript syntax.');
 
+// Unknown URLs must return a real 404. Without a top-level 404.html, Cloudflare Pages
+// treats the site as a single-page app and serves the home page with HTTP 200 (soft 404).
+const notFoundHtml = fs.readFileSync(path.join(repoRoot, '404.html'), 'utf8');
+assert.strictEqual(fs.readFileSync(path.join(repoRoot, 'dist', '404.html'), 'utf8'), notFoundHtml,
+  'dist/404.html must be copied from the source 404.html.');
+assert(/<meta name="robots" content="noindex" \/>/.test(notFoundHtml), 'The 404 page must not be indexed.');
+assert(!notFoundHtml.includes('rel="canonical"'), 'The 404 page must not declare a canonical URL.');
+assert(notFoundHtml.includes('href="/"'), 'The 404 page must link back to the home page.');
+assert(!rootSitemap.includes('404'), 'The 404 page must not be listed in the sitemap.');
+assert(indexHtml.includes('id="about-perfusiontools-heading"'), 'Home should describe the site in static HTML.');
+
 
 
 console.log('All sitemap indexability tests passed.');
