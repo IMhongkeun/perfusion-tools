@@ -3725,7 +3725,49 @@ function getEffectivePrePrimeVolumeString() {
   return String(replaceCrystalloid ? Math.max(primeVal, rbcVol) : primeVal + rbcVol);
 }
 
+// On-pump baseline fields that follow Pre-CPB until the user edits them directly.
+const ONPUMP_SYNCED_FIELDS = [
+  ['onpump_pttype', 'Patient type'],
+  ['onpump_ebv_coef', 'EBV coefficient'],
+  ['onpump_weight', 'Weight'],
+  ['onpump_prime', 'Prime volume'],
+  ['onpump_rbc_unit_vol', 'RBC unit volume'],
+  ['onpump_rbc_hct', 'RBC product Hct']
+];
+// A change to either of these means a different patient, so earlier direct edits no longer apply.
+const PRE_PATIENT_IDENTITY_FIELDS = ['pttype', 'wt_hct'];
+const HCT_SECTIONS_HELP_TEXT = 'Pre-CPB and on-pump tools are shown together on one screen; shared patient, prime, and RBC settings sync automatically.';
+
+function releaseOnPumpOverrides() {
+  let released = false;
+  ONPUMP_SYNCED_FIELDS.forEach(([id]) => {
+    const input = el(id);
+    if (input?.dataset?.manualOverride !== 'true') return;
+    delete input.dataset.manualOverride;
+    released = true;
+  });
+  return released;
+}
+
+// Clearing a directly edited field hands it back to the Pre-CPB value.
+function restoreOnPumpSyncIfCleared(input) {
+  if (!input || !ONPUMP_SYNCED_FIELDS.some(([id]) => id === input.id)) return false;
+  if (input.validity?.badInput || String(input.value ?? '').trim() !== '') return false;
+  delete input.dataset.manualOverride;
+  syncPreBaselineToOnPump();
+  return true;
+}
+
+function updateOnPumpOverrideNotice() {
+  const notice = el('onpump_override_notice');
+  if (!notice) return;
+  const edited = ONPUMP_SYNCED_FIELDS.filter(([id]) => el(id)?.dataset?.manualOverride === 'true').map(([, label]) => label);
+  notice.textContent = edited.length ? `Edited here, not following Pre-CPB: ${edited.join(', ')}.` : '';
+  if (notice.classList) notice.classList.toggle('hidden', !edited.length);
+}
+
 function syncPreBaselineToOnPump(changedPreId = null) {
+  if (PRE_PATIENT_IDENTITY_FIELDS.includes(changedPreId) && releaseOnPumpOverrides()) changedPreId = null;
   const fieldPairs = [
     ['pttype', 'onpump_pttype'],
     ['ebv_coef', 'onpump_ebv_coef'],
@@ -3739,6 +3781,8 @@ function syncPreBaselineToOnPump(changedPreId = null) {
     if (!preEl || !onPumpEl || onPumpEl.dataset?.manualOverride === 'true') return;
     if (onlyIfEmpty && String(onPumpEl.value ?? '').trim() !== '') return;
     onPumpEl.value = preEl.value;
+    // Setting a select from script fires no change event, so refresh its visible summary here.
+    if (preId === 'pttype' && typeof refreshInstitutionDefaultSelectSummary === 'function') refreshInstitutionDefaultSelectSummary(onPumpEl);
     if (preId === 'ebv_coef') {
       if (preEl.dataset?.institutionDefault === 'true') onPumpEl.dataset.institutionDefault = 'true';
       else delete onPumpEl.dataset.institutionDefault;
@@ -3772,9 +3816,39 @@ function syncPreBaselineToOnPump(changedPreId = null) {
 
 const RESERVOIR_MAX_SCALE_ML = 4000;
 const RESERVOIR_LOW_LEVEL_ML = 200;
+// Illustrative drawing only. Scales follow common hardshell capacities (about 1,000 mL neonatal/infant,
+// 4,000 mL adult). Low bands sit at or above typical manufacturer minimums and are not safety limits.
+const RESERVOIR_PEDIATRIC_MAX_WEIGHT_KG = 15;
+const RESERVOIR_PROFILES = {
+  adult: { name: 'adult', maxScaleMl: RESERVOIR_MAX_SCALE_ML, lowLevelMl: RESERVOIR_LOW_LEVEL_ML, inputStep: 50, placeholder: 'e.g., 1000' },
+  pediatric: { name: 'neonatal–pediatric', maxScaleMl: 1000, lowLevelMl: 50, inputStep: 10, placeholder: 'e.g., 200' }
+};
 
-function reservoirVolumeToY(volumeMl) {
-  const v = Math.max(0, Math.min(RESERVOIR_MAX_SCALE_ML, Number(volumeMl) || 0));
+// Missing or implausible weight keeps the adult drawing.
+function getReservoirProfile(weightKg) {
+  return Number.isFinite(weightKg) && weightKg > 0 && weightKg <= RESERVOIR_PEDIATRIC_MAX_WEIGHT_KG
+    ? RESERVOIR_PROFILES.pediatric
+    : RESERVOIR_PROFILES.adult;
+}
+
+function applyReservoirProfile(profile) {
+  const { maxScaleMl, lowLevelMl } = profile;
+  const ticks = { max: 1, threeQuarter: 0.75, half: 0.5, quarter: 0.25, funnel: 0.125 };
+  Object.entries(ticks).forEach(([name, fraction]) => setText(`hsvr-tick-${name}`, String(maxScaleMl * fraction)));
+  setText('hsvr-tick-low', String(lowLevelMl));
+  const basis = profile === RESERVOIR_PROFILES.pediatric ? ` (weight ≤ ${RESERVOIR_PEDIATRIC_MAX_WEIGHT_KG} kg)` : '';
+  setText('hsvr-caption', `Illustrative ${maxScaleMl.toLocaleString()} mL ${profile.name} scale${basis} · Low band ≤ ${lowLevelMl} mL`);
+  const levelInput = el('onpump_reservoir_level');
+  if (levelInput) {
+    levelInput.placeholder = profile.placeholder;
+    levelInput.step = String(profile.inputStep);
+  }
+}
+
+// The drawing geometry is defined on the 4,000 mL scale; smaller reservoirs are scaled onto it.
+function reservoirVolumeToY(volumeMl, maxScaleMl = RESERVOIR_MAX_SCALE_ML) {
+  const scaledVolumeMl = (Number(volumeMl) || 0) * (RESERVOIR_MAX_SCALE_ML / maxScaleMl);
+  const v = Math.max(0, Math.min(RESERVOIR_MAX_SCALE_ML, scaledVolumeMl));
   if (v <= 200) return 282 - (v / 200) * 24;
   if (v <= 500) return 258 - ((v - 200) / 300) * 26;
   return 232 - ((v - 500) / 3500) * 182;
@@ -3838,8 +3912,8 @@ function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, to
     temporaryRbcSpikeMl: safeAutoHf > 0 ? safeRbc : 0,
     currentPalette: hctToBloodPalette(currentHct),
     predictedPalette: hctToBloodPalette(predictedHct ?? currentHct),
-    currentY: reservoirVolumeToY(currentLevelMl),
-    predictedY: reservoirVolumeToY(displayLevelMl),
+    currentY: reservoirVolumeToY(currentLevelMl, maxCapacityMl),
+    predictedY: reservoirVolumeToY(displayLevelMl, maxCapacityMl),
     message
   };
 }
@@ -3847,6 +3921,8 @@ function computeReservoirLevelPreview({ currentLevelMl, addedCrystalloid = 0, to
 function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rbcUnits = 0, rbcUnitVol = 300, additionalUfRemoved, matchRbcWithHf }) {
   const svg = el('hsvr-svg');
   if (!svg) return;
+  const profile = getReservoirProfile(readOptionalNumericInputValue('onpump_weight'));
+  applyReservoirProfile(profile);
   const levelInput = el('onpump_reservoir_level');
   const rawLevel = levelInput && levelInput.validity?.badInput ? NaN : readOptionalNumericInputValue('onpump_reservoir_level');
   // Calculate planned RBC product volume independently from validated volume inputs so missing/invalid
@@ -3867,7 +3943,9 @@ function updateReservoirPreview(onPumpResult, { currentHct, addedCrystalloid, rb
     autoHfRemoved,
     additionalUfRemoved,
     currentHct: Number.isFinite(currentHct) && currentHct > 0 ? currentHct : null,
-    predictedHct: onPumpResult.predictedHct
+    predictedHct: onPumpResult.predictedHct,
+    maxCapacityMl: profile.maxScaleMl,
+    lowLevelMl: profile.lowLevelMl
   });
 
   svg.setAttribute('data-state', preview.state);
@@ -4011,7 +4089,7 @@ function updateHct() {
       if (primeSplitEl.classList) primeSplitEl.classList.add('hidden');
     }
     clearPredictedHctPrimaryOutputs(preStatus.message);
-    if (modeHelpEl) modeHelpEl.textContent = preStatus.message;
+    if (modeHelpEl) modeHelpEl.textContent = `Pre-CPB: ${preStatus.message}`;
   } else {
     if (primeSplitEl) {
       const showPrimeSplit = replaceCrystalloidInPrime && preResult.transfusedRbcVolumeMl > 0;
@@ -4022,7 +4100,7 @@ function updateHct() {
         : '';
       if (primeSplitEl.classList) primeSplitEl.classList.toggle('hidden', !showPrimeSplit);
     }
-    if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';
+    if (modeHelpEl) modeHelpEl.textContent = HCT_SECTIONS_HELP_TEXT;
     setText('ebv', formatFiniteMl(preResult.ebv));
     setText('total_vol', formatFiniteMl(preResult.totalVol));
     setText('pred_hct', formatFiniteHct(preResult.hct));
@@ -4101,6 +4179,7 @@ function updateHct() {
     matchRbcWithHf
   });
   updateTargetHctHelper(r);
+  updateOnPumpOverrideNotice();
 }
 
 function formatTargetVolume(value) {
@@ -13392,12 +13471,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const onPumpSection = el('hct-onpump-mode');
     if (onPumpSection) {
-      const onPumpOverrideIds = new Set(['onpump_pttype', 'onpump_ebv_coef', 'onpump_weight', 'onpump_prime', 'onpump_rbc_unit_vol', 'onpump_rbc_hct']);
+      const onPumpOverrideIds = new Set(ONPUMP_SYNCED_FIELDS.map(([id]) => id));
       const handleOnPumpInteraction = (event) => {
         const target = event.target;
         if (target && onPumpOverrideIds.has(target.id)) target.dataset.manualOverride = 'true';
         const modeInput = el('hct_mode');
         if (modeInput && modeInput.value !== 'onpump') setHctMode('onpump');
+        // Restore only on change, so a field can be emptied and retyped without being refilled mid-edit.
+        if (event.type === 'change' && restoreOnPumpSyncIfCleared(target)) updateHct();
+        else updateOnPumpOverrideNotice();
       };
       onPumpSection.addEventListener('input', handleOnPumpInteraction);
       onPumpSection.addEventListener('change', handleOnPumpInteraction);

@@ -56,6 +56,7 @@ const elementIds = [
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
   'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
+  'onpump_override_notice', 'hsvr-caption', 'hsvr-tick-max', 'hsvr-tick-threeQuarter', 'hsvr-tick-half', 'hsvr-tick-quarter', 'hsvr-tick-funnel', 'hsvr-tick-low',
   'target_hct', 'target-hct-message', 'target-hct-cards', 'target-dilution-card', 'target_rbc_only', 'target_rbc_only_secondary', 'target_rbc_neutral', 'target_rbc_neutral_secondary', 'target_hfuf_only', 'target_hfuf_only_secondary'
 ];
 
@@ -94,7 +95,7 @@ function loadRuntime() {
   // Include the later Z-score validator in the same global VM context. The previous
   // isolated Hct slice missed the browser override caused by its duplicate name.
   const zScoreValidator = sliceBetween('function validateZScorePositiveNumber', 'function cmToMm');
-  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, reservoirVolumeToY, hctToBloodPalette, computeReservoirLevelPreview, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
+  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, reservoirVolumeToY, getReservoirProfile, restoreOnPumpSyncIfCleared, updateOnPumpOverrideNotice, hctToBloodPalette, computeReservoirLevelPreview, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
   return context.__exports;
 }
 
@@ -442,7 +443,7 @@ function runBrowserCollisionAcceptanceTests(exports) {
   assert.strictEqual(exports.elements.ebv.innerHTML, '4900');
   assert.strictEqual(exports.elements.total_vol.innerHTML, '6100');
   assert.strictEqual(exports.elements.pred_hct.innerHTML, '32.1%');
-  assert.strictEqual(exports.elements['hct-mode-help'].textContent, 'Estimate dilutional hematocrit at CPB initiation.');
+  assert.strictEqual(exports.elements['hct-mode-help'].textContent, 'Pre-CPB and on-pump tools are shown together on one screen; shared patient, prime, and RBC settings sync automatically.');
   assert.notStrictEqual(exports.elements['hct-mode-help'].textContent, '70');
 
   setValues(exports, {
@@ -1013,12 +1014,16 @@ function runPrimeDeductionAndAutoHfTests() {
   assert.strictEqual(synced.elements.onpump_pttype.value, 'adult_f');
   assert(!synced.elements.onpump_use_pre_hct.classList.contains('hidden'));
   assert(synced.elements.onpump_use_pre_hct.textContent.includes(synced.elements.pred_hct.innerHTML));
-  // Manual override protects custom On-pump weight from subsequent Pre-CPB edits.
+  // Manual override protects custom On-pump weight while the Pre-CPB patient stays the same.
   synced.elements.onpump_weight.dataset.manualOverride = 'true';
   synced.elements.onpump_weight.value = '80';
+  synced.elements.prime.value = '1150';
+  synced.syncPreBaselineToOnPump('prime');
+  assert.strictEqual(synced.elements.onpump_weight.value, '80');
+  // A Pre-CPB weight change means a new patient, so the direct edit is released.
   synced.elements.wt_hct.value = '65';
   synced.syncPreBaselineToOnPump('wt_hct');
-  assert.strictEqual(synced.elements.onpump_weight.value, '80');
+  assert.strictEqual(synced.elements.onpump_weight.value, '65');
 
   // Effective prime sync: additive prime includes RBC product volume; crystalloid replacement uses max(prime, rbcVol).
   const neoSync = loadRuntime();
@@ -1033,6 +1038,48 @@ function runPrimeDeductionAndAutoHfTests() {
   neoSync.elements.onpump_prime.value = '450';
   neoSync.syncPreBaselineToOnPump('rbc_replace_prime');
   assert.strictEqual(neoSync.elements.onpump_prime.value, '450', 'Explicit On-pump prime override is preserved.');
+
+  // A new Pre-CPB patient (weight or type change) must not inherit direct On-pump edits from the previous one.
+  ['wt_hct', 'pttype'].forEach((identityField) => {
+    const nextPatient = loadRuntime();
+    setValues(nextPatient, { pttype: 'neonate', wt_hct: 3, ebv_coef: 90, prime: 300, rbc_units: 0, onpump_weight: 80, onpump_prime: 1500 });
+    nextPatient.elements.onpump_weight.dataset.manualOverride = 'true';
+    nextPatient.elements.onpump_prime.dataset.manualOverride = 'true';
+    nextPatient.updateOnPumpOverrideNotice();
+    assert.strictEqual(nextPatient.elements.onpump_override_notice.textContent, 'Edited here, not following Pre-CPB: Weight, Prime volume.');
+    nextPatient.syncPreBaselineToOnPump(identityField);
+    assert.strictEqual(nextPatient.elements.onpump_weight.value, '3', `${identityField} change restores the Pre-CPB weight.`);
+    assert.strictEqual(nextPatient.elements.onpump_prime.value, '300', `${identityField} change restores the Pre-CPB prime.`);
+    nextPatient.updateOnPumpOverrideNotice();
+    assert(nextPatient.elements.onpump_override_notice.classList.contains('hidden'));
+  });
+
+  // Clearing a directly edited field resumes sync; a non-empty edit stays.
+  const cleared = loadRuntime();
+  setValues(cleared, { wt_hct: 62, onpump_weight: 80 });
+  cleared.elements.onpump_weight.dataset.manualOverride = 'true';
+  assert.strictEqual(cleared.restoreOnPumpSyncIfCleared(cleared.elements.onpump_weight), false);
+  cleared.elements.onpump_weight.value = '';
+  assert.strictEqual(cleared.restoreOnPumpSyncIfCleared(cleared.elements.onpump_weight), true);
+  assert.strictEqual(cleared.elements.onpump_weight.value, '62');
+
+  // Reservoir drawing follows weight: small scale up to 15 kg, adult scale above it or when blank.
+  assert.strictEqual(runtime.getReservoirProfile(15).maxScaleMl, 1000);
+  assert.strictEqual(runtime.getReservoirProfile(15.1).maxScaleMl, 4000);
+  assert.strictEqual(runtime.getReservoirProfile(undefined).maxScaleMl, 4000);
+  assert.strictEqual(runtime.reservoirVolumeToY(50, 1000), 258);
+  assert.strictEqual(runtime.reservoirVolumeToY(125, 1000), 232);
+  assert.strictEqual(runtime.reservoirVolumeToY(1000, 1000), 50);
+  const small = loadRuntime();
+  setValues(small, { onpump_weight: 3, onpump_reservoir_level: 100 });
+  small.updateHct();
+  assert.strictEqual(small.elements['hsvr-svg']['data-state'], 'normal', '100 mL is not a low level on the small reservoir.');
+  assert.strictEqual(small.elements['hsvr-tick-max'].innerHTML, '1000');
+  assert(small.elements['hsvr-caption'].innerHTML.includes('1,000 mL'));
+  setValues(small, { onpump_weight: 70 });
+  small.updateHct();
+  assert.strictEqual(small.elements['hsvr-svg']['data-state'], 'low', '100 mL is a low level on the adult reservoir.');
+  assert.strictEqual(small.elements['hsvr-tick-max'].innerHTML, '4000');
 
   // Reservoir level preview: calibrated SVG scale, Hct blood palette, normal/low/depleted/over-capacity states.
   assert.strictEqual(runtime.reservoirVolumeToY(0), 282);
