@@ -744,6 +744,33 @@ function runMalformedDomInputTests() {
   assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '25.0%');
 }
 
+// Unreadable RBC prime entries must stop the On-pump result, not silently drop the RBC volume.
+function runInvalidRbcPrimeBaselineTests() {
+  const runtime = loadRuntime();
+  setValues(runtime, { hct_mode: 'onpump', pttype: 'neonate', wt_hct: 3, ebv_coef: 85, prime: 200,
+    rbc_units: 1, rbc_unit_vol: 300, current_hct: 30, onpump_added_since_cpb: '', onpump_fluids: 100,
+    onpump_rbc_units: 0 });
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '755 mL');
+  const valid = runtime.elements.pred_hct_result.innerHTML;
+  assert.notStrictEqual(valid, '—');
+  for (const [id, value, badInput] of [['rbc_units', '', true], ['rbc_units', '-1', false], ['rbc_unit_vol', '', false], ['rbc_unit_vol', '', true]]) {
+    const input = runtime.elements[id];
+    const previous = input.value;
+    input.value = value;
+    input.validity = { badInput };
+    runtime.updateHct();
+    assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—', `${id}=${value || 'blank'} badInput=${badInput}`);
+    assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Check inputs');
+    assert.strictEqual(runtime.elements.onpump_result_message.textContent, 'Check RBC units and volume per unit in the shared setup.');
+    input.value = previous;
+    input.validity = { badInput: false };
+  }
+  runtime.elements.rbc_units.value = '';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '455 mL', 'No RBC prime leaves the crystalloid prime only.');
+}
+
 function runRbcAndRemovalWorkflowTests() {
   const runtime = loadRuntime();
   // Explicit test-product inputs are not changes to the shipped 300 mL / 60% defaults.
@@ -1170,6 +1197,7 @@ function run() {
   runRangeWarningTests();
   runMalformedDomInputTests();
   runRbcAndRemovalWorkflowTests();
+  runInvalidRbcPrimeBaselineTests();
   runPrimeDeductionAndAutoHfTests();
   runParityTests();
   console.log('All predicted Hct runtime regression tests passed.');

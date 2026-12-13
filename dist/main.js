@@ -3660,9 +3660,9 @@ function getHctResultStatus(isOnPumpMode, validationMessage) {
     const input = el(id);
     return input && !String(input.value ?? '').trim() && !input.validity?.badInput;
   }).map(([, label]) => label);
-  return missingInputs.length
-    ? { label: 'Input required', message: `Enter required fields: ${missingInputs.join(', ')}.` }
-    : { label: 'Check inputs', message: validationMessage };
+  if (missingInputs.length) return { label: 'Input required', message: `Enter required fields: ${missingInputs.join(', ')}.` };
+  const hasInvalidRbcPrime = isOnPumpMode && getEffectivePrePrimeVolumeString() === 'NaN';
+  return { label: 'Check inputs', message: hasInvalidRbcPrime ? 'Check RBC units and volume per unit in the shared setup.' : validationMessage };
 }
 
 function updateHctRangeWarnings() {
@@ -3681,9 +3681,10 @@ function getEffectivePrePrimeVolumeString() {
   const primeVal = readOptionalNumericInputValue('prime');
   if (!Number.isFinite(primeVal) || primeVal < 0) return primeEl.value;
   const rbcUnits = readHctNumericInputValue('rbc_units');
+  if (rbcUnits === 0) return String(primeVal);
   const rbcUnitVol = readHctNumericInputValue('rbc_unit_vol');
-  const hasRbcPrime = Number.isFinite(rbcUnits) && rbcUnits > 0 && Number.isFinite(rbcUnitVol) && rbcUnitVol > 0;
-  if (!hasRbcPrime) return String(primeVal);
+  // Unreadable or negative RBC prime entries must not be dropped from the shared On-pump baseline.
+  if (!(rbcUnits > 0) || !(rbcUnitVol > 0)) return 'NaN';
   const rbcVol = rbcUnits * rbcUnitVol;
   const replaceCrystalloid = Boolean(el('rbc_replace_prime')?.checked);
   return String(replaceCrystalloid ? Math.max(primeVal, rbcVol) : primeVal + rbcVol);
