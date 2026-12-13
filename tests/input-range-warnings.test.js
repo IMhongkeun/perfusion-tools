@@ -64,7 +64,8 @@ const pageWarnings = {
   'bsa/index.html': ['bsa_height-range-warning', 'bsa_weight-range-warning'],
   'gdp/index.html': ['h_cm-range-warning', 'w_kg-range-warning', 'hb-range-warning', 'sao2-range-warning'],
   'predicted-hct/index.html': ['wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning'],
-  'heparin/index.html': ['hep2-initial-ufh-given-negative-warning', 'hep2-additional-ufh-negative-warning', 'hep2-prime-heparin-negative-warning', 'hep2-custom-ufh-negative-warning']
+  'heparin/index.html': ['hep2-initial-ufh-given-negative-warning', 'hep2-additional-ufh-negative-warning', 'hep2-prime-heparin-negative-warning', 'hep2-custom-ufh-negative-warning'],
+  'cpb-setup/index.html': ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-sao2-warning']
 };
 for (const [page, warningIds] of Object.entries(pageWarnings)) {
   const html = fs.readFileSync(path.join(root, page), 'utf8');
@@ -163,6 +164,61 @@ function loadHeparinRuntime() {
   get('hep2-custom-ufh').value = '25000';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '200.0 mg', 'The custom basis does not need the initial dose.');
+}
+
+// LBM: negative/zero inputs and non-positive formula results must not produce a fabricated LBM or BMI.
+{
+  const elements = new Map();
+  const makeNode = (id) => ({
+    id,
+    value: '',
+    innerHTML: '',
+    textContent: '',
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    appendChild(child) { this.children.push(child); }
+  });
+  const document = {
+    getElementById: (id) => {
+      if (!elements.has(id)) elements.set(id, makeNode(id));
+      return elements.get(id);
+    },
+    createElement: (tag) => makeNode(tag)
+  };
+  const context = { document, console, Math, Number };
+  vm.createContext(context);
+  const bsa = sliceBetween('const BSA =', 'const BSA_UNIT');
+  const lbmCore = sliceBetween('// -----------------------------\n// LBM Calculation (NEW)', '// -----------------------------\n// DOM Helpers');
+  const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
+  const lbmUi = sliceBetween('// -----------------------------\n// LBM Interaction (NEW)', '// -----------------------------\n// Priming Volume');
+  vm.runInContext(`${bsa}\n${lbmCore}\n${domHelpers}\n${lbmUi}\nthis.api = { computeLBM, bmiCategory, updateLBM };`, context);
+
+  const { computeLBM, bmiCategory, updateLBM } = context.api;
+  assert.strictEqual(computeLBM({ sex: 'male', h: 170, w: -5, formula: 'Boer' }), 0, 'Negative weight must return 0 LBM');
+  assert.strictEqual(computeLBM({ sex: 'male', h: -170, w: 70, formula: 'Boer' }), 0, 'Negative height must return 0 LBM');
+  assert.strictEqual(computeLBM({ sex: 'female', h: 165, w: -5, formula: 'Hume' }), 0, 'Negative weight must return 0 LBM for Hume');
+  assert.strictEqual(computeLBM({ sex: 'female', h: 50, w: 5, formula: 'Boer' }), 0, 'Non-positive formula result must be blocked');
+  assert.strictEqual(bmiCategory(-1.7), '—', 'Negative BMI must not receive a BMI category');
+
+  const get = (id) => document.getElementById(id);
+  get('lbm_sex').value = 'male';
+  get('lbm_formula').value = 'Boer';
+  get('lbm_bsa_formula').value = 'Mosteller';
+  get('lbm_h_cm').value = '170';
+  get('lbm_w_kg').value = '-5';
+  updateLBM();
+  assert(get('lbm_result').innerHTML.startsWith('—'), 'Negative weight must display — for LBM');
+  assert.strictEqual(get('bmi_value').innerHTML, '—', 'Negative weight must display — for BMI');
+  assert.strictEqual(get('bmi_badge').innerHTML, '—', 'Negative weight must display — for BMI badge');
+  assert.strictEqual(get('bsa_actual_value').innerHTML, '—');
+  assert.strictEqual(get('bsa_lean_value').innerHTML, '—');
+
+  // Positive adult values continue to compute normally.
+  get('lbm_w_kg').value = '100';
+  updateLBM();
+  assert(get('lbm_result').innerHTML.startsWith('66.9'), 'Valid adult Boer LBM remains 66.9 kg');
+  assert.strictEqual(get('bmi_value').innerHTML, '34.6');
+  assert.strictEqual(get('bmi_badge').innerHTML, 'Obesity');
 }
 
 console.log('Input range warning tests passed.');

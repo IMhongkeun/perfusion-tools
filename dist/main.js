@@ -1943,6 +1943,21 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
     });
   }
 
+  // RBC-free fluid removal cannot leave final total volume smaller than total RBC volume (Hct > 100%).
+  if (totalVolumeMl < finalRbcVolumeMl) {
+    return createHctErrorResult('Final volume cannot be smaller than total RBC volume (predicted Hct would exceed 100%). Check UF/HF removal volume.', {
+      ebvMl,
+      patientRbcMl,
+      transfusedRbcVolumeMl,
+      transfusedRbcCellVolumeMl,
+      totalVolumeMl,
+      finalRbcVolumeMl,
+      resultHctPercent: null,
+      invalidInput: false,
+      invalidFinalVolume: true
+    });
+  }
+
   const resultHctPercent = (finalRbcVolumeMl / totalVolumeMl) * 100;
   return { ebvMl, patientRbcMl, transfusedRbcVolumeMl, transfusedRbcCellVolumeMl, totalVolumeMl, finalRbcVolumeMl, resultHctPercent, validationMessage: '', invalidInput: false, invalidCurrentVolume: false, invalidFinalVolume: false };
 }
@@ -2007,8 +2022,26 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
     return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, finalTotalVolume, predictedHct: null, hctChange: null, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: volumeValidationMessage };
   }
 
-  // Planned HF/UF removal is modeled as RBC-free fluid removal.
-  const predictedHct = ((currentRbcVolume + addedRbcVolume) / finalTotalVolume) * 100;
+  // Planned HF/UF removal is modeled as RBC-free fluid removal, so final total volume cannot be smaller than total RBC volume (Hct > 100%).
+  const totalRbcVolume = currentRbcVolume + addedRbcVolume;
+  if (finalTotalVolume < totalRbcVolume) {
+    return {
+      ebv,
+      baseCpbVolume,
+      currentTotalVolume,
+      currentRbcVolume,
+      addedRbcVolume,
+      finalTotalVolume,
+      predictedHct: null,
+      hctChange: null,
+      invalidInput: false,
+      invalidCurrentVolume: false,
+      invalidFinalVolume: true,
+      validationMessage: 'Final volume cannot be smaller than total RBC volume (predicted Hct would exceed 100%). Check UF/HF removal volume.'
+    };
+  }
+
+  const predictedHct = (totalRbcVolume / finalTotalVolume) * 100;
   const hctChange = predictedHct - currentHct;
   return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, finalTotalVolume, predictedHct, hctChange, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: '' };
 }
@@ -2777,18 +2810,22 @@ initHeparinManagement.initialized = false;
 // LBM Calculation (NEW)
 // -----------------------------
 function computeLBM({ sex, h, w, formula }) {
-  if (!h || !w) return 0;
+  if (!Number.isFinite(h) || !Number.isFinite(w) || h <= 0 || w <= 0) return 0;
+  let lbm;
   if (formula === 'Boer') {
-    if (sex === 'male') return 0.407 * w + 0.267 * h - 19.2;
-    else return 0.252 * w + 0.473 * h - 48.3;
+    lbm = sex === 'male'
+      ? 0.407 * w + 0.267 * h - 19.2
+      : 0.252 * w + 0.473 * h - 48.3;
   } else {
-    if (sex === 'male') return 0.32810 * w + 0.33929 * h - 29.5336;
-    else return 0.29569 * w + 0.41813 * h - 43.2933;
+    lbm = sex === 'male'
+      ? 0.32810 * w + 0.33929 * h - 29.5336
+      : 0.29569 * w + 0.41813 * h - 43.2933;
   }
+  return Number.isFinite(lbm) && lbm > 0 ? lbm : 0;
 }
 
 function bmiCategory(bmi) {
-  if (!bmi) return '—';
+  if (!Number.isFinite(bmi) || bmi <= 0) return '—';
   if (bmi < 18.5) return 'Underweight';
   if (bmi < 25) return 'Normal weight';
   if (bmi < 30) return 'Overweight';
@@ -3795,7 +3832,9 @@ function updateTargetHctHelper(onPumpResult) {
     const targetMessage = onPumpResult.invalidInput
       ? onPumpResult.validationMessage
       : onPumpResult.invalidFinalVolume
-        ? 'Planned final volume must be greater than 0 before comparing target Hct scenarios.'
+        ? (onPumpResult.finalTotalVolume > 0
+          ? 'Planned final volume cannot be smaller than total RBC volume before comparing target Hct scenarios.'
+          : 'Planned final volume must be greater than 0 before comparing target Hct scenarios.')
         : 'Enter a valid current total volume to compare target Hct scenarios.';
     clearTargetHctOutputs(targetMessage);
     return;
@@ -4055,8 +4094,9 @@ function updateLBM() {
       : `— <span class="text-lg font-normal text-slate-400">kg</span>`
   );
 
-  const heightM = h ? h / 100 : 0;
-  const bmi = h && w ? w / (heightM * heightM) : 0;
+  const hasPositiveBody = Number.isFinite(h) && Number.isFinite(w) && h > 0 && w > 0;
+  const heightM = hasPositiveBody ? h / 100 : 0;
+  const bmi = hasPositiveBody ? w / (heightM * heightM) : 0;
   setText('bmi_value', bmi ? bmi.toFixed(1) : '—');
   setText('bmi_badge', bmiCategory(bmi));
 
@@ -4073,7 +4113,9 @@ function updateLBM() {
     'bsa_lean_note',
     lbm
       ? `${bsaLabelMap[bsaMethod] || 'Mosteller formula'} using ${formula} LBM ${lbm.toFixed(1)} kg`
-      : 'Enter height and weight to calculate LBM'
+      : hasPositiveBody
+        ? 'LBM formula result is not positive for these inputs'
+        : 'Enter height and weight to calculate LBM'
   );
 
   const flowBody = el('lbm-flow-rows');
@@ -10988,7 +11030,7 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
 }
 
 // Page warnings repeated at the top of a copied or printed summary when they are showing.
-const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-hep-high',
+const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-sao2-warning', 'cs-hep-high',
   'cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn'];
 
 // Institution defaults the CPB setup page uses (and can save from its Institution defaults box).
@@ -11709,6 +11751,8 @@ function initCpbSetupPage() {
     showInputWarning('cs-height-warning', getPlausibleRangeWarning('heightCm', heightCm));
     showInputWarning('cs-weight-warning', getPlausibleRangeWarning('weightKg', weightKg));
     showInputWarning('cs-pre-hct-warning', getPlausibleRangeWarning('hematocritPercent', preCpbHct));
+    // calcCaO2 clamps SaO2 to 0–100%, so say so instead of silently using 100%.
+    showInputWarning('cs-sao2-warning', sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');
 
     const plan = computeCpbSetupPlan({
       patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits,
