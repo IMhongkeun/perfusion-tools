@@ -2544,17 +2544,20 @@ function updateProtamineBasisUi() {
   }
 }
 
-const PRIME_HEPARIN_DEFAULT_NOTE = 'Saved default, included in total UFH. Clear if it won\u2019t reach the patient.';
+// A saved circuit prime heparin is only a suggestion: it counts for this case only after "Include in this case"
+// (or typing a value), like the planned bolus. The field itself always holds what reached this patient.
+function primeHeparinSuggestionText(units) {
+  return `Saved prime ${Number(units).toLocaleString('en-US')} U \u00b7 Include in this case`;
+}
 
-// Shown only while the field still holds the saved default and the total-UFH basis would add it to protamine.
 function updatePrimeHeparinDefaultNote() {
   const note = el('hep2-prime-heparin-default-note');
   if (!note) return;
   const input = el('hep2-prime-heparin');
-  const isSavedDefault = Boolean(input && input.dataset && input.dataset.institutionDefault === 'true' && String(input.value).trim() !== '');
-  const basis = el('hep2-protamine-basis')?.value || 'total';
-  const show = isSavedDefault && basis === 'total';
-  note.textContent = show ? PRIME_HEPARIN_DEFAULT_NOTE : '';
+  const saved = readInstitutionDefaults().values.circuitPrimeHeparinUnits;
+  const show = saved !== undefined && Boolean(input) && String(input.value).trim() === '';
+  const includeButton = el('hep2-prime-heparin-include');
+  if (includeButton) includeButton.textContent = show ? primeHeparinSuggestionText(saved) : '';
   if (note.classList) {
     if (show) note.classList.remove('hidden');
     else note.classList.add('hidden');
@@ -2574,11 +2577,8 @@ function applyHeparinInstitutionDefaults() {
   if (savedValues.heparinDoseUnitsPerKg !== undefined) hepDoseUnit = savedValues.heparinDoseUnitsPerKg;
   if (savedValues.protamineRatio !== undefined) setProtamineRatioSelection(savedValues.protamineRatio);
   if (savedValues.protamineBasis !== undefined) setProtamineBasisSelection(savedValues.protamineBasis);
-  const primeHeparinInput = el('hep2-prime-heparin');
-  if (primeHeparinInput && savedValues.circuitPrimeHeparinUnits !== undefined) {
-    primeHeparinInput.value = String(savedValues.circuitPrimeHeparinUnits);
-    primeHeparinInput.dataset.institutionDefault = 'true';
-  }
+  // The saved circuit prime heparin is offered, not filled in (see updatePrimeHeparinDefaultNote).
+  updatePrimeHeparinDefaultNote();
 }
 
 function applyHeparinSiteDefaults() {
@@ -2592,10 +2592,7 @@ function applyHeparinSiteDefaults() {
     : null;
   if (siteBasisOption) setProtamineBasisSelection(siteBasisOption.value);
   const primeHeparinInput = el('hep2-prime-heparin');
-  if (primeHeparinInput) {
-    primeHeparinInput.value = primeHeparinInput.defaultValue || '';
-    delete primeHeparinInput.dataset.institutionDefault;
-  }
+  if (primeHeparinInput) primeHeparinInput.value = primeHeparinInput.defaultValue || '';
 }
 
 function getHeparinInstitutionDefaultsConfig() {
@@ -2612,9 +2609,10 @@ function getHeparinInstitutionDefaultsConfig() {
       if (mode === 'custom' && String(ratioValue ?? '').trim() === '') result.invalidLabels.push(describeInstitutionDefaultRange('protamineRatio'));
       else collectInstitutionDefaultInput(result, 'protamineRatio', ratioValue);
       collectInstitutionDefaultInput(result, 'protamineBasis', el('hep2-protamine-basis')?.value);
+      // The field is usually blank (the saved value is only offered), so a blank field keeps the saved value.
+      // "Remove saved" next to the suggestion deletes it.
       const primeHeparinValue = el('hep2-prime-heparin')?.value;
-      if (String(primeHeparinValue ?? '').trim() === '') result.removeKeys = ['circuitPrimeHeparinUnits'];
-      else collectInstitutionDefaultInput(result, 'circuitPrimeHeparinUnits', primeHeparinValue);
+      if (String(primeHeparinValue ?? '').trim() !== '') collectInstitutionDefaultInput(result, 'circuitPrimeHeparinUnits', primeHeparinValue);
       return result;
     },
     applySiteDefaults: applyHeparinSiteDefaults,
@@ -2729,8 +2727,23 @@ function initHeparinManagement() {
     });
   }
   const primeHeparinInput = el('hep2-prime-heparin');
-  // Editing the field makes it a per-case value, so the saved-default note no longer applies.
-  if (primeHeparinInput) primeHeparinInput.addEventListener('input', () => { delete primeHeparinInput.dataset.institutionDefault; });
+  const primeIncludeButton = el('hep2-prime-heparin-include');
+  if (primeIncludeButton && primeHeparinInput) {
+    primeIncludeButton.addEventListener('click', () => {
+      const saved = readInstitutionDefaults().values.circuitPrimeHeparinUnits;
+      if (saved === undefined) return;
+      primeHeparinInput.value = String(saved);
+      updateHeparinUI();
+    });
+  }
+  const primeForgetButton = el('hep2-prime-heparin-forget');
+  if (primeForgetButton) {
+    primeForgetButton.addEventListener('click', () => {
+      clearInstitutionDefaults(['circuitPrimeHeparinUnits']);
+      renderInstitutionDefaultsBar(getHeparinInstitutionDefaultsConfig());
+      updateHeparinUI();
+    });
+  }
   ['hep2-additional-ufh', 'hep2-prime-heparin', 'hep2-custom-ufh', 'hep2-protamine-ratio-custom'].forEach(id => {
     const node = el(id);
     if (node) node.addEventListener('input', updateHeparinUI);
@@ -10979,7 +10992,7 @@ function initCpbSetupPage() {
     setValue('cs-hep-strategy', 'auto');
     setValue('cs-prot-ratio', saved.protamineRatio ?? 0.8);
     setValue('cs-prot-basis', saved.protamineBasis ?? 'total');
-    setValue('cs-hep-prime', saved.circuitPrimeHeparinUnits ?? '');
+    setValue('cs-hep-prime', '');
   };
   applyProtocolDefaults();
 
@@ -11369,6 +11382,8 @@ function initCpbSetupPage() {
   const toggleHidden = (id, hidden) => { const node = el(id); if (node && node.classList) node.classList.toggle('cs-hidden', hidden); };
   let plannedBolus = null;
   const usePlan = el('cs-hep-use-plan');
+  const primeIncludeButton = el('cs-hep-prime-include');
+  if (primeIncludeButton) primeIncludeButton.addEventListener('click', () => { if (saved.circuitPrimeHeparinUnits !== undefined) { setValue('cs-hep-prime', saved.circuitPrimeHeparinUnits); render(); } });
   if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { setValue('cs-hep-given', plannedBolus); render(); } });
 
   const renderHeparinProtamine = ({ patientType, heightCm, weightKg, bsaMethod }) => {
@@ -11414,9 +11429,12 @@ function initCpbSetupPage() {
     toggleHidden('cs-prot-custom-wrap', basis !== 'custom');
     if (usePlan) usePlan.disabled = !plannedBolus;
     setText('cs-hep-use-plan', plannedBolus ? `Use planned bolus (${fmtUnits(plannedBolus)} U)` : 'Use planned bolus');
+    // The saved prime heparin is offered, never added on its own: one tap puts it in this case.
     const primeValue = String(el('cs-hep-prime')?.value ?? '').trim();
-    const primeIsSavedDefault = saved.circuitPrimeHeparinUnits !== undefined && primeValue !== '' && Number(primeValue) === saved.circuitPrimeHeparinUnits;
-    setText('cs-hep-prime-note', primeIsSavedDefault && basis === 'total' ? PRIME_HEPARIN_DEFAULT_NOTE : '');
+    const offerSavedPrime = saved.circuitPrimeHeparinUnits !== undefined && primeValue === '';
+    const primeInclude = el('cs-hep-prime-include');
+    if (primeInclude) primeInclude.textContent = offerSavedPrime ? primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits) : '';
+    toggleHidden('cs-hep-prime-include', !offerSavedPrime);
     const prot = computeCpbSetupProtamine({
       basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
       prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')

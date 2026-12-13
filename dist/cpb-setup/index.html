@@ -578,7 +578,7 @@
           </div>
         </header>
         <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">Values you enter are kept on this device until you start a new case (up to 24 h).</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis, circuit prime heparin) are applied. Only the numbers on this page are kept, with no names or identifiers.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
@@ -852,7 +852,7 @@
                 <p id="cs-prot-negative-warn" class="cs-hidden text-xs font-semibold text-amber-700 dark:text-amber-300" role="status"></p>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                   <button type="button" id="cs-hep-use-plan" class="cs-link">Use planned bolus</button>
-                  <span id="cs-hep-prime-note" class="cs-note"></span>
+                  <button type="button" id="cs-hep-prime-include" class="cs-link cs-hidden"></button>
                 </div>
                 <div class="cs-site-group">
                   <div class="cs-site-group-head"><span class="cs-note">Reference (basis)</span></div>

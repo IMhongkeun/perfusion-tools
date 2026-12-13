@@ -354,7 +354,8 @@ assert(initSource.includes("setValue('cs-hep-given', plannedBolus)"), 'Planned b
 // Saved institution defaults feed the steps; New case returns to them and clears the UFH given.
 for (const key of ['heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits']) assert(initSource.includes(`saved.${key}`), `${key} default used`);
 assert(initSource.includes("['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));"));
-assert(initSource.includes('PRIME_HEPARIN_DEFAULT_NOTE'), 'Saved prime heparin note as on the Heparin page');
+assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
+  'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
 for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {
   assert(caseApi.CPB_SETUP_CASE_FIELDS.includes(id), `${id} kept with the case`);
 }
