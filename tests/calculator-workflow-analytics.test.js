@@ -159,7 +159,8 @@ function createWorkflowHarness(route, mode = 'record') {
   const target = node();
   return { sandbox, calls, nodes: resultNodes, target,
     setSegment: segment => { primingSegment = segment; },
-    interact: (isTrusted = true, eventTarget = target) => listeners.input({ type: 'input', target: eventTarget, isTrusted }) };
+    interact: (isTrusted = true, eventTarget = target) => listeners.input({ type: 'input', target: eventTarget, isTrusted }),
+    click: (eventTarget, isTrusted = true) => listeners.click({ type: 'click', target: eventTarget, isTrusted }) };
 }
 
 for (const [route, resultId] of [
@@ -220,5 +221,27 @@ for (const [route, mode, resultId] of [
   h.interact();
   assert.strictEqual(h.calls.at(-1)[0], 'complete');
   assert.strictEqual(h.calls.at(-1)[2], mode);
+}
+// Trusted click on #onpump_use_pre_hct must emit On-pump start + complete without requiring a follow-up manual edit.
+{
+  const h = createWorkflowHarness('/predicted-hct/', 'onpump');
+  h.nodes.pred_hct_result.textContent = '28.5%';
+  const usePreBtn = {
+    id: 'onpump_use_pre_hct',
+    inCalculator: true,
+    hidden: false,
+    parentElement: null,
+    classList: { contains: () => false },
+    getAttribute: () => null,
+    closest: selector => (selector === 'button' ? usePreBtn : null),
+    matches: selector => selector.split(',').some(part => part.trim() === '#onpump_use_pre_hct')
+  };
+  h.click(usePreBtn, false);
+  assert.strictEqual(h.calls.length, 0, 'Untrusted click on #onpump_use_pre_hct must not emit events.');
+  h.click(usePreBtn, true);
+  assert.deepStrictEqual(h.calls, [
+    ['start', 'predicted_hct', 'onpump', true],
+    ['complete', 'predicted_hct', 'onpump']
+  ], 'Trusted click on #onpump_use_pre_hct emits On-pump calculation start and complete.');
 }
 console.log('Calculator readiness and trusted-interaction wiring verified across routes and modes (VM).');

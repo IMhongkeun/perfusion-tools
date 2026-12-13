@@ -4319,6 +4319,7 @@ function applyHctInstitutionDefaults() {
   ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
   syncEbvCoefWithInstitutionDefault('pttype', 'ebv_coef');
   syncEbvCoefWithInstitutionDefault('onpump_pttype', 'onpump_ebv_coef');
+  if (typeof syncPreBaselineToOnPump === 'function') syncPreBaselineToOnPump('prime');
 }
 
 function applyHctSiteDefaults() {
@@ -4327,6 +4328,8 @@ function applyHctSiteDefaults() {
     const input = el(id);
     if (input) input.value = input.defaultValue;
   });
+  const onPumpPrime = el('onpump_prime');
+  if (onPumpPrime?.dataset) delete onPumpPrime.dataset.manualOverride;
   ['ebv_coef', 'onpump_ebv_coef'].forEach(id => {
     const input = el(id);
     if (input && input.dataset.institutionDefault === 'true') {
@@ -4335,12 +4338,15 @@ function applyHctSiteDefaults() {
     }
   });
   ['pttype', 'onpump_pttype'].forEach(updateEbvPatientTypeLabels);
+  if (typeof syncPreBaselineToOnPump === 'function') syncPreBaselineToOnPump('prime');
 }
 
 function readHctInstitutionDefaultInputs() {
   const isOnPumpMode = (el('hct_mode')?.value || 'pre') === 'onpump';
+  // Keep RBC-inclusive synced On-pump prime out of the shared crystalloid prime default unless explicitly overridden.
+  const onPumpPrimeOverridden = el('onpump_prime')?.dataset?.manualOverride === 'true';
   const ids = isOnPumpMode
-    ? { prime: 'onpump_prime', rbcVolume: 'onpump_rbc_unit_vol', rbcHct: 'onpump_rbc_hct', coef: 'onpump_ebv_coef', patientType: 'onpump_pttype' }
+    ? { prime: onPumpPrimeOverridden ? 'onpump_prime' : 'prime', rbcVolume: 'onpump_rbc_unit_vol', rbcHct: 'onpump_rbc_hct', coef: 'onpump_ebv_coef', patientType: 'onpump_pttype' }
     : { prime: 'prime', rbcVolume: 'rbc_unit_vol', rbcHct: 'rbc_hct', coef: 'ebv_coef', patientType: 'pttype' };
   const result = { values: {}, invalidLabels: [] };
   collectInstitutionDefaultInput(result, 'primeVolumeMl', el(ids.prime)?.value);
@@ -12925,7 +12931,7 @@ function initCalculatorAnalytics() {
   const calculationButtonSelector = [
     '.time-start-now', '.time-end-now', '.time-live-start', '.time-live-stop',
     '[data-transplant-now]', '#priming-add-tubing-item', '#priming-add-oxygenator-item',
-    '#phn-calc-bsa-btn', '#phn-use-bsa-btn', '[data-tubing-inch]',
+    '#phn-calc-bsa-btn', '#phn-use-bsa-btn', '#onpump_use_pre_hct', '[data-tubing-inch]',
     '[data-hep-dose]', '[data-hep-bsa-method]', '#bsa-unit-metric', '#bsa-unit-imperial',
     '#target-260', '#target-280', '#target-300', '#target-360'
   ].join(',');

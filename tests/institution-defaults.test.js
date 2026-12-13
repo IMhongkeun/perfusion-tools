@@ -189,6 +189,38 @@ function loadModule({ storage = null, elements = {} } = {}) {
   elements.prime.value = '5000';
   const invalid = api.readHctInstitutionDefaultInputs();
   assert.deepStrictEqual(Array.from(invalid.invalidLabels), ['Prime volume must be 0–3000 mL']);
+
+  // On-pump mode with synced RBC-inclusive prime (not manually overridden) must save raw Pre-CPB prime, not the inflated synced value.
+  elements.hct_mode.value = 'onpump';
+  elements.prime.value = '1200';
+  elements.onpump_prime.value = '1500';
+  delete elements.onpump_prime.dataset.manualOverride;
+  elements.onpump_rbc_unit_vol.value = '300';
+  elements.onpump_rbc_hct.value = '60';
+  const syncedOnPumpSave = api.readHctInstitutionDefaultInputs();
+  assert.strictEqual(syncedOnPumpSave.values.primeVolumeMl, 1200, 'Synced RBC-inclusive On-pump prime is not persisted as the shared prime default.');
+  // Explicit manual override in On-pump mode is still honored when saving defaults.
+  elements.onpump_prime.dataset.manualOverride = 'true';
+  elements.onpump_prime.value = '1350';
+  const overriddenOnPumpSave = api.readHctInstitutionDefaultInputs();
+  assert.strictEqual(overriddenOnPumpSave.values.primeVolumeMl, 1350, 'Explicitly overridden On-pump prime is read when saving defaults.');
+  delete elements.onpump_prime.dataset.manualOverride;
+
+  // Applying saved defaults re-syncs effective On-pump prime when syncPreBaselineToOnPump is wired.
+  let resyncedKey = null;
+  const syncContext = {
+    window: { localStorage: storage },
+    document: { getElementById: (id) => elements[id] || null },
+    syncPreBaselineToOnPump: (key) => { resyncedKey = key; elements.onpump_prime.value = '1500'; },
+    console
+  };
+  vm.createContext(syncContext);
+  vm.runInContext(`${sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom')}\n${sliceBetween('// Shows a saved coefficient in the patient-type options', 'function getHctInstitutionDefaultsConfig')}\nthis.api = { saveInstitutionDefaults, applyHctInstitutionDefaults };`, syncContext);
+  assert.strictEqual(syncContext.api.saveInstitutionDefaults({ primeVolumeMl: 1200 }).ok, true);
+  syncContext.api.applyHctInstitutionDefaults();
+  assert.strictEqual(resyncedKey, 'prime');
+  assert.strictEqual(elements.prime.value, '1200');
+  assert.strictEqual(elements.onpump_prime.value, '1500', 'Effective On-pump prime is re-synced after applying saved defaults.');
 }
 
 // Heparin: blank custom protamine ratio refuses the save; programmatic ratio changes refresh the mobile summary.
