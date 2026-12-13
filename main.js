@@ -13350,7 +13350,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const onPumpSection = el('hct-onpump-mode');
     if (onPumpSection) {
-      const onPumpOverrideIds = new Set(ONPUMP_SYNCED_FIELDS.map(([id]) => id));
+      const onPumpOverrideIds = new Set(ONPUMP_SYNCED_FIELDS);
       const handleOnPumpInteraction = (event) => {
         const target = event.target;
         if (target && onPumpOverrideIds.has(target.id)) target.dataset.manualOverride = 'true';

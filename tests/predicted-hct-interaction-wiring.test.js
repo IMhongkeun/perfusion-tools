@@ -40,4 +40,26 @@ fakeDocument.activeElement = text;
 onWheel({ target: text });
 assert(!unfocused.blurred && !text.blurred);
 
+// Typing into an On-pump RBC product field must mark it as a manual override,
+// otherwise the next Pre-CPB sync silently replaces the value.
+const syncedDeclaration = mainJs.match(/const ONPUMP_SYNCED_FIELDS = [^\n]+;/);
+const onPumpStart = wiring.indexOf("const onPumpSection = el('hct-onpump-mode');");
+const onPumpEnd = wiring.indexOf("const usePreHctBtn", onPumpStart);
+assert(syncedDeclaration && onPumpStart >= 0 && onPumpEnd > onPumpStart, 'On-pump wiring block must exist.');
+const listeners = {};
+const section = { addEventListener: (type, handler) => { listeners[type] = handler; } };
+new Function('el', 'setHctMode', 'restoreOnPumpSyncIfCleared', 'updateHct',
+  `${syncedDeclaration[0]}\n${wiring.slice(onPumpStart, onPumpEnd)}`)(
+  (id) => (id === 'hct-onpump-mode' ? section : null), () => {}, () => false, () => {});
+for (const type of ['input', 'change']) {
+  for (const id of ['onpump_rbc_unit_vol', 'onpump_rbc_hct']) {
+    const target = { id, dataset: {} };
+    listeners[type]({ type, target });
+    assert.strictEqual(target.dataset.manualOverride, 'true', `${id} ${type} must be kept as a manual override.`);
+  }
+}
+const unsynced = { id: 'onpump_fluids', dataset: {} };
+listeners.input({ type: 'input', target: unsynced });
+assert.strictEqual(unsynced.dataset.manualOverride, undefined);
+
 console.log('Predicted Hct interaction wiring verified.');
