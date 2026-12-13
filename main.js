@@ -10906,6 +10906,7 @@ const CPB_SETUP_HEPARIN_DOSES = [250, 300, 350, 400];
 // above 20 kg). It is a starting point only: confirm with ACT and heparin concentration.
 const CPB_SETUP_PEDIATRIC_HEPARIN_DOSE = 400;
 const CPB_SETUP_PROTAMINE_RATIOS = [0.6, 0.8, 0.9, 1.0];
+const CPB_SETUP_PROTAMINE_ROUND_MG = 5;
 const CPB_SETUP_PROTAMINE_BASES = [
   { id: 'total', label: 'Total UFH', short: 'total UFH' },
   { id: 'initial', label: 'Initial bolus', short: 'initial bolus' },
@@ -10913,7 +10914,7 @@ const CPB_SETUP_PROTAMINE_BASES = [
 ];
 
 // Same formula as the Heparin Management page: protamine mg = UFH reference ÷ 100 × ratio, also shown
-// rounded to 25 mg. Total and initial references need the initial UFH actually given (not the plan);
+// rounded to the nearest 5 mg for drawing up (CPB setup only; the Heparin page rounds to 25 mg). Total and initial references need the initial UFH actually given (not the plan);
 // a blank or negative additional or prime amount counts as 0.
 function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additional, prime, customReference }) {
   const given = initialGiven > 0 ? initialGiven : null;
@@ -10929,7 +10930,7 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
   const mg = byBasis[basis] ?? null;
   return {
     references, byBasis, ratioValid, reference: references[basis] ?? null, mg,
-    rounded: mg !== null ? Math.round(mg / 25) * 25 : null,
+    rounded: mg !== null ? Math.round(mg / CPB_SETUP_PROTAMINE_ROUND_MG) * CPB_SETUP_PROTAMINE_ROUND_MG : null,
     needsGiven: basis !== 'custom' && given === null
   };
 }

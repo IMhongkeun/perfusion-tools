@@ -317,12 +317,12 @@ assert(mainJs.includes('const CPB_SETUP_GRAFT_SIZES_MM = [8, 10];'));
 // --- Steps 5–6: heparin and protamine reuse the Heparin Management rules ---
 const hepContext = { Math, Number, console };
 vm.createContext(hepContext);
-vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
+vm.runInContext(['CPB_SETUP_PROTAMINE_BASES', 'CPB_SETUP_PROTAMINE_ROUND_MG', 'computeCpbSetupProtamine'].map(extract).join('\n') + '\nthis.api = { computeCpbSetupProtamine };', hepContext);
 const { computeCpbSetupProtamine } = hepContext.api;
 const prot = (args) => JSON.parse(JSON.stringify(computeCpbSetupProtamine(args)));
 // 21,600 U given + 5,000 additional + 5,000 prime = 31,600 U total; × 0.8 / 100 = 252.8 mg (≈ 250 mg).
 let pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 21600, additional: 5000, prime: 5000, customReference: null });
-close(pr.mg, 252.8, 9, 'Total UFH protamine'); assert.strictEqual(pr.rounded, 250); assert.strictEqual(pr.reference, 31600);
+close(pr.mg, 252.8, 9, 'Total UFH protamine'); assert.strictEqual(pr.rounded, 255, 'Nearest 5 mg'); assert.strictEqual(pr.reference, 31600);
 close(pr.byBasis.initial, 172.8, 9, 'Initial-bolus protamine'); assert.strictEqual(pr.byBasis.custom, null);
 pr = prot({ basis: 'custom', ratio: 1.0, initialGiven: null, additional: 0, prime: 0, customReference: 20000 });
 close(pr.mg, 200, 9, 'Custom reference protamine'); assert.strictEqual(pr.needsGiven, false);
@@ -332,7 +332,9 @@ pr = prot({ basis: 'initial', ratio: null, initialGiven: 20000 });
 assert.strictEqual(pr.mg, null); assert.strictEqual(pr.ratioValid, false);
 pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: -5000, prime: null });
 close(pr.mg, 160, 9, 'Negative or blank extras count as 0');
-// Same formula text as the Heparin Management page (UFH reference ÷ 100 × ratio, 25 mg rounding).
+assert.strictEqual(prot({ basis: 'initial', ratio: 0.8, initialGiven: 20235 }).rounded, 160, '161.9 mg → 160 mg');
+assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16250 }).rounded, 165, '162.5 mg → 165 mg');
+// Same formula as the Heparin Management page (UFH reference ÷ 100 × ratio).
 assert(mainJs.includes('const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;'));
 assert(mainJs.includes('const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);'));
 // Heparin bolus uses the Heparin Management plan; children are dosed on TBW; the plan is never used as UFH given unless copied.
