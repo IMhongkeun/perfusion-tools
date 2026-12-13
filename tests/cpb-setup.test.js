@@ -365,6 +365,9 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io']) {
+  assert(new RegExp(`id="${id}"[^>]*placeholder="0"`).test(html) && !new RegExp(`id="${id}"[^>]*value="0"`).test(html), `${id} starts blank (shown as 0)`);
+}
 assert(html.includes('.cs-step-head[aria-expanded="true"] .cs-step-summary { display: none; }'), 'Open steps do not repeat their result in the header');
 assert(html.includes('@media (max-width: 768px) { .cs-field select { min-height: 44px; } }'), 'Selects match the 44 px inputs on phones');
 // Outputs stand out: result lines put the bold value first; prompts stay plain notes.
