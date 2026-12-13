@@ -1894,7 +1894,7 @@ function firstValidationMessage(validations) {
   return validations.find(Boolean) || '';
 }
 
-function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preCpbHct, primeVolumeMl, additionalCrystalloidMl = 0, ultrafiltrationRemovedMl = 0, rbcUnits = 0, rbcVolumePerUnitMl = 300, rbcUnitHct = 60 }) {
+function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preCpbHct, primeVolumeMl, additionalCrystalloidMl = 0, ultrafiltrationRemovedMl = 0, rbcUnits = 0, rbcVolumePerUnitMl = 300, rbcUnitHct = 60, replaceCrystalloidInPrime = false }) {
   const hasExplicitEbvCoef = ebvCoefValue !== undefined;
   const safeEbvCoef = hasExplicitEbvCoef ? ebvCoefValue : ebvCoef(patientType);
   const validationMessage = firstValidationMessage([
@@ -1915,6 +1915,10 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
       patientRbcMl: null,
       transfusedRbcVolumeMl: null,
       transfusedRbcCellVolumeMl: null,
+      effectiveCrystalloidPrimeMl: null,
+      effectivePrimeVolumeMl: null,
+      deductedCrystalloidMl: null,
+      rbcExceedsPrime: false,
       totalVolumeMl: null,
       finalRbcVolumeMl: null,
       resultHctPercent: null
@@ -1926,7 +1930,13 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
   const hasRbcPrime = rbcUnits > 0;
   const transfusedRbcVolumeMl = hasRbcPrime ? rbcUnits * rbcVolumePerUnitMl : 0;
   const transfusedRbcCellVolumeMl = hasRbcPrime ? transfusedRbcVolumeMl * (rbcUnitHct / 100) : 0;
-  const totalVolumeMl = ebvMl + primeVolumeMl + additionalCrystalloidMl + transfusedRbcVolumeMl - ultrafiltrationRemovedMl;
+  // When replaceCrystalloidInPrime is enabled, RBC added to the prime replaces an equal crystalloid volume
+  // down to 0 mL crystalloid so total circuit prime stays fixed unless RBC volume itself exceeds primeVolumeMl.
+  const deductedCrystalloidMl = replaceCrystalloidInPrime && hasRbcPrime ? Math.min(primeVolumeMl, transfusedRbcVolumeMl) : 0;
+  const effectiveCrystalloidPrimeMl = primeVolumeMl - deductedCrystalloidMl;
+  const effectivePrimeVolumeMl = effectiveCrystalloidPrimeMl + transfusedRbcVolumeMl;
+  const rbcExceedsPrime = Boolean(replaceCrystalloidInPrime && hasRbcPrime && transfusedRbcVolumeMl > primeVolumeMl);
+  const totalVolumeMl = ebvMl + effectivePrimeVolumeMl + additionalCrystalloidMl - ultrafiltrationRemovedMl;
   const finalRbcVolumeMl = patientRbcMl + transfusedRbcCellVolumeMl;
 
   if (!(totalVolumeMl > 0)) {
@@ -1935,6 +1945,10 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
       patientRbcMl,
       transfusedRbcVolumeMl,
       transfusedRbcCellVolumeMl,
+      effectiveCrystalloidPrimeMl,
+      effectivePrimeVolumeMl,
+      deductedCrystalloidMl,
+      rbcExceedsPrime,
       totalVolumeMl,
       finalRbcVolumeMl,
       resultHctPercent: null,
@@ -1950,6 +1964,10 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
       patientRbcMl,
       transfusedRbcVolumeMl,
       transfusedRbcCellVolumeMl,
+      effectiveCrystalloidPrimeMl,
+      effectivePrimeVolumeMl,
+      deductedCrystalloidMl,
+      rbcExceedsPrime,
       totalVolumeMl,
       finalRbcVolumeMl,
       resultHctPercent: null,
@@ -1959,15 +1977,15 @@ function calculatePreCpbHct({ patientType, ebvCoef: ebvCoefValue, weightKg, preC
   }
 
   const resultHctPercent = (finalRbcVolumeMl / totalVolumeMl) * 100;
-  return { ebvMl, patientRbcMl, transfusedRbcVolumeMl, transfusedRbcCellVolumeMl, totalVolumeMl, finalRbcVolumeMl, resultHctPercent, validationMessage: '', invalidInput: false, invalidCurrentVolume: false, invalidFinalVolume: false };
+  return { ebvMl, patientRbcMl, transfusedRbcVolumeMl, transfusedRbcCellVolumeMl, effectiveCrystalloidPrimeMl, effectivePrimeVolumeMl, deductedCrystalloidMl, rbcExceedsPrime, totalVolumeMl, finalRbcVolumeMl, resultHctPercent, validationMessage: '', invalidInput: false, invalidCurrentVolume: false, invalidFinalVolume: false };
 }
 
-function computePredictedHct({ pttype, weight, pre, prime, fluids = 0, removed = 0, rbcUnits = 0, rbcUnitVol = 300, rbcHct = 60, ebvCoefValue }) {
-  const r = calculatePreCpbHct({ patientType: pttype, ebvCoef: ebvCoefValue, weightKg: weight, preCpbHct: pre, primeVolumeMl: prime, additionalCrystalloidMl: fluids, ultrafiltrationRemovedMl: removed, rbcUnits, rbcVolumePerUnitMl: rbcUnitVol, rbcUnitHct: rbcHct });
-  return { ebv: r.ebvMl, totalVol: r.totalVolumeMl, hct: r.resultHctPercent, validationMessage: r.validationMessage, invalidInput: r.invalidInput, invalidFinalVolume: r.invalidFinalVolume };
+function computePredictedHct({ pttype, weight, pre, prime, fluids = 0, removed = 0, rbcUnits = 0, rbcUnitVol = 300, rbcHct = 60, ebvCoefValue, replaceCrystalloidInPrime = false }) {
+  const r = calculatePreCpbHct({ patientType: pttype, ebvCoef: ebvCoefValue, weightKg: weight, preCpbHct: pre, primeVolumeMl: prime, additionalCrystalloidMl: fluids, ultrafiltrationRemovedMl: removed, rbcUnits, rbcVolumePerUnitMl: rbcUnitVol, rbcUnitHct: rbcHct, replaceCrystalloidInPrime });
+  return { ebv: r.ebvMl, totalVol: r.totalVolumeMl, hct: r.resultHctPercent, effectiveCrystalloidPrimeMl: r.effectiveCrystalloidPrimeMl, effectivePrimeVolumeMl: r.effectivePrimeVolumeMl, transfusedRbcVolumeMl: r.transfusedRbcVolumeMl, rbcExceedsPrime: r.rbcExceedsPrime, validationMessage: r.validationMessage, invalidInput: r.invalidInput, invalidFinalVolume: r.invalidFinalVolume };
 }
 
-function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, primeVolume, netIoChange = 0, currentHct, addedCrystalloid = 0, rbcUnits = 0, rbcUnitVol = 300, rbcUnitHct = 60, ultrafiltrationRemoved = 0 }) {
+function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, primeVolume, netIoChange = 0, currentHct, addedCrystalloid = 0, rbcUnits = 0, rbcUnitVol = 300, rbcUnitHct = 60, ultrafiltrationRemoved = 0, matchRbcWithHf = false }) {
   const hasExplicitEbvCoef = ebvCoefValue !== undefined;
   const safeEbvCoef = hasExplicitEbvCoef ? ebvCoefValue : ebvCoef(patientType);
   const validationMessage = firstValidationMessage([
@@ -1990,6 +2008,9 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
       currentTotalVolume: null,
       currentRbcVolume: null,
       addedRbcVolume: null,
+      totalRbcProductVolume: null,
+      autoHfRemoved: null,
+      totalHfRemoved: null,
       finalTotalVolume: null,
       predictedHct: null,
       hctChange: null
@@ -2001,7 +2022,10 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
   const currentTotalVolume = baseCpbVolume + netIoChange;
   const totalRbcProductVolume = rbcUnits * rbcUnitVol;
   const addedRbcVolume = totalRbcProductVolume * (rbcUnitHct / 100);
-  const finalTotalVolume = currentTotalVolume + addedCrystalloid + totalRbcProductVolume - ultrafiltrationRemoved;
+  // When matchRbcWithHf is enabled, an equal volume of RBC-free fluid is removed via HF to keep RBC transfusion volume-neutral.
+  const autoHfRemoved = matchRbcWithHf ? totalRbcProductVolume : 0;
+  const totalHfRemoved = autoHfRemoved + ultrafiltrationRemoved;
+  const finalTotalVolume = currentTotalVolume + addedCrystalloid + totalRbcProductVolume - totalHfRemoved;
   const hasValidCurrentVolume = Number.isFinite(currentTotalVolume) && currentTotalVolume > 0;
   const hasValidFinalVolume = Number.isFinite(finalTotalVolume) && finalTotalVolume > 0;
   const invalidCurrentVolume = !hasValidCurrentVolume;
@@ -2013,13 +2037,13 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
       : '';
 
   if (invalidCurrentVolume) {
-    return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume: null, addedRbcVolume, finalTotalVolume, predictedHct: null, hctChange: null, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: volumeValidationMessage };
+    return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume: null, addedRbcVolume, totalRbcProductVolume, autoHfRemoved, totalHfRemoved, finalTotalVolume, predictedHct: null, hctChange: null, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: volumeValidationMessage };
   }
 
   // Current Hct is assumed to already include prior dilution, transfusion, and HF/UF effects.
   const currentRbcVolume = currentTotalVolume * (currentHct / 100);
   if (invalidFinalVolume) {
-    return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, finalTotalVolume, predictedHct: null, hctChange: null, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: volumeValidationMessage };
+    return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, totalRbcProductVolume, autoHfRemoved, totalHfRemoved, finalTotalVolume, predictedHct: null, hctChange: null, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: volumeValidationMessage };
   }
 
   // Planned HF/UF removal is modeled as RBC-free fluid removal, so final total volume cannot be smaller than total RBC volume (Hct > 100%).
@@ -2031,6 +2055,9 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
       currentTotalVolume,
       currentRbcVolume,
       addedRbcVolume,
+      totalRbcProductVolume,
+      autoHfRemoved,
+      totalHfRemoved,
       finalTotalVolume,
       predictedHct: null,
       hctChange: null,
@@ -2043,7 +2070,7 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
 
   const predictedHct = (totalRbcVolume / finalTotalVolume) * 100;
   const hctChange = predictedHct - currentHct;
-  return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, finalTotalVolume, predictedHct, hctChange, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: '' };
+  return { ebv, baseCpbVolume, currentTotalVolume, currentRbcVolume, addedRbcVolume, totalRbcProductVolume, autoHfRemoved, totalHfRemoved, finalTotalVolume, predictedHct, hctChange, invalidInput: false, invalidCurrentVolume, invalidFinalVolume, validationMessage: '' };
 }
 
 function computeTargetHctScenarios({ currentTotalVolume, currentRbcVolume, currentHct, targetHct, rbcVolPerUnit, rbcProductHctPercent }) {
@@ -3704,6 +3731,8 @@ function updateHct() {
   }
 
   if (isOnPumpMode) {
+    const matchRbcWithHf = Boolean(el('onpump_match_rbc_hf')?.checked);
+    const additionalUfRemoved = readHctNumericInputValue('onpump_removed');
     const r = computeOnPumpHctAdjustment({
       patientType: el('onpump_pttype')?.value,
       weightKg: readHctNumericInputValue('onpump_weight'),
@@ -3716,11 +3745,20 @@ function updateHct() {
       rbcUnits: readHctNumericInputValue('onpump_rbc_units'),
       rbcUnitVol: readHctNumericInputValue('onpump_rbc_unit_vol'),
       rbcUnitHct: readHctNumericInputValue('onpump_rbc_hct'),
-      ultrafiltrationRemoved: readHctNumericInputValue('onpump_removed')
+      ultrafiltrationRemoved: additionalUfRemoved,
+      matchRbcWithHf
     });
     if (leftLabelEl) leftLabelEl.textContent = 'Current Vol';
     if (rightLabelEl) rightLabelEl.textContent = 'Final Vol';
     const hasOnPumpValidation = !!r.validationMessage;
+    const hfTotalNoteEl = el('onpump_hf_total_note');
+    if (hfTotalNoteEl) {
+      const showHfNote = !hasOnPumpValidation && matchRbcWithHf && r.autoHfRemoved > 0;
+      hfTotalNoteEl.textContent = showHfNote
+        ? `Total HF/UF removed: ${formatTargetVolume(r.totalHfRemoved)} mL (${formatTargetVolume(r.autoHfRemoved)} mL RBC-matched${additionalUfRemoved > 0 ? ` + ${formatTargetVolume(additionalUfRemoved)} mL additional` : ''}).`
+        : '';
+      if (hfTotalNoteEl.classList) hfTotalNoteEl.classList.toggle('hidden', !showHfNote);
+    }
     const resultStatus = getHctResultStatus(true, r.validationMessage);
     const onPumpStatusEl = el('hct-onpump-result-status');
     if (onPumpStatusEl) onPumpStatusEl.textContent = resultStatus.label;
@@ -3752,6 +3790,7 @@ function updateHct() {
   }
 
   const pttype = el('pttype').value;
+  const replaceCrystalloidInPrime = Boolean(el('rbc_replace_prime')?.checked);
   const payload = {
     pttype,
     weight: readHctNumericInputValue('wt_hct'),
@@ -3763,7 +3802,8 @@ function updateHct() {
     rbcUnits: readHctNumericInputValue('rbc_units'),
     rbcUnitVol: readHctNumericInputValue('rbc_unit_vol'),
     rbcHct: readHctNumericInputValue('rbc_hct'),
-    ebvCoefValue: readOptionalNumericInputValue('ebv_coef')
+    ebvCoefValue: readOptionalNumericInputValue('ebv_coef'),
+    replaceCrystalloidInPrime
   };
   const r = computePredictedHct(payload);
   const resultStatus = getHctResultStatus(false, r.validationMessage);
@@ -3771,10 +3811,24 @@ function updateHct() {
   if (preStatusEl) preStatusEl.textContent = resultStatus.label;
   if (leftLabelEl) leftLabelEl.textContent = 'EBV';
   if (rightLabelEl) rightLabelEl.textContent = 'Total Vol';
+  const primeSplitEl = el('hct-pre-prime-split');
   if (r.validationMessage) {
+    if (primeSplitEl) {
+      primeSplitEl.textContent = '';
+      if (primeSplitEl.classList) primeSplitEl.classList.add('hidden');
+    }
     clearPredictedHctPrimaryOutputs(resultStatus.message);
     if (modeHelpEl) modeHelpEl.textContent = resultStatus.message;
     return;
+  }
+  if (primeSplitEl) {
+    const showPrimeSplit = replaceCrystalloidInPrime && r.transfusedRbcVolumeMl > 0;
+    primeSplitEl.textContent = showPrimeSplit
+      ? (r.rbcExceedsPrime
+        ? `RBC prime (${formatTargetVolume(r.transfusedRbcVolumeMl)} mL) exceeds entered prime (${formatTargetVolume(payload.prime)} mL); crystalloid prime reduced to 0 mL (${formatTargetVolume(r.effectivePrimeVolumeMl)} mL total prime).`
+        : `Prime split: ${formatTargetVolume(r.effectiveCrystalloidPrimeMl)} mL crystalloid + ${formatTargetVolume(r.transfusedRbcVolumeMl)} mL RBC = ${formatTargetVolume(r.effectivePrimeVolumeMl)} mL total prime.`)
+      : '';
+    if (primeSplitEl.classList) primeSplitEl.classList.toggle('hidden', !showPrimeSplit);
   }
   if (modeHelpEl) modeHelpEl.textContent = 'Estimate dilutional hematocrit at CPB initiation.';
   setText('ebv', formatFiniteMl(r.ebv));
@@ -10686,7 +10740,7 @@ const CPB_SETUP_PATIENT_LABELS = { adult_m: 'Adult M', adult_f: 'Adult F', child
 const CPB_SETUP_CASE_STORAGE_KEY = 'perfusiontools.cpbSetup.case.v1';
 const CPB_SETUP_CASE_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
 const CPB_SETUP_CASE_FIELDS = ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef',
-  'cs-prime-rbc-units', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+  'cs-prime-rbc-units', 'cs-prime-replace-crystalloid', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
   'cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref'];
 
 function getCpbSetupCaseStorage() {
@@ -10745,29 +10799,38 @@ function clearCpbSetupCase(storage = getCpbSetupCaseStorage()) {
   try { storage.removeItem(CPB_SETUP_CASE_STORAGE_KEY); } catch (_) { /* Nothing kept, nothing to clear. */ }
 }
 
-function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits = 0, rbcUnitVolumeMl, rbcUnitHctPercent, targetDo2i, sao2, pao2 }) {
+function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits = 0, rbcUnitVolumeMl, rbcUnitHctPercent, replaceCrystalloidInPrime = false, targetDo2i, sao2, pao2 }) {
   const hasBody = heightCm > 0 && weightKg > 0;
   const bsa = hasBody ? computeBSA(heightCm, weightKg, bsaMethod) : null;
   const bmi = hasBody ? weightKg / Math.pow(heightCm / 100, 2) : null;
   let hct = null;
   let ebvMl = null;
+  let effectiveCrystalloidPrimeMl = null;
+  let effectivePrimeVolumeMl = null;
+  let transfusedRbcVolumeMl = null;
+  let rbcExceedsPrime = false;
   let hctMessage = '';
   if (weightKg > 0 && preCpbHct > 0 && primeVolumeMl === null) {
     hctMessage = 'Enter the prime volume (mL).';
   } else if (weightKg > 0 && preCpbHct > 0) {
     const result = calculatePreCpbHct({
       patientType, ebvCoef: ebvCoefValue, weightKg, preCpbHct, primeVolumeMl,
-      rbcUnits: primeRbcUnits, rbcVolumePerUnitMl: rbcUnitVolumeMl, rbcUnitHct: rbcUnitHctPercent
+      rbcUnits: primeRbcUnits, rbcVolumePerUnitMl: rbcUnitVolumeMl, rbcUnitHct: rbcUnitHctPercent,
+      replaceCrystalloidInPrime
     });
     hct = Number.isFinite(result.resultHctPercent) ? result.resultHctPercent : null;
     ebvMl = Number.isFinite(result.ebvMl) ? result.ebvMl : null;
+    effectiveCrystalloidPrimeMl = Number.isFinite(result.effectiveCrystalloidPrimeMl) ? result.effectiveCrystalloidPrimeMl : null;
+    effectivePrimeVolumeMl = Number.isFinite(result.effectivePrimeVolumeMl) ? result.effectivePrimeVolumeMl : null;
+    transfusedRbcVolumeMl = Number.isFinite(result.transfusedRbcVolumeMl) ? result.transfusedRbcVolumeMl : null;
+    rbcExceedsPrime = Boolean(result.rbcExceedsPrime);
     hctMessage = result.validationMessage || '';
   }
   const hb = hct !== null ? hct / CPB_SETUP_HCT_TO_HB_DIVISOR : null;
   // A blank SaO2 or PaO2 is missing, not zero: no CaO2, so no planned flow.
   const cao2 = hb !== null && sao2 > 0 && Number.isFinite(pao2) && pao2 >= 0 ? calcCaO2(hb, sao2, pao2) : null;
   const plannedFlow = bsa && cao2 && targetDo2i > 0 ? calcRequiredFlowLmin(targetDo2i, bsa, cao2) : null;
-  return { bsa, bmi, ebvMl, hct, hb, cao2, plannedFlow, hctMessage };
+  return { bsa, bmi, ebvMl, hct, hb, cao2, plannedFlow, hctMessage, effectiveCrystalloidPrimeMl, effectivePrimeVolumeMl, transfusedRbcVolumeMl, rbcExceedsPrime };
 }
 
 function computeCpbSetupLiveDo2({ flowLmin, hb, sao2, pao2, bsa, targetDo2i }) {
@@ -11048,7 +11111,15 @@ function initCpbSetupPage() {
     const value = Number(input.value);
     return Number.isFinite(value) ? value : null;
   };
-  const setValue = (id, value) => { const input = el(id); if (input) input.value = value === null || value === undefined ? '' : String(value); };
+  const setValue = (id, value) => {
+    const input = el(id);
+    if (!input) return;
+    if (input.type === 'checkbox') {
+      input.checked = value === true || value === '1' || value === 'true';
+      return;
+    }
+    input.value = value === null || value === undefined ? '' : String(value);
+  };
   const fixed = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '–');
   // Lines wrap only between "·" parts, never inside a value such as "Hb ≈ 10.2 g/dL".
   const keepUnits = (text) => text.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join(' · ');
@@ -11627,7 +11698,10 @@ function initCpbSetupPage() {
     const now = Date.now();
     if (!caseState.startedAt) caseState.startedAt = now;
     const fields = {};
-    CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
+    CPB_SETUP_CASE_FIELDS.forEach(id => {
+      const input = el(id);
+      if (input) fields[id] = input.type === 'checkbox' ? (input.checked ? '1' : '0') : String(input.value ?? '');
+    });
     const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
@@ -11744,6 +11818,7 @@ function initCpbSetupPage() {
     if (ebvInput) ebvInput.placeholder = String(defaultEbvCoef(patientType));
     const ebvCoefValue = numberValue('cs-ebv-coef') ?? defaultEbvCoef(patientType);
     const primeRbcUnits = numberValue('cs-prime-rbc-units') ?? 0;
+    const replaceCrystalloidInPrime = Boolean(el('cs-prime-replace-crystalloid')?.checked);
     const targetDo2i = numberValue('cs-target-do2i');
     const sao2 = numberValue('cs-sao2');
     const pao2 = numberValue('cs-pao2');
@@ -11756,7 +11831,7 @@ function initCpbSetupPage() {
 
     const plan = computeCpbSetupPlan({
       patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits,
-      rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct, targetDo2i, sao2, pao2
+      rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct, replaceCrystalloidInPrime, targetDo2i, sao2, pao2
     });
 
     // Step 1
@@ -11787,8 +11862,13 @@ function initCpbSetupPage() {
     if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved || !rbcValid);
 
     if (plan.hct !== null) {
+      const primeSplitDetail = replaceCrystalloidInPrime && plan.transfusedRbcVolumeMl > 0
+        ? (plan.rbcExceedsPrime
+          ? ` · Prime 0 mL crystalloid + ${Math.round(plan.transfusedRbcVolumeMl)} mL RBC (RBC exceeds prime)`
+          : ` · Prime ${Math.round(plan.effectiveCrystalloidPrimeMl)} mL crystalloid + ${Math.round(plan.transfusedRbcVolumeMl)} mL RBC`)
+        : '';
       showResult('cs-hct-result', ['Predicted on-CPB Hct ', { value: `${plan.hct.toFixed(1)}%` }],
-        `Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approx.) · EBV ${Math.round(plan.ebvMl)} mL`);
+        `Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approx.) · EBV ${Math.round(plan.ebvMl)} mL${primeSplitDetail}`);
       setParts('cs-summary-hct', [`Pre-CPB ${preCpbHct}% → on CPB `, { value: `${plan.hct.toFixed(1)}%` }, ` · Hb ≈ ${plan.hb.toFixed(1)} g/dL`]);
     } else {
       showResult('cs-hct-result', null, plan.hctMessage || (weightKg > 0 ? 'Enter pre-CPB Hct.' : 'Enter weight in step 1 and pre-CPB Hct.'));
@@ -11802,22 +11882,31 @@ function initCpbSetupPage() {
     if (primeVolumeMl === null) {
       showResult('cs-whatif-result', null, 'Enter the prime volume (mL) first.');
     } else if (weightKg > 0 && whatIfHct > 0) {
+      const matchRbcWithHf = Boolean(el('cs-whatif-match-rbc-hf')?.checked);
+      const additionalUfRemoved = numberValue('cs-uf-removed') ?? 0;
+      const whatIfPrimeVolume = replaceCrystalloidInPrime
+        ? Math.max(primeVolumeMl, primeRbcUnits * (rbc.volume || 0))
+        : primeVolumeMl + primeRbcUnits * (rbc.volume || 0);
       const whatIf = computeOnPumpHctAdjustment({
-        // The circuit volume at CPB start includes RBC product added to the prime; its cells are
-        // already reflected in the current Hct, so only the volume is added here.
-        patientType, weightKg, ebvCoefValue, primeVolume: primeVolumeMl + primeRbcUnits * (rbc.volume || 0),
+        // The circuit volume at CPB start includes RBC product added to the prime (or fixed prime if crystalloid was replaced);
+        // its cells are already reflected in the current Hct, so only the starting circuit volume is used here.
+        patientType, weightKg, ebvCoefValue, primeVolume: whatIfPrimeVolume,
         netIoChange: numberValue('cs-net-io') ?? 0, currentHct: whatIfHct,
         addedCrystalloid: numberValue('cs-add-fluid') ?? 0, rbcUnits: numberValue('cs-add-rbc-units') ?? 0,
         // When no RBC product is used, an incomplete RBC spec must not block the fluid/UF estimate.
-        rbcUnitVol: rbc.volume || CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl, rbcUnitHct: rbc.hct || CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent, ultrafiltrationRemoved: numberValue('cs-uf-removed') ?? 0
+        rbcUnitVol: rbc.volume || CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl, rbcUnitHct: rbc.hct || CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent, ultrafiltrationRemoved: additionalUfRemoved,
+        matchRbcWithHf
       });
       const usesRbcProduct = (numberValue('cs-add-rbc-units') ?? 0) > 0 || primeRbcUnits > 0;
       if (usesRbcProduct && !rbcValid) {
         showResult('cs-whatif-result', null, 'Enter the RBC unit volume and Hct first.');
       } else if (Number.isFinite(whatIf.predictedHct)) {
         const change = whatIf.predictedHct - whatIfHct;
+        const hfDetail = matchRbcWithHf && whatIf.autoHfRemoved > 0
+          ? ` · Total HF ${Math.round(whatIf.totalHfRemoved)} mL (${Math.round(whatIf.autoHfRemoved)} mL RBC-matched${additionalUfRemoved > 0 ? ` + ${Math.round(additionalUfRemoved)} mL` : ''})`
+          : '';
         showResult('cs-whatif-result', [`Hct ${whatIfHct.toFixed(1)}% → `, { value: `${whatIf.predictedHct.toFixed(1)}%` }, ` (${change >= 0 ? '+' : ''}${change.toFixed(1)})`],
-          `Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`);
+          `Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL${hfDetail}`);
       } else {
         showResult('cs-whatif-result', null, whatIf.validationMessage || '');
       }
@@ -11911,8 +12000,8 @@ function initCpbSetupPage() {
   page.querySelectorAll('[data-cs-toggle]').forEach(button => {
     button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle'), false, button));
   });
-  ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef', 'cs-prime-rbc-units',
-    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+  ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef', 'cs-prime-rbc-units', 'cs-prime-replace-crystalloid',
+    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
     'cs-hep-dose', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-ratio', 'cs-prot-custom-ref'].forEach(id => {
     const input = el(id);
     if (input) {
@@ -11990,6 +12079,8 @@ function initCpbSetupPage() {
     newCase.addEventListener('click', () => {
       ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-ebv-coef', 'cs-cur-hct'].forEach(id => setValue(id, ''));
       setValue('cs-prime-rbc-units', '');
+      setValue('cs-prime-replace-crystalloid', false);
+      setValue('cs-whatif-match-rbc-hf', true);
       // Blank (placeholder 0) is calculated as 0, so there is no 0 to delete before typing.
       ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, ''));
       setValue('cs-pttype', 'adult_m');
@@ -12976,6 +13067,10 @@ window.addEventListener('DOMContentLoaded', () => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
       if (x) x.addEventListener('change', updateHct);
+    });
+    ['rbc_replace_prime', 'onpump_match_rbc_hf'].forEach(id => {
+      const checkbox = el(id);
+      if (checkbox) checkbox.addEventListener('change', updateHct);
     });
     const netIoInput = el('onpump_net_io_change');
     if (netIoInput) {

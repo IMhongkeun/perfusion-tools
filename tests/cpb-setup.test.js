@@ -92,7 +92,9 @@ for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(mat
 // the During-CPB baseline includes RBC product volume in the prime.
 assert(initSource.includes("live.flow !== undefined ? live.flow :") && initSource.includes("live.hb !== undefined ? live.hb :"), 'Cleared live inputs are not replaced by the plan');
 assert(/resetLive\(\);\n\s*setValue\('cs-sao2', CPB_SETUP_SITE_DEFAULTS\.sao2\);\n\s*setValue\('cs-pao2', CPB_SETUP_SITE_DEFAULTS\.pao2\);/.test(initSource), 'New case resets SaO2 and PaO2');
-assert(initSource.includes('primeVolume: primeVolumeMl + primeRbcUnits * (rbc.volume || 0)'), 'On-pump baseline includes RBC prime volume');
+assert(initSource.includes('? Math.max(primeVolumeMl, primeRbcUnits * (rbc.volume || 0))\n        : primeVolumeMl + primeRbcUnits * (rbc.volume || 0)'), 'On-pump baseline reflects additive or crystalloid-replaced RBC prime volume');
+assert(/id="cs-prime-replace-crystalloid" type="checkbox"/.test(html) && !/id="cs-prime-replace-crystalloid"[^>]*\bchecked\b/.test(html), 'CPB Setup crystalloid prime deduction starts unchecked');
+assert(/id="cs-whatif-match-rbc-hf" type="checkbox" checked/.test(html), 'CPB Setup during-CPB RBC-matched HF starts checked');
 
 // Privacy: storage goes only through the helpers below and saveInstitutionDefaults (RBC unit).
 assert(!/localStorage|sessionStorage/.test(initSource), 'No direct storage access');
@@ -136,6 +138,10 @@ assert.strictEqual(plan.plannedFlow.toFixed(2), '3.56');
 close(computeCpbSetupPlan({ ...base, bsaMethod: 'DuBois' }).bsa, 0.007184 * Math.pow(170, 0.725) * Math.pow(72, 0.425), 6, 'DuBois');
 const withRbc = computeCpbSetupPlan({ ...base, primeRbcUnits: 1, rbcUnitVolumeMl: 280, rbcUnitHctPercent: 55 });
 close(withRbc.hct, (5040 * 0.38 + 280 * 0.55) / (5040 + 1200 + 280) * 100, 6, 'Hct with one RBC unit in the prime');
+const withRbcFixedPrime = computeCpbSetupPlan({ ...base, primeRbcUnits: 1, rbcUnitVolumeMl: 280, rbcUnitHctPercent: 55, replaceCrystalloidInPrime: true });
+close(withRbcFixedPrime.hct, (5040 * 0.38 + 280 * 0.55) / (5040 + 1200) * 100, 6, 'Hct with crystalloid deduction keeps total prime fixed at 1200 mL');
+assert.strictEqual(withRbcFixedPrime.effectiveCrystalloidPrimeMl, 920);
+assert.strictEqual(withRbcFixedPrime.effectivePrimeVolumeMl, 1200);
 
 // Missing inputs give no numbers rather than zeros.
 const empty = computeCpbSetupPlan({ ...base, heightCm: null, preCpbHct: null });
@@ -173,6 +179,11 @@ assert.strictEqual(afterFluid.predictedHct.toFixed(1), '33.4', 'Adding 100 mL to
 const excessiveUf = context.api.computeOnPumpHctAdjustment({ patientType: 'adult_m', weightKg: 70, ebvCoefValue: 70, primeVolume: 1200, currentHct: 24, ultrafiltrationRemoved: 5000 });
 assert.strictEqual(excessiveUf.predictedHct, null, 'Excessive HF removal during CPB must not produce Hct > 100% or fabricated Hb');
 assert(excessiveUf.validationMessage.includes('total RBC volume') && excessiveUf.validationMessage.includes('100%'));
+const volumeNeutralRbc = context.api.computeOnPumpHctAdjustment({ patientType: 'adult_m', weightKg: 70, ebvCoefValue: 70, primeVolume: 1200, currentHct: 25, rbcUnits: 1, rbcUnitVol: 300, rbcUnitHct: 60, ultrafiltrationRemoved: 0, matchRbcWithHf: true });
+assert.strictEqual(volumeNeutralRbc.finalTotalVolume, 6100, 'RBC-matched HF keeps total circuit volume unchanged');
+assert.strictEqual(volumeNeutralRbc.autoHfRemoved, 300);
+assert.strictEqual(volumeNeutralRbc.totalHfRemoved, 300);
+close(volumeNeutralRbc.predictedHct, (6100 * 0.25 + 300 * 0.60) / 6100 * 100, 6, 'Volume-neutral RBC transfusion Hct');
 
 // --- Case kept on this device: survives leaving the page, cleared by New case, ignored after 24 h idle ---
 const caseContext = { JSON, Number, Object, Date, console, window: {} };

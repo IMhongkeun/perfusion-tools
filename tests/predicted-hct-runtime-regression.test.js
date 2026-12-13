@@ -48,8 +48,8 @@ function createElement(id, value = '') {
 const elementIds = [
   'hct_mode', 'hct-pre-mode', 'hct-onpump-mode', 'hct-left-label', 'hct-right-label', 'onpump-extra-results', 'hct-primary-results', 'hct-mode-help',
   'hct-pre-result-status', 'hct-onpump-result-status',
-  'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct',
-  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed',
+  'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct', 'rbc_replace_prime', 'hct-pre-prime-split',
+  'onpump_pttype', 'onpump_weight', 'onpump_ebv_coef', 'onpump_prime', 'current_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
   'onpump_result_message', 'onpump_result_values', 'current_hct_result', 'pred_hct_result', 'hct_change', 'current_volume_result', 'final_volume_result',
   'wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning',
@@ -65,6 +65,7 @@ function loadRuntime() {
   elements.rbc_units.value = '0';
   elements.rbc_unit_vol.value = '300';
   elements.rbc_hct.value = '60';
+  elements.rbc_replace_prime.checked = false;
   elements.onpump_pttype.value = 'adult_m';
   elements.onpump_ebv_coef.value = '70';
   elements.onpump_prime.value = '1100';
@@ -74,6 +75,7 @@ function loadRuntime() {
   elements.onpump_rbc_unit_vol.value = '300';
   elements.onpump_rbc_hct.value = '60';
   elements.onpump_removed.value = '0';
+  elements.onpump_match_rbc_hf.checked = false;
   elements.target_hct.value = '35';
 
   const context = {
@@ -939,6 +941,62 @@ function runResultStateDisplayTests() {
     assert(tag.includes(`aria-describedby="${descriptionId}"`), 'Product assumptions should be associated with their inputs.');
     assert(html.match(new RegExp(`id="${descriptionId}"[^>]*>([^<]+)`))[1].includes('actual RBC product'));
   }
+  const replaceTag = html.match(/<input[^>]*id="rbc_replace_prime"[^>]*>/)?.[0] || '';
+  assert(replaceTag.includes('type="checkbox"') && !/\bchecked\b/.test(replaceTag), 'Pre-CPB crystalloid deduction starts unchecked (additive default).');
+  const matchHfTag = html.match(/<input[^>]*id="onpump_match_rbc_hf"[^>]*>/)?.[0] || '';
+  assert(matchHfTag.includes('type="checkbox"') && /\bchecked\b/.test(matchHfTag), 'On-pump RBC-matched HF starts checked by default.');
+}
+
+function runPrimeDeductionAndAutoHfTests() {
+  const runtime = loadRuntime();
+  // Pre-CPB: additive by default, crystalloid deduction when checked.
+  setValues(runtime, { hct_mode: 'pre', pttype: 'adult_m', wt_hct: 70, ebv_coef: 70, pre_hct: 38, prime: 1200, rbc_units: 1, rbc_unit_vol: 300, rbc_hct: 60 });
+  runtime.elements.rbc_replace_prime.checked = false;
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.total_vol.innerHTML, '6400');
+  assert.strictEqual(runtime.elements.pred_hct.innerHTML, '31.9%');
+  assert(runtime.elements['hct-pre-prime-split'].classList.contains('hidden'));
+
+  runtime.elements.rbc_replace_prime.checked = true;
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.total_vol.innerHTML, '6100', 'Deducting RBC volume keeps total prime fixed at 1200 mL.');
+  assert.strictEqual(runtime.elements.pred_hct.innerHTML, '33.5%');
+  assert(!runtime.elements['hct-pre-prime-split'].classList.contains('hidden'));
+  assert(runtime.elements['hct-pre-prime-split'].textContent.includes('900 mL crystalloid + 300 mL RBC = 1,200 mL'));
+
+  // Edge case: RBC volume exceeds entered prime volume (pediatric low-prime circuit).
+  setValues(runtime, { prime: 200, rbc_units: 1, rbc_unit_vol: 300, rbc_hct: 60 });
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.total_vol.innerHTML, '5200', 'Crystalloid floors at 0 mL; total prime becomes RBC volume (300 mL).');
+  assert(runtime.elements['hct-pre-prime-split'].textContent.includes('exceeds entered prime'));
+
+  // On-pump: RBC-matched auto-HF removes equal volume to stay volume-neutral.
+  setValues(runtime, {
+    hct_mode: 'onpump', onpump_weight: 70, onpump_ebv_coef: 70, onpump_prime: 1200,
+    onpump_net_io_change: 0, current_hct: 25, onpump_fluids: 0,
+    onpump_rbc_units: 1, onpump_rbc_unit_vol: 250, onpump_rbc_hct: 66, onpump_removed: 0
+  });
+  runtime.elements.onpump_match_rbc_hf.checked = true;
+  runtime.updateHct();
+  const expectedCells = 6100 * 0.25 + 250 * 0.66;
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '6,100 mL', 'Volume-neutral RBC-matched HF preserves total volume.');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, `${(expectedCells / 6100 * 100).toFixed(1)}%`);
+  assert(!runtime.elements.onpump_hf_total_note.classList.contains('hidden'));
+  assert(runtime.elements.onpump_hf_total_note.textContent.includes('250 mL'));
+
+  // Additional manual HF stacks on top of RBC-matched auto-HF.
+  setValues(runtime, { onpump_removed: 200 });
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '5,900 mL');
+  assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, `${(expectedCells / 5900 * 100).toFixed(1)}%`);
+  assert(runtime.elements.onpump_hf_total_note.textContent.includes('450 mL') && runtime.elements.onpump_hf_total_note.textContent.includes('200 mL additional'));
+
+  // Unchecking RBC-matched HF switches back to volume-adding RBC transfusion.
+  runtime.elements.onpump_match_rbc_hf.checked = false;
+  setValues(runtime, { onpump_removed: 0 });
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '6,350 mL');
+  assert(runtime.elements.onpump_hf_total_note.classList.contains('hidden'));
 }
 
 function run() {
@@ -955,6 +1013,7 @@ function run() {
   runRangeWarningTests();
   runMalformedDomInputTests();
   runRbcAndRemovalWorkflowTests();
+  runPrimeDeductionAndAutoHfTests();
   runParityTests();
   console.log('All predicted Hct runtime regression tests passed.');
 }
