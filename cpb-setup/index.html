@@ -898,6 +898,20 @@
             <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">
+              <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">Heparin dosing weight: TBW, IBW, ABW and Auto</summary>
+              <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+<li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
+<li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
+<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose.</li>
+<li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), or 0.3 when BMI is 40 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
+<li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI 40 or more → ABW (0.3).</li>
+<li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>
+<li><strong>Evidence</strong>: in a trial of 60 obese CPB patients, 300 U/kg of TBW gave a higher heparin level after the bolus than 340 U/kg of IBW (6.5 vs 4.5 IU/mL) (Vienne et al., Eur J Anaesthesiol 2018). There is no single standard weight for obese patients; the 0.4 and 0.3 factors are this site's rule, not a guideline value.</li>
+<li>Whichever weight is used, confirm anticoagulation with ACT (and heparin concentration where available) under your local protocol. Children are dosed on total body weight.</li>
+              </ul>
+            </details>
+
+            <details class="calculator-lower-section">
               <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">How these numbers are made</summary>
               <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
                 <li>BSA uses the selected formula, as on the BSA page.</li>

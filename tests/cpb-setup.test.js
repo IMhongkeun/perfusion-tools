@@ -375,6 +375,22 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+// Plain-language dosing-weight explainer at the bottom of both pages, with the worked example checked below.
+for (const page of [html, read('heparin/index.html')]) {
+  assert(page.includes('Dosing weight: TBW, IBW, ABW and Auto') || page.includes('Heparin dosing weight: TBW, IBW, ABW and Auto'));
+  assert(page.includes('male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.'));
+}
+{
+  const ctx = { Math, Number, console };
+  vm.createContext(ctx);
+  vm.runInContext(['clamp', 'isFiniteNumber', 'BSA', 'computeBSA', 'computeDevineIbw', 'computeHeparinPlan'].map(extract).join('\n') + '\nthis.api = { computeHeparinPlan };', ctx);
+  const example = (weightStrategy) => ctx.api.computeHeparinPlan({ heightCm: 170, weightKg: 110, sex: 'male', doseUnit: 300, weightStrategy, bsaMethod: 'Mosteller' });
+  assert.strictEqual(example('tbw').initialBolus, 33000, 'Explainer example: TBW');
+  assert.strictEqual(example('abw').initialBolus, 25083, 'Explainer example: ABW');
+  assert.strictEqual(example('auto').initialBolus, 25083, 'Explainer example: Auto = ABW (0.4) at BMI 38');
+  assert.strictEqual(example('ibw').initialBolus, 19805, 'Explainer example: IBW');
+  assert.strictEqual(example('abw').dosingWeight.toFixed(1), '83.6');
+}
 assert(initSource.includes('const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;') && initSource.includes("revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);"), 'An opened step is scrolled to the middle of the screen');
 assert(html.includes('.cs-cann-layout .cs-cann-fig { display: none; }') && html.includes('.cs-cann-layout .cs-cann-fig { display: flex; }'), 'Phones pick cannulation sites with buttons only');
 for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io']) {

@@ -750,6 +750,20 @@
             <section class="calculator-lower-section" aria-labelledby="hep2-method-title">
               <h2 id="hep2-method-title" class="calculator-lower-title">Methodology, FAQ, references</h2>
               <div class="space-y-4">
+                <div id="hep2-dosing-weight-explainer" class="calculator-lower-panel">
+                  <p class="calculator-lower-subheading">Dosing weight: TBW, IBW, ABW and Auto</p>
+                  <ul class="list-disc list-inside space-y-1">
+                    <li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
+                    <li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
+                    <li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose.</li>
+                    <li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), or 0.3 when BMI is 40 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
+                    <li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI 40 or more → ABW (0.3).</li>
+                    <li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>
+                    <li><strong>Evidence</strong>: in a trial of 60 obese CPB patients, 300 U/kg of TBW gave a higher heparin level after the bolus than 340 U/kg of IBW (6.5 vs 4.5 IU/mL) (Vienne et al., Eur J Anaesthesiol 2018). There is no single standard weight for obese patients; the 0.4 and 0.3 factors are this site's rule, not a guideline value.</li>
+                    <li>Whichever weight is used, confirm anticoagulation with ACT (and heparin concentration where available) under your local protocol.</li>
+                  </ul>
+                </div>
+
                 <div class="calculator-lower-panel">
                   <p class="calculator-lower-subheading">Methodology notes</p>
                   <p>Use the <a href="/bsa/" class="text-accent-600 dark:text-accent-400 hover:underline">BSA Calculator</a> to verify body surface area when reviewing BSA-capped dose sensitivity.</p>
