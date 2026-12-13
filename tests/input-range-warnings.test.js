@@ -139,12 +139,14 @@ function loadHeparinRuntime() {
   get('hep2-use-planned-bolus').dispatch('click');
   assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'An explicit click copies the planned bolus.');
   assert.strictEqual(get('hep2-protamine-mg').textContent, '172.8 mg', 'Protamine math is unchanged: 21,600 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '170 mg = 17 mL', 'Practical dose: nearest 10 mg at 10 mg/mL.');
 
   get('hep2-initial-ufh-given').value = '20000';
   get('hep2-additional-ufh').value = '5000';
   get('hep2-prime-heparin').value = '4000';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '232.0 mg', 'Total basis uses the entered given dose: 29,000 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '230 mg = 23 mL');
   get('hep2-weight').value = '80';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-ufh-given').value, '20000', 'A changed plan never overwrites the entered given dose.');

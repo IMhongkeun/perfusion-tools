@@ -2441,7 +2441,8 @@ function updateHeparinUI() {
   const hasUfhReference = Number.isFinite(ufhReference) && ufhReference > 0;
   const protamineValid = Number.isFinite(protamineRatio) && protamineRatio > 0;
   const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;
-  const protamineRounded = Number.isFinite(protamineMg) ? Math.round(protamineMg / 25) * 25 : null;
+  // Protamine is sold at 10 mg/mL and drawn up in 1 mL steps: round to the nearest 10 mg and show the volume.
+  const protamineRounded = Number.isFinite(protamineMg) ? Math.round(protamineMg / HEPARIN_PROTAMINE_ROUND_MG) * HEPARIN_PROTAMINE_ROUND_MG : null;
   let ufhReferenceText = '-';
   if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel})`;
   else if (needsInitialUfhGiven) ufhReferenceText = 'Enter initial UFH given';
@@ -2449,7 +2450,7 @@ function updateHeparinUI() {
   setText('hep2-selected-basis', ufhReferenceLabel);
   setText('hep2-selected-ratio', protamineValid ? `${protamineRatio.toFixed(2)} mg / 100 U heparin` : '-');
   setText('hep2-protamine-mg', Number.isFinite(protamineMg) ? `${protamineMg.toFixed(1)} mg` : '-');
-  setText('hep2-protamine-rounded', Number.isFinite(protamineRounded) ? `${protamineRounded.toLocaleString()} mg` : '-');
+  setText('hep2-protamine-rounded', Number.isFinite(protamineRounded) ? `${protamineRounded.toLocaleString()} mg = ${protamineRounded / HEPARIN_PROTAMINE_MG_PER_ML} mL` : '-');
 
   const ratioLabelNode = el('hep2-ratio-label');
   let ratioLabel = '-';
@@ -2497,6 +2498,9 @@ function updateHeparinUI() {
 }
 
 const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG = 300;
+// Protamine sulfate is supplied at 10 mg/mL (50 mg/5 mL, 250 mg/25 mL); doses are drawn up to the nearest 1 mL.
+const HEPARIN_PROTAMINE_ROUND_MG = 10;
+const HEPARIN_PROTAMINE_MG_PER_ML = 10;
 
 function setProtamineRatioSelection(ratio) {
   const select = el('hep2-protamine-ratio-mode');
@@ -10916,7 +10920,7 @@ const CPB_SETUP_PROTAMINE_BASES = [
 ];
 
 // Same formula as the Heparin Management page: protamine mg = UFH reference ÷ 100 × ratio, also shown
-// rounded to the nearest 10 mg (= 1 mL at 10 mg/mL) for drawing up (CPB setup only; the Heparin page rounds to 25 mg). Total and initial references need the initial UFH actually given (not the plan);
+// rounded to the nearest 10 mg (= 1 mL at 10 mg/mL) for drawing up, as on the Heparin Management page. Total and initial references need the initial UFH actually given (not the plan);
 // a blank or negative additional or prime amount counts as 0.
 function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additional, prime, customReference }) {
   const given = initialGiven > 0 ? initialGiven : null;
