@@ -10658,7 +10658,9 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     const rbc = parsed.rbc && rbcField(parsed.rbc.volume) !== undefined && rbcField(parsed.rbc.hct) !== undefined
       ? { volume: parsed.rbc.volume, hct: parsed.rbc.hct } : null;
     const cannula = sanitizeCpbSetupCannulaState(parsed.cannula);
-    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula };
+    // givenManual: true when the initial UFH given was typed (not following the step 5 plan); null in older cases.
+    const givenManual = typeof parsed.givenManual === 'boolean' ? parsed.givenManual : null;
+    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula, givenManual };
   } catch (_) {
     return null;
   }
@@ -10669,7 +10671,7 @@ function writeCpbSetupCase(caseData, now = Date.now(), storage = getCpbSetupCase
   try {
     storage.setItem(CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({
       version: 1, startedAt: caseData.startedAt || now, savedAt: now,
-      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula
+      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula, givenManual: caseData.givenManual === true
     }));
     return true;
   } catch (_) {
@@ -11428,10 +11430,17 @@ function initCpbSetupPage() {
   const ratioChips = buildChips('cs-prot-ratio-chips', CPB_SETUP_PROTAMINE_RATIOS.map(ratio => ({ value: ratio, label: ratio.toFixed(1) })), (ratio) => setValue('cs-prot-ratio', ratio));
   const toggleHidden = (id, hidden) => { const node = el(id); if (node && node.classList) node.classList.toggle('cs-hidden', hidden); };
   let plannedBolus = null;
+  // Initial UFH given follows the step 5 planned bolus until the user types a different amount.
+  // Older saved cases (no flag) follow the plan only if the field was blank.
+  let hepGivenFollowsPlan = !storedCase ? true
+    : (storedCase.givenManual !== null && storedCase.givenManual !== undefined ? !storedCase.givenManual
+      : String(storedCase.fields?.['cs-hep-given'] ?? '').trim() === '');
+  const givenInput = el('cs-hep-given');
+  if (givenInput) givenInput.addEventListener('input', () => { hepGivenFollowsPlan = false; });
   const usePlan = el('cs-hep-use-plan');
   const primeIncludeButton = el('cs-hep-prime-include');
   if (primeIncludeButton) primeIncludeButton.addEventListener('click', () => { if (saved.circuitPrimeHeparinUnits !== undefined) { setValue('cs-hep-prime', saved.circuitPrimeHeparinUnits); render(); } });
-  if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { setValue('cs-hep-given', plannedBolus); render(); } });
+  if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { hepGivenFollowsPlan = true; setValue('cs-hep-given', plannedBolus); render(); } });
 
   const renderHeparinProtamine = ({ patientType, heightCm, weightKg, bsaMethod }) => {
     const pediatric = isPediatricType(patientType);
@@ -11449,6 +11458,10 @@ function initCpbSetupPage() {
     toggleHidden('cs-hep-peds', !pediatric);
     const plan = dose > 0 ? computeHeparinPlan({ heightCm, weightKg, sex, doseUnit: dose, weightStrategy: strategy, bsaMethod }) : null;
     plannedBolus = plan ? plan.initialBolus : null;
+    if (hepGivenFollowsPlan) {
+      const planText = plannedBolus ? String(plannedBolus) : '';
+      if (String(el('cs-hep-given')?.value ?? '') !== planText) setValue('cs-hep-given', planText);
+    }
     const weightLabel = { auto: plan && plan.bmi >= 40 ? 'ABW (0.3)' : (plan && plan.bmi >= 30 ? 'ABW (0.4)' : 'TBW'), tbw: 'TBW', ibw: 'IBW', abw: plan && plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)' }[strategy];
     if (plan) {
       showResult('cs-hep-result', ['Bolus ', { value: `${fmtUnits(plan.initialBolus)} U` }],
@@ -11475,8 +11488,13 @@ function initCpbSetupPage() {
     pressChips(basisChips, (value) => value === basis);
     pressChips(ratioChips, (value) => value === ratio);
     toggleHidden('cs-prot-custom-wrap', basis !== 'custom');
+    const givenIsPlan = hepGivenFollowsPlan && Boolean(plannedBolus);
+    // The button only brings the plan back after the amount was changed by hand.
+    toggleHidden('cs-hep-use-plan', !plannedBolus || givenIsPlan);
     if (usePlan) usePlan.disabled = !plannedBolus;
     setText('cs-hep-use-plan', plannedBolus ? `Use planned bolus (${fmtUnits(plannedBolus)} U)` : 'Use planned bolus');
+    setText('cs-hep-given-note', givenIsPlan ? 'From the step 5 planned bolus. Change it if the amount given differs.' : '');
+    toggleHidden('cs-hep-given-note', !givenIsPlan);
     // The saved prime heparin is offered, never added on its own: one tap puts it in this case.
     const primeValue = String(el('cs-hep-prime')?.value ?? '').trim();
     const offerSavedPrime = saved.circuitPrimeHeparinUnits !== undefined && primeValue === '';
@@ -11495,14 +11513,16 @@ function initCpbSetupPage() {
     toggleHidden('cs-prot-negative-warn', !negative.length);
     const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
     if (prot.mg !== null) {
+      // Say when the initial UFH in the reference is the plan, not an entered amount.
+      const planNote = givenIsPlan && basis !== 'custom' ? ', initial = planned bolus' : '';
       showResult('cs-prot-result', ['Protamine ', { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`],
-        `${fmtUnits(prot.reference)} U (${basisInfo.short}) ÷ 100 × ${ratio}`);
+        `${fmtUnits(prot.reference)} U (${basisInfo.short}${planNote}) ÷ 100 × ${ratio}`);
       // The summary names the UFH amount used and flags negative entries, so a copied or printed
       // summary cannot hide an entry that was calculated as 0 U.
-      setParts('cs-summary-protamine', [`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio} → `,
+      setParts('cs-summary-protamine', [`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio} → `,
         { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`]);
     } else {
-      const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or use the planned bolus).' : 'Enter a custom UFH reference.');
+      const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or height, weight and dose for the step 5 plan).' : 'Enter a custom UFH reference.');
       showResult('cs-prot-result', null, need);
       setText('cs-summary-protamine', `${negative.length ? 'Check entries · ' : ''}${prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio'}`);
     }
@@ -11547,7 +11567,7 @@ function initCpbSetupPage() {
     if (!caseState.startedAt) caseState.startedAt = now;
     const fields = {};
     CPB_SETUP_CASE_FIELDS.forEach(id => { const input = el(id); if (input) fields[id] = String(input.value ?? ''); });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -11923,6 +11943,7 @@ function initCpbSetupPage() {
       Object.assign(cannula, createCpbSetupCannulaState());
       ['cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].forEach(id => setValue(id, ''));
       hepDoseFollowsDefault = true;
+      hepGivenFollowsPlan = true;
       cannUi.openLists = {};
       openStep('patient', true);
       render();

@@ -203,7 +203,17 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
-assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula }'));
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }'));
+// Initial UFH given follows the step 5 plan until typed; the choice survives a reload; older cases keep their value.
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '18000' }, live: {}, rbc: null, givenManual: true }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, true, 'A typed amount stays typed after reload');
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '21000' }, live: {}, rbc: null }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, false);
+fakeStorage.setItem(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, startedAt: t0, savedAt: t0, fields: { 'cs-hep-given': '20000' } }));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, null, 'Older cases have no flag');
+assert(initSource.includes("String(storedCase.fields?.['cs-hep-given'] ?? '').trim() === '');"), 'An older case with an entered amount keeps it');
+assert(initSource.includes("if (givenInput) givenInput.addEventListener('input', () => { hepGivenFollowsPlan = false; });"), 'Typing an amount stops following the plan');
+assert(initSource.includes("toggleHidden('cs-hep-use-plan', !plannedBolus || givenIsPlan);") && initSource.includes("const planNote = givenIsPlan && basis !== 'custom' ? ', initial = planned bolus' : '';"), 'The protamine result says when the initial UFH is the plan');
 for (const id of caseApi.CPB_SETUP_CASE_FIELDS) assert(html.includes(`id="${id}"`), `${id} is a page field`);
 assert(initSource.includes('clearCpbSetupCase();\n      caseState.startedAt = null;'), 'New case clears the kept case');
 assert(initSource.includes("setValue('cs-pttype', 'adult_m');\n      applyProtocolDefaults();"), 'New case restores prime, target DO2i and BSA formula defaults');
@@ -389,7 +399,7 @@ for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-w
   assert(mainJs.includes(`'${id}'`) && /const CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*/.exec(mainJs)[0].includes(`'${id}'`), `${id} is carried into the summary`);
 }
 assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
-assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
+assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
 assert(html.includes('Save or reset them in Institution defaults below the steps.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');

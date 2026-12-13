@@ -868,9 +868,10 @@
                   <label class="cs-field">Additional UFH (U)<input id="cs-hep-additional" type="number" inputmode="numeric" step="1000" min="0" placeholder="0" /></label>
                   <label class="cs-field">Circuit prime heparin (U)<input id="cs-hep-prime" type="number" inputmode="numeric" step="1000" min="0" placeholder="0" /></label>
                 </div>
+                <p id="cs-hep-given-note" class="cs-note cs-hidden"></p>
                 <p id="cs-prot-negative-warn" class="cs-hidden text-xs font-semibold text-amber-700 dark:text-amber-300" role="status"></p>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <button type="button" id="cs-hep-use-plan" class="cs-link">Use planned bolus</button>
+                  <button type="button" id="cs-hep-use-plan" class="cs-link cs-hidden">Use planned bolus</button>
                   <button type="button" id="cs-hep-prime-include" class="cs-link cs-hidden"></button>
                 </div>
                 <div class="cs-site-group">
@@ -906,7 +907,7 @@
                 <li>"During CPB" uses the Predicted Hematocrit on-pump formula; UF/HF removal is treated as RBC-free fluid.</li>
                 <li>Cannula ΔP is read from the manufacturer pressure–flow curves used on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page, at the live flow from step 3 (each venous cannula at its share of that flow). Values between digitized points are linear; nothing is extrapolated beyond a curve. Curves were measured with water or an unstated medium, not blood.</li>
                 <li>Pediatric heparin starts at 400 U/kg (total body weight). Pediatric CPB studies commonly use 400 U/kg (Guzzetta et al., Anesth Analg 2005; JECT 2014;46:224–8), and heparin dose response rises as weight falls (JECT 1994: mean 3.9 mg/kg at ≤ 5 kg vs 3.0 mg/kg above 20 kg). Even 400 U/kg may not fully suppress thrombin generation in neonates, so confirm with ACT and heparin concentration.</li>
-                <li>Heparin bolus = dosing weight × U/kg, using the Heparin Management page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio; the reference is the UFH actually given, not the plan.</li>
+                <li>Heparin bolus = dosing weight × U/kg, using the Heparin Management page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio. Initial UFH given starts as the step 5 planned bolus; change it to the amount actually given if it differs.</li>
                 <li>Graft and connector sizes are shown only as Fr equivalents of their diameter (mm × 3); their resistance is not calculated.</li>
               </ul>
             </details>
