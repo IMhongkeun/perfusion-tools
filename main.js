@@ -11052,6 +11052,32 @@ function initCpbSetupPage() {
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  // Results: the computed value is bold (class cs-out); a result line has the value first and its details
+  // below in small text. Without a result the line is a plain note (a prompt such as "Enter ...").
+  // parts: strings and { value } items; spaces inside each part do not wrap (as keepUnits).
+  const fillParts = (node, parts) => {
+    const nowrap = (text) => keepUnits(String(text));
+    if (typeof document === 'undefined' || typeof node.replaceChildren !== 'function') {
+      node.textContent = parts.map(part => nowrap(typeof part === 'string' ? part : part.value)).join('');
+      return;
+    }
+    node.replaceChildren(...parts.map(part => (typeof part === 'string'
+      ? document.createTextNode(nowrap(part)) : make('strong', 'cs-out', nowrap(part.value)))));
+  };
+  const setParts = (id, parts) => { const node = el(id); if (node) fillParts(node, parts); };
+  const showResult = (id, mainParts, detail = '') => {
+    const node = el(id);
+    if (!node) return;
+    if (!mainParts) { node.className = 'cs-note'; node.textContent = detail; return; }
+    node.className = 'cs-result';
+    if (typeof document === 'undefined' || typeof node.replaceChildren !== 'function') {
+      fillParts(node, detail ? [...mainParts, ` · ${detail}`] : mainParts);
+      return;
+    }
+    const main = make('span', 'cs-result-main');
+    fillParts(main, mainParts);
+    node.replaceChildren(main, ...(detail ? [make('span', 'cs-result-detail', keepUnits(detail))] : []));
+  };
   const graftFr = (mm) => mm * 3;
   // inch × 25.4 mm × 3, rounded on exact tenths (1/4" = 19.05 → 19.1 Fr).
   const connectorFr = (inch) => Math.round(inch * 254 * 3) / 10;
@@ -11425,10 +11451,11 @@ function initCpbSetupPage() {
     plannedBolus = plan ? plan.initialBolus : null;
     const weightLabel = { auto: plan && plan.bmi >= 40 ? 'ABW (0.3)' : (plan && plan.bmi >= 30 ? 'ABW (0.4)' : 'TBW'), tbw: 'TBW', ibw: 'IBW', abw: plan && plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)' }[strategy];
     if (plan) {
-      setText('cs-hep-result', keepUnits(`Bolus ${fmtUnits(plan.initialBolus)} U · ${dose} U/kg × ${plan.dosingWeight.toFixed(1)} kg (${weightLabel}) · TBW ${plan.tbw.toFixed(1)} kg`));
-      setText('cs-summary-heparin', keepUnits(`${dose} U/kg · ${strategy === 'auto' ? `Auto → ${weightLabel}` : weightLabel} → ${fmtUnits(plan.initialBolus)} U`));
+      showResult('cs-hep-result', ['Bolus ', { value: `${fmtUnits(plan.initialBolus)} U` }],
+        `${dose} U/kg × ${plan.dosingWeight.toFixed(1)} kg (${weightLabel}) · TBW ${plan.tbw.toFixed(1)} kg`);
+      setParts('cs-summary-heparin', [`${dose} U/kg · ${strategy === 'auto' ? `Auto → ${weightLabel}` : weightLabel} → `, { value: `${fmtUnits(plan.initialBolus)} U` }]);
     } else {
-      setText('cs-hep-result', dose > 0 ? 'Needs height and weight (step 1).' : 'Enter a dose (U/kg).');
+      showResult('cs-hep-result', null, dose > 0 ? 'Needs height and weight (step 1).' : 'Enter a dose (U/kg).');
       setText('cs-summary-heparin', dose > 0 ? 'Needs height and weight' : 'Enter a dose (U/kg)');
     }
     const obese = Boolean(plan && !pediatric && plan.bmi >= 30);
@@ -11467,17 +11494,16 @@ function initCpbSetupPage() {
     setText('cs-prot-negative-warn', negative.join(' '));
     toggleHidden('cs-prot-negative-warn', !negative.length);
     const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
-    const status = el('cs-prot-status');
     if (prot.mg !== null) {
-      if (status) { status.textContent = `${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`; status.className = 'cs-status cs-status-ok'; }
-      setText('cs-prot-result', keepUnits(`${fmtUnits(prot.reference)} U (${basisInfo.short}) ÷ 100 × ${ratio}`));
+      showResult('cs-prot-result', ['Protamine ', { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`],
+        `${fmtUnits(prot.reference)} U (${basisInfo.short}) ÷ 100 × ${ratio}`);
       // The summary names the UFH amount used and flags negative entries, so a copied or printed
       // summary cannot hide an entry that was calculated as 0 U.
-      setText('cs-summary-protamine', keepUnits(`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio} → ${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`));
+      setParts('cs-summary-protamine', [`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio} → `,
+        { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`]);
     } else {
-      if (status) { status.textContent = ''; status.className = 'cs-status cs-hidden'; }
       const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or use the planned bolus).' : 'Enter a custom UFH reference.');
-      setText('cs-prot-result', need);
+      showResult('cs-prot-result', null, need);
       setText('cs-summary-protamine', `${negative.length ? 'Check entries · ' : ''}${prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio'}`);
     }
     const compare = el('cs-prot-compare');
@@ -11534,15 +11560,68 @@ function initCpbSetupPage() {
     return (key && saved[key] !== undefined) ? saved[key] : ebvCoef(patientType);
   };
 
+  // Opening and closing slide (height + fade) instead of jumping; off when the user asks for reduced motion.
+  const CS_SLIDE_MS = 240;
+  const prefersReducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slidePanel = (panel, open) => {
+    if (!panel || !panel.classList) return;
+    const isHidden = panel.classList.contains('hidden');
+    if (open === !isHidden && !panel.csSlide) return;
+    if (typeof panel.animate !== 'function' || prefersReducedMotion()) {
+      panel.classList.toggle('hidden', !open);
+      return;
+    }
+    // Start from the height shown right now, so a click during a slide reverses it smoothly.
+    const from = isHidden ? 0 : panel.getBoundingClientRect().height;
+    if (panel.csSlide) panel.csSlide.cancel();
+    panel.classList.remove('hidden');
+    const padding = getComputedStyle(panel);
+    const full = panel.getBoundingClientRect().height;
+    const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
+    const shown = { height: `${full}px`, paddingTop: padding.paddingTop, paddingBottom: padding.paddingBottom, opacity: 1 };
+    const start = from === 0 ? shut : { ...shown, height: `${from}px` };
+    panel.style.overflow = 'hidden';
+    panel.style.boxSizing = 'border-box';
+    const slide = panel.animate([start, open ? shown : shut], { duration: CS_SLIDE_MS, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    panel.csSlide = slide;
+    const done = () => {
+      if (panel.csSlide !== slide) return;
+      panel.csSlide = null;
+      panel.style.overflow = '';
+      panel.style.boxSizing = '';
+      if (!open) panel.classList.add('hidden');
+    };
+    slide.onfinish = done;
+    // A cancelled slide (another click) hands over to the next one, which sets the final state.
+    slide.oncancel = () => { if (panel.csSlide === slide) panel.csSlide = null; };
+  };
+  // Keeps the tapped header where it was on screen while steps above it close or the page gets shorter.
+  const holdInView = (anchor) => {
+    if (!anchor || typeof anchor.getBoundingClientRect !== 'function' || typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return () => {};
+    const top = anchor.getBoundingClientRect().top;
+    const follow = () => {
+      const shift = anchor.getBoundingClientRect().top - top;
+      // 'instant': the site uses smooth scrolling, which would lag behind the slide.
+      if (Math.abs(shift) > 0.5) window.scrollBy({ top: shift, left: 0, behavior: 'instant' });
+    };
+    const until = Date.now() + CS_SLIDE_MS + 60;
+    const tick = () => { follow(); if (Date.now() < until) window.requestAnimationFrame(tick); };
+    window.requestAnimationFrame(tick);
+    return follow;
+  };
+
   // One step open at a time; clicking an open step closes it unless keepOpen is set.
-  const openStep = (name, keepOpen = false) => {
+  // anchor: the header that was tapped, kept in place on screen.
+  const openStep = (name, keepOpen = false, anchor = null) => {
+    const follow = holdInView(anchor);
     page.querySelectorAll('[data-cs-toggle]').forEach(button => {
       const isTarget = button.getAttribute('data-cs-toggle') === name;
       const isOpen = isTarget && (keepOpen || button.getAttribute('aria-expanded') !== 'true');
       button.setAttribute('aria-expanded', String(isOpen));
-      const body = el(button.getAttribute('aria-controls'));
-      if (body && body.classList) body.classList.toggle('hidden', !isOpen);
+      slidePanel(el(button.getAttribute('aria-controls')), isOpen);
     });
+    follow();
   };
 
   const render = () => {
@@ -11573,10 +11652,10 @@ function initCpbSetupPage() {
     // Step 1
     const patientLabel = CPB_SETUP_PATIENT_LABELS[patientType] || patientType;
     if (plan.bsa) {
-      setText('cs-patient-result', keepUnits(`BSA ${plan.bsa.toFixed(2)} m² (${bsaMethod}) · BMI ${plan.bmi.toFixed(1)}`));
-      setText('cs-summary-patient', keepUnits(`${patientLabel} · ${heightCm} cm · ${weightKg} kg · BSA ${plan.bsa.toFixed(2)} m²`));
+      showResult('cs-patient-result', ['BSA ', { value: `${plan.bsa.toFixed(2)} m²` }], `${bsaMethod} · BMI ${plan.bmi.toFixed(1)}`);
+      setParts('cs-summary-patient', [`${patientLabel} · ${heightCm} cm · ${weightKg} kg · BSA `, { value: `${plan.bsa.toFixed(2)} m²` }]);
     } else {
-      setText('cs-patient-result', '');
+      showResult('cs-patient-result', null, '');
       setText('cs-summary-patient', 'Enter height and weight');
     }
 
@@ -11598,10 +11677,11 @@ function initCpbSetupPage() {
     if (saveButton && saveButton.classList) saveButton.classList.toggle('hidden', rbcIsSaved || !rbcValid);
 
     if (plan.hct !== null) {
-      setText('cs-hct-result', keepUnits(`Predicted on-CPB Hct ${plan.hct.toFixed(1)}% · Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approx.) · EBV ${Math.round(plan.ebvMl)} mL`));
-      setText('cs-summary-hct', keepUnits(`Pre-CPB ${preCpbHct}% → on CPB ${plan.hct.toFixed(1)}% · Hb ≈ ${plan.hb.toFixed(1)} g/dL`));
+      showResult('cs-hct-result', ['Predicted on-CPB Hct ', { value: `${plan.hct.toFixed(1)}%` }],
+        `Hb ≈ ${plan.hb.toFixed(1)} g/dL (Hct ÷ 3, approx.) · EBV ${Math.round(plan.ebvMl)} mL`);
+      setParts('cs-summary-hct', [`Pre-CPB ${preCpbHct}% → on CPB `, { value: `${plan.hct.toFixed(1)}%` }, ` · Hb ≈ ${plan.hb.toFixed(1)} g/dL`]);
     } else {
-      setText('cs-hct-result', plan.hctMessage || (weightKg > 0 ? 'Enter pre-CPB Hct.' : 'Enter weight in step 1 and pre-CPB Hct.'));
+      showResult('cs-hct-result', null, plan.hctMessage || (weightKg > 0 ? 'Enter pre-CPB Hct.' : 'Enter weight in step 1 and pre-CPB Hct.'));
       setText('cs-summary-hct', 'Enter pre-CPB Hct');
     }
 
@@ -11610,7 +11690,7 @@ function initCpbSetupPage() {
     if (currentHctInput) currentHctInput.placeholder = plan.hct !== null ? plan.hct.toFixed(1) : '';
     const whatIfHct = currentHct ?? plan.hct;
     if (primeVolumeMl === null) {
-      setText('cs-whatif-result', 'Enter the prime volume (mL) first.');
+      showResult('cs-whatif-result', null, 'Enter the prime volume (mL) first.');
     } else if (weightKg > 0 && whatIfHct > 0) {
       const whatIf = computeOnPumpHctAdjustment({
         // The circuit volume at CPB start includes RBC product added to the prime; its cells are
@@ -11623,22 +11703,24 @@ function initCpbSetupPage() {
       });
       const usesRbcProduct = (numberValue('cs-add-rbc-units') ?? 0) > 0 || primeRbcUnits > 0;
       if (usesRbcProduct && !rbcValid) {
-        setText('cs-whatif-result', 'Enter the RBC unit volume and Hct first.');
+        showResult('cs-whatif-result', null, 'Enter the RBC unit volume and Hct first.');
       } else if (Number.isFinite(whatIf.predictedHct)) {
         const change = whatIf.predictedHct - whatIfHct;
-        setText('cs-whatif-result', keepUnits(`Hct ${whatIfHct.toFixed(1)}% → ${whatIf.predictedHct.toFixed(1)}% (${change >= 0 ? '+' : ''}${change.toFixed(1)}) · Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`));
+        showResult('cs-whatif-result', [`Hct ${whatIfHct.toFixed(1)}% → `, { value: `${whatIf.predictedHct.toFixed(1)}%` }, ` (${change >= 0 ? '+' : ''}${change.toFixed(1)})`],
+          `Hb ≈ ${(whatIf.predictedHct / CPB_SETUP_HCT_TO_HB_DIVISOR).toFixed(1)} g/dL`);
       } else {
-        setText('cs-whatif-result', whatIf.validationMessage || '');
+        showResult('cs-whatif-result', null, whatIf.validationMessage || '');
       }
     } else {
-      setText('cs-whatif-result', 'Needs weight and a current Hct.');
+      showResult('cs-whatif-result', null, 'Needs weight and a current Hct.');
     }
 
     // Step 3
     if (plan.plannedFlow) {
-      setText('cs-flow-result', keepUnits(`Planned flow ${plan.plannedFlow.toFixed(2)} L/min · CI ${(plan.plannedFlow / plan.bsa).toFixed(2)} · for DO₂i ${targetDo2i} at Hb ≈ ${plan.hb.toFixed(1)} g/dL`));
+      showResult('cs-flow-result', ['Planned flow ', { value: `${plan.plannedFlow.toFixed(2)} L/min` }],
+        `CI ${(plan.plannedFlow / plan.bsa).toFixed(2)} · for DO₂i ${targetDo2i} at Hb ≈ ${plan.hb.toFixed(1)} g/dL`);
     } else {
-      setText('cs-flow-result', 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
+      showResult('cs-flow-result', null, 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
     }
     // The live flow starts at the planned flow rounded up to 0.1 L/min, so it begins at or above target.
     const liveFlow = live.flow !== undefined ? live.flow : (plan.plannedFlow ? Math.ceil(plan.plannedFlow * 10) / 10 : null);
@@ -11674,7 +11756,7 @@ function initCpbSetupPage() {
           : `DO₂i ${Math.round(liveResult.do2i)}`;
         status.className = `cs-status ${!hasTarget ? 'bg-slate-100 text-slate-700 dark:bg-primary-700 dark:text-slate-100' : liveResult.atTarget ? 'cs-status-ok' : 'cs-status-low'}`;
       }
-      setText('cs-live-result', liveResult.flowForTarget !== null ? `Flow for target at this Hb: ${fixed(liveResult.flowForTarget, 2)}\u00a0L/min` : 'Enter a target DO₂i to compare.');
+      setParts('cs-live-result', liveResult.flowForTarget !== null ? ['Flow for target at this Hb: ', { value: `${fixed(liveResult.flowForTarget, 2)} L/min` }] : ['Enter a target DO₂i to compare.']);
       if (bar && bar.style) {
         bar.style.width = `${Math.min(100, Math.max(0, liveResult.do2i / barMax * 100))}%`;
         const barColor = liveResult.atTarget === null ? 'bg-slate-400' : liveResult.atTarget ? 'bg-sky-500' : 'bg-amber-500';
@@ -11683,14 +11765,16 @@ function initCpbSetupPage() {
     } else {
       const status = el('cs-live-status');
       if (status) { status.textContent = ''; status.className = 'cs-status hidden'; }
-      setText('cs-live-result', 'Needs BSA, flow, Hb, SaO₂ and PaO₂.');
+      setParts('cs-live-result', ['Needs BSA, flow, Hb, SaO₂ and PaO₂.']);
       if (bar && bar.style) bar.style.width = '0%';
     }
     if (mark && mark.style) {
       mark.style.display = targetDo2i > 0 ? '' : 'none';
       if (targetDo2i > 0) mark.style.left = `${Math.min(100, targetDo2i / barMax * 100)}%`;
     }
-    setText('cs-summary-flow', plan.plannedFlow ? keepUnits(`Target ${targetDo2i} → ${plan.plannedFlow.toFixed(2)} L/min${liveResult ? ` · live DO₂i ${Math.round(liveResult.do2i)}` : ''}`) : 'Needs BSA and Hct');
+    setParts('cs-summary-flow', plan.plannedFlow
+      ? [`Target ${targetDo2i} → `, { value: `${plan.plannedFlow.toFixed(2)} L/min` }, liveResult ? ` · live DO₂i ${Math.round(liveResult.do2i)}` : '']
+      : ['Needs BSA and Hct']);
 
     // Summary panel
     setText('cs-sum-bsa', fixed(plan.bsa, 2));
@@ -11715,7 +11799,7 @@ function initCpbSetupPage() {
   };
 
   page.querySelectorAll('[data-cs-toggle]').forEach(button => {
-    button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle')));
+    button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle'), false, button));
   });
   ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef', 'cs-prime-rbc-units',
     'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
@@ -11734,7 +11818,7 @@ function initCpbSetupPage() {
       const willOpen = rbcEdit.getAttribute('aria-expanded') !== 'true';
       rbcEdit.setAttribute('aria-expanded', String(willOpen));
       rbcEdit.textContent = willOpen ? 'Done' : 'Edit';
-      if (panel && panel.classList) panel.classList.toggle('hidden', !willOpen);
+      slidePanel(panel, willOpen);
     });
   }
   [['cs-rbc-vol', 'volume'], ['cs-rbc-hct', 'hct']].forEach(([id, field]) => {
@@ -11773,8 +11857,7 @@ function initCpbSetupPage() {
     whatIfToggle.addEventListener('click', () => {
       const willOpen = whatIfToggle.getAttribute('aria-expanded') !== 'true';
       whatIfToggle.setAttribute('aria-expanded', String(willOpen));
-      const panel = el('cs-whatif');
-      if (panel && panel.classList) panel.classList.toggle('hidden', !willOpen);
+      slidePanel(el('cs-whatif'), willOpen);
     });
   }
 

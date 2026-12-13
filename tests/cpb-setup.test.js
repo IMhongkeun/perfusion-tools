@@ -66,7 +66,8 @@ assert(mainJs.includes("if (hasElement('cpb-setup-page')) initCpbSetupPage();"))
 const initSource = extract('initCpbSetupPage');
 const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
   'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
-  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden']);
+  'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden',
+  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -364,6 +365,17 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+// Outputs stand out: result lines put the bold value first; prompts stay plain notes.
+assert(initSource.includes("showResult('cs-hct-result', ['Predicted on-CPB Hct ', { value: `${plan.hct.toFixed(1)}%` }]"), 'Predicted Hct is the bold result');
+for (const id of ['cs-patient-result', 'cs-flow-result', 'cs-whatif-result', 'cs-hep-result', 'cs-prot-result']) {
+  assert(initSource.includes(`showResult('${id}', [`), `${id} shows its value as a result`);
+}
+assert(html.includes('.cs-result-main .cs-out {') && html.includes('<span>RBC unit <span id="cs-rbc-unit-text"></span></span>'), 'Result styles; RBC unit (an input) is not bold');
+// Steps slide open and closed, keep the tapped header in place, and respect reduced motion.
+assert(initSource.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"));
+assert(initSource.includes("button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle'), false, button));"));
+assert(initSource.includes("window.scrollBy({ top: shift, left: 0, behavior: 'instant' })"), 'Header is held in place without smooth-scroll lag');
+assert(initSource.includes("slidePanel(el('cs-whatif'), willOpen);") && initSource.includes('slidePanel(panel, willOpen);'));
 // Copy/print keep the warnings and the UFH amount behind the protamine dose.
 assert(initSource.includes("...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),"), 'Copied summary lists the visible warnings');
 for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning']) {
