@@ -10995,14 +10995,17 @@ function initCpbSetupPage() {
   showDefaultsChip();
 
   // Saved institution defaults (else site defaults) for the protocol fields; New case returns to these.
-  const applyProtocolDefaults = () => {
+  // keepCaseValues (Reset to site defaults during a case): leave the dosing-weight choice and the
+  // circuit prime heparin already given alone, since they are case values, not saved defaults.
+  const applyProtocolDefaults = ({ keepCaseValues = false } = {}) => {
     setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
     setValue('cs-target-do2i', saved.targetDo2i ?? CPB_SETUP_SITE_DEFAULTS.targetDo2i);
     setValue('cs-bsa-method', saved.gdpBsaMethod ?? CPB_SETUP_SITE_DEFAULTS.bsaMethod);
     setValue('cs-hep-dose', saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG);
-    setValue('cs-hep-strategy', 'auto');
     setValue('cs-prot-ratio', saved.protamineRatio ?? 0.8);
     setValue('cs-prot-basis', saved.protamineBasis ?? 'total');
+    if (keepCaseValues) return;
+    setValue('cs-hep-strategy', 'auto');
     setValue('cs-hep-prime', '');
   };
   applyProtocolDefaults();
@@ -11382,8 +11385,11 @@ function initCpbSetupPage() {
   const isPediatricType = (type) => ['child', 'infant', 'neonate'].includes(type);
   const defaultHeparinDose = (type) => (isPediatricType(type) ? CPB_SETUP_PEDIATRIC_HEPARIN_DOSE : (saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG));
   // A restored case keeps its dose only if it actually stored one (cases saved before this step had none).
-  const storedDose = storedCase && storedCase.fields ? String(storedCase.fields['cs-hep-dose'] ?? '').trim() : '';
-  let hepDoseFollowsDefault = storedDose === '' || Number(storedDose) === defaultHeparinDose(el('cs-pttype')?.value);
+  // A case saved before the heparin step has no dose field and follows the default; a dose the user
+  // cleared is stored as '' and stays blank on restore.
+  const storedDose = storedCase && storedCase.fields ? storedCase.fields['cs-hep-dose'] : undefined;
+  let hepDoseFollowsDefault = storedDose === undefined
+    || (storedDose.trim() !== '' && Number(storedDose) === defaultHeparinDose(el('cs-pttype')?.value));
   const doseChips = buildChips('cs-hep-dose-chips', CPB_SETUP_HEPARIN_DOSES.map(dose => ({ value: dose, label: String(dose) })), (dose) => { hepDoseFollowsDefault = false; setValue('cs-hep-dose', dose); });
   const doseInput = el('cs-hep-dose');
   if (doseInput) doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });
@@ -11837,7 +11843,7 @@ function initCpbSetupPage() {
     },
     applySiteDefaults: () => {
       refreshSavedDefaults();
-      applyProtocolDefaults();
+      applyProtocolDefaults({ keepCaseValues: true });
       hepDoseFollowsDefault = true;
       rbc.volume = CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl;
       rbc.hct = CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent;

@@ -24,7 +24,7 @@
 'use strict';
 
 // Replaced with a content hash in dist/sw.js by `npm run build`.
-const buildVersion = 'fbe31c750786';
+const buildVersion = '8862d05361fc';
 const versionCacheName = `perfusiontools-${buildVersion}`;
 // Third-party style/font assets do not change with our deploys.
 const externalCacheName = 'perfusiontools-external-v1';

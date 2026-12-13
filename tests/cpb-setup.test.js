@@ -342,7 +342,10 @@ pr = prot({ basis: 'initial', ratio: 1, initialGiven: 4840 });
 assert.strictEqual(pr.rounded, 48); assert.strictEqual(pr.roundedMl, 4.8);
 assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 5040 }).rounded, 50, '50.4 mg → 50 mg (10 mg steps from 50 mg)');
 // A case restored without a stored dose follows the patient type's default (e.g. 400 U/kg for a child).
-assert(initSource.includes("const storedDose = storedCase && storedCase.fields ? String(storedCase.fields['cs-hep-dose'] ?? '').trim() : '';"));
+assert(initSource.includes("const storedDose = storedCase && storedCase.fields ? storedCase.fields['cs-hep-dose'] : undefined;"));
+assert(initSource.includes("let hepDoseFollowsDefault = storedDose === undefined\n    || (storedDose.trim() !== '' && Number(storedDose) === defaultHeparinDose("), 'A dose cleared by the user stays blank on restore');
+assert(initSource.includes("applyProtocolDefaults({ keepCaseValues: true });") && /if \(keepCaseValues\) return;\s*setValue\('cs-hep-strategy', 'auto'\);\s*setValue\('cs-hep-prime', ''\);/.test(initSource),
+  'Reset to site defaults keeps the circuit prime heparin given and the dosing-weight choice');
 // Same formula as the Heparin Management page (UFH reference ÷ 100 × ratio).
 assert(mainJs.includes('const protamineMg = hasUfhReference && protamineValid ? (ufhReference / 100) * protamineRatio : null;'));
 assert(mainJs.includes('const mgFor = (reference) => (reference > 0 && ratioValid ? reference / 100 * ratio : null);'));
