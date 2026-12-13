@@ -364,6 +364,13 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+// Copy/print keep the warnings and the UFH amount behind the protamine dose.
+assert(initSource.includes("...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),"), 'Copied summary lists the visible warnings');
+for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning']) {
+  assert(mainJs.includes(`'${id}'`) && /const CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*/.exec(mainJs)[0].includes(`'${id}'`), `${id} is carried into the summary`);
+}
+assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
+assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
 assert(html.includes('Save or reset them in Institution defaults below the steps.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');

@@ -10966,6 +10966,10 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
   };
 }
 
+// Page warnings repeated at the top of a copied or printed summary when they are showing.
+const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-hep-high',
+  'cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn'];
+
 // Institution defaults the CPB setup page uses (and can save from its Institution defaults box).
 const CPB_SETUP_DEFAULT_KEYS = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', ...Object.values(EBV_COEF_DEFAULT_KEYS),
   'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits'];
@@ -11467,12 +11471,14 @@ function initCpbSetupPage() {
     if (prot.mg !== null) {
       if (status) { status.textContent = `${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`; status.className = 'cs-status cs-status-ok'; }
       setText('cs-prot-result', keepUnits(`${fmtUnits(prot.reference)} U (${basisInfo.short}) ÷ 100 × ${ratio}`));
-      setText('cs-summary-protamine', keepUnits(`${basisInfo.label} · ${ratio} → ${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`));
+      // The summary names the UFH amount used and flags negative entries, so a copied or printed
+      // summary cannot hide an entry that was calculated as 0 U.
+      setText('cs-summary-protamine', keepUnits(`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U · ratio ${ratio} → ${prot.mg.toFixed(1)} mg (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`));
     } else {
       if (status) { status.textContent = ''; status.className = 'cs-status cs-hidden'; }
       const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or use the planned bolus).' : 'Enter a custom UFH reference.');
       setText('cs-prot-result', need);
-      setText('cs-summary-protamine', prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio');
+      setText('cs-summary-protamine', `${negative.length ? 'Check entries · ' : ''}${prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio'}`);
     }
     const compare = el('cs-prot-compare');
     if (compare && typeof document !== 'undefined') {
@@ -11489,6 +11495,7 @@ function initCpbSetupPage() {
     toggleHidden('cs-prot-high-warn', !(prot.mg !== null && prot.mg >= 400));
     setText('cs-sum-protamine', prot.mg !== null ? prot.mg.toFixed(1) : '–');
     setText('cs-sum-protamine-note', prot.mg !== null ? `≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL · ${basisInfo.short} · ${ratio}` : '');
+    toggleHidden('cs-sum-protamine-check', !negative.length);
   };
 
   if (typeof loadCannulaPressureDropData === 'function') {
@@ -11701,6 +11708,8 @@ function initCpbSetupPage() {
     if (liveResult) miniParts.push(`DO₂i ${Math.round(liveResult.do2i)}`);
     const heparinText = String(el('cs-sum-heparin')?.textContent ?? '–');
     if (heparinText !== '–') miniParts.push(`Hep ${heparinText} U`);
+    // A folded summary still says when a warning needs checking.
+    if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');
     setText('cs-summary-mini', miniParts.length ? miniParts.join(' · ') : 'Tap to show');
     saveCase();
   };
@@ -11857,11 +11866,20 @@ function initCpbSetupPage() {
   renderInstitutionDefaultsBar(cpbDefaultsConfig);
 
   // Copy summary / Print: plain text of the step summaries (numbers only, no names or identifiers).
+  // Text of the page warnings that are showing now (see CPB_SETUP_SUMMARY_WARNING_IDS).
+  function visibleSummaryWarnings() {
+    return CPB_SETUP_SUMMARY_WARNING_IDS
+      .filter(id => { const node = el(id); return node && node.classList && !node.classList.contains('hidden') && !node.classList.contains('cs-hidden'); })
+      .map(id => String(el(id)?.textContent ?? '').replace(/\u00a0/g, ' ').trim()).filter(Boolean);
+  }
   const summaryText = () => {
     const text = (id) => String(el(id)?.textContent ?? '').replace(/\u00a0/g, ' ').trim();
     const now = new Date();
     const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${clockTime(now.getTime())}`;
+    // Warnings shown on the page go into the copy/print too, ahead of the numbers they affect.
+    const warnings = visibleSummaryWarnings();
     const lines = [`CPB setup summary · ${stamp}`,
+      ...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),
       `Patient: ${text('cs-summary-patient')}`,
       `Hct: ${text('cs-summary-hct')}`,
       `Flow & DO2: ${text('cs-summary-flow')}${text('cs-sum-live') ? ` (live ${text('cs-sum-live')})` : ''}`,
