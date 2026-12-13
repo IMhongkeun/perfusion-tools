@@ -64,7 +64,8 @@ const pageWarnings = {
   'bsa/index.html': ['bsa_height-range-warning', 'bsa_weight-range-warning'],
   'gdp/index.html': ['h_cm-range-warning', 'w_kg-range-warning', 'hb-range-warning', 'sao2-range-warning'],
   'predicted-hct/index.html': ['wt_hct-range-warning', 'pre_hct-range-warning', 'onpump_weight-range-warning', 'current_hct-range-warning'],
-  'heparin/index.html': ['hep2-initial-ufh-given-negative-warning', 'hep2-additional-ufh-negative-warning', 'hep2-prime-heparin-negative-warning', 'hep2-custom-ufh-negative-warning']
+  'heparin/index.html': ['hep2-initial-ufh-given-negative-warning', 'hep2-additional-ufh-negative-warning', 'hep2-prime-heparin-negative-warning', 'hep2-custom-ufh-negative-warning'],
+  'cpb-setup/index.html': ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-sao2-warning']
 };
 for (const [page, warningIds] of Object.entries(pageWarnings)) {
   const html = fs.readFileSync(path.join(root, page), 'utf8');
@@ -80,8 +81,8 @@ const heparinSource = sliceBetween('const readOptionalNumber = (id) => {', 'cons
 assert(heparinSource.includes('return Number.isFinite(value) && value >= 0 ? value : null;'), 'Negative heparin entries remain excluded from totals.');
 assert(heparinSource.includes("isNegativeInput('hep2-prime-heparin')"));
 
-// Heparin: the planned bolus is never assumed to be the dose given (AI usability review finding).
-// The protamine estimate needs the initial dose entered or copied with "Use planned bolus".
+// Heparin: the initial dose given follows the planned bolus until the user types a dose (user request);
+// the protamine result says when the plan is used, and a typed dose is never overwritten by the plan.
 function loadHeparinRuntime() {
   const elements = new Map();
   function createElement(id) {
@@ -122,38 +123,102 @@ function loadHeparinRuntime() {
 {
   const { api, get } = loadHeparinRuntime();
   api.initHeparinManagement();
-  assert.strictEqual(get('hep2-use-planned-bolus').disabled, true, 'No plan yet: the copy button is disabled.');
+  assert.strictEqual(get('hep2-use-planned-bolus').disabled, true, 'No plan yet: the button is disabled.');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '', 'No plan yet: nothing is filled in.');
 
   get('hep2-height').value = '170';
   get('hep2-weight').value = '72';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-bolus').textContent, (21600).toLocaleString(), 'Planned bolus is unchanged (72 kg x 300 U/kg).');
-  assert.strictEqual(get('hep2-initial-ufh-given').value, '', 'The given-dose field must not be auto-filled from the plan.');
-  assert.strictEqual(get('hep2-protamine-mg').textContent, '-', 'No protamine estimate until the given dose is entered.');
-  assert.strictEqual(get('hep2-protamine-rounded').textContent, '-');
-  assert.strictEqual(get('hep2-ufh-reference-used').textContent, 'Enter initial UFH given');
-  assert.strictEqual(get('hep2-systemic-ufh').textContent, 'Enter initial UFH given');
-  assert.strictEqual(get('hep2-use-planned-bolus').disabled, false);
-  assert(get('hep2-use-planned-bolus').textContent.includes((21600).toLocaleString()), 'The button shows the planned amount it will copy.');
-
-  get('hep2-use-planned-bolus').dispatch('click');
-  assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'An explicit click copies the planned bolus.');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '21600', 'The given-dose field follows the plan.');
   assert.strictEqual(get('hep2-protamine-mg').textContent, '172.8 mg', 'Protamine math is unchanged: 21,600 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '170 mg = 17 mL', 'Practical dose: nearest 10 mg at 10 mg/mL.');
+  assert(get('hep2-ufh-reference-used').textContent.includes('initial = planned bolus'), 'The result says the plan is used.');
+  assert(get('hep2-use-planned-bolus').classList.contains('hidden'), 'While following the plan, the button is hidden.');
+  assert.strictEqual(get('hep2-initial-ufh-given-note').textContent, 'From the planned bolus above. Change it if the dose given differs.');
+
+  get('hep2-weight').value = '80';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '24000', 'The field follows a changed plan until edited.');
+  get('hep2-weight').value = '72';
+  api.updateHeparinUI();
 
   get('hep2-initial-ufh-given').value = '20000';
+  get('hep2-initial-ufh-given').dispatch('input');
+  assert(!get('hep2-use-planned-bolus').classList.contains('hidden'), 'After a typed dose the button can bring the plan back.');
+  assert(!get('hep2-ufh-reference-used').textContent.includes('planned bolus'), 'A typed dose is not labelled as the plan.');
   get('hep2-additional-ufh').value = '5000';
   get('hep2-prime-heparin').value = '4000';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '232.0 mg', 'Total basis uses the entered given dose: 29,000 / 100 x 0.8.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '230 mg = 23 mL');
   get('hep2-weight').value = '80';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-ufh-given').value, '20000', 'A changed plan never overwrites the entered given dose.');
-
+  get('hep2-use-planned-bolus').dispatch('click');
+  assert.strictEqual(get('hep2-initial-ufh-given').value, '24000', 'Use planned bolus follows the plan again.');
   get('hep2-initial-ufh-given').value = '';
+  get('hep2-initial-ufh-given').dispatch('input');
+
   get('hep2-protamine-basis').value = 'custom';
   get('hep2-custom-ufh').value = '25000';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '200.0 mg', 'The custom basis does not need the initial dose.');
+}
+
+// LBM: negative/zero inputs and non-positive formula results must not produce a fabricated LBM or BMI.
+{
+  const elements = new Map();
+  const makeNode = (id) => ({
+    id,
+    value: '',
+    innerHTML: '',
+    textContent: '',
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    appendChild(child) { this.children.push(child); }
+  });
+  const document = {
+    getElementById: (id) => {
+      if (!elements.has(id)) elements.set(id, makeNode(id));
+      return elements.get(id);
+    },
+    createElement: (tag) => makeNode(tag)
+  };
+  const context = { document, console, Math, Number };
+  vm.createContext(context);
+  const bsa = sliceBetween('const BSA =', 'const BSA_UNIT');
+  const lbmCore = sliceBetween('// -----------------------------\n// LBM Calculation (NEW)', '// -----------------------------\n// DOM Helpers');
+  const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
+  const lbmUi = sliceBetween('// -----------------------------\n// LBM Interaction (NEW)', '// -----------------------------\n// Priming Volume');
+  vm.runInContext(`${bsa}\n${lbmCore}\n${domHelpers}\n${lbmUi}\nthis.api = { computeLBM, bmiCategory, updateLBM };`, context);
+
+  const { computeLBM, bmiCategory, updateLBM } = context.api;
+  assert.strictEqual(computeLBM({ sex: 'male', h: 170, w: -5, formula: 'Boer' }), 0, 'Negative weight must return 0 LBM');
+  assert.strictEqual(computeLBM({ sex: 'male', h: -170, w: 70, formula: 'Boer' }), 0, 'Negative height must return 0 LBM');
+  assert.strictEqual(computeLBM({ sex: 'female', h: 165, w: -5, formula: 'Hume' }), 0, 'Negative weight must return 0 LBM for Hume');
+  assert.strictEqual(computeLBM({ sex: 'female', h: 50, w: 5, formula: 'Boer' }), 0, 'Non-positive formula result must be blocked');
+  assert.strictEqual(bmiCategory(-1.7), '—', 'Negative BMI must not receive a BMI category');
+
+  const get = (id) => document.getElementById(id);
+  get('lbm_sex').value = 'male';
+  get('lbm_formula').value = 'Boer';
+  get('lbm_bsa_formula').value = 'Mosteller';
+  get('lbm_h_cm').value = '170';
+  get('lbm_w_kg').value = '-5';
+  updateLBM();
+  assert(get('lbm_result').innerHTML.startsWith('—'), 'Negative weight must display — for LBM');
+  assert.strictEqual(get('bmi_value').innerHTML, '—', 'Negative weight must display — for BMI');
+  assert.strictEqual(get('bmi_badge').innerHTML, '—', 'Negative weight must display — for BMI badge');
+  assert.strictEqual(get('bsa_actual_value').innerHTML, '—');
+  assert.strictEqual(get('bsa_lean_value').innerHTML, '—');
+
+  // Positive adult values continue to compute normally.
+  get('lbm_w_kg').value = '100';
+  updateLBM();
+  assert(get('lbm_result').innerHTML.startsWith('66.9'), 'Valid adult Boer LBM remains 66.9 kg');
+  assert.strictEqual(get('bmi_value').innerHTML, '34.6');
+  assert.strictEqual(get('bmi_badge').innerHTML, 'Obesity');
 }
 
 console.log('Input range warning tests passed.');

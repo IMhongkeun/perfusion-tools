@@ -7,13 +7,13 @@
 
   <title>CPB Setup (prototype) | Perfusion Tools</title>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta name="description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="CPB Setup (prototype)" />
-  <meta property="og:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta property="og:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta property="og:url" content="https://perfusiontools.com/cpb-setup/" />
   <meta name="twitter:title" content="CPB Setup (prototype)" />
-  <meta name="twitter:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults." />
+  <meta name="twitter:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
   <meta name="theme-color" content="#f8fafc" id="theme-color-meta" />
   <link rel="canonical" href="https://perfusiontools.com/cpb-setup/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -347,6 +347,8 @@
     .dark .cs-step-summary { color: #cbd5e1; }
     .cs-step-chev::after { content: 'Edit'; font-size: .75rem; color: #64748b; }
     .cs-step-head[aria-expanded="true"] .cs-step-chev::after { content: 'Close'; }
+    /* An open step shows its inputs and result, so the one-line summary is only shown while it is closed. */
+    .cs-step-head[aria-expanded="true"] .cs-step-summary { display: none; }
     .cs-step-body { padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
     .cs-step-body.hidden { display: none; }
     .cs-field { display: flex; flex-direction: column; justify-content: space-between; gap: .2rem; font-size: .72rem; color: #475569; }
@@ -354,6 +356,8 @@
     .cs-field > input, .cs-field > select { margin-top: auto; }
     .dark .cs-field { color: #cbd5e1; }
     .cs-field input, .cs-field select { font: inherit; font-size: .85rem; color: #0f172a; padding: .35rem .55rem; min-height: 2.25rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff; width: 100%; box-sizing: border-box; }
+    /* Phones: the site makes inputs 44 px tall for touch; selects match them. */
+    @media (max-width: 768px) { .cs-field select { min-height: 44px; } }
     .dark .cs-field input, .dark .cs-field select { color: #fff; background: #1e293b; border-color: #334155; }
     .cs-link { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; font-weight: 600; color: var(--pt-primary, #216e9d); text-decoration: underline; text-underline-offset: 2px; }
     .dark .cs-link { color: var(--pt-primary, #8bd7ef); }
@@ -380,10 +384,40 @@
     .dark .cs-status-ok { background: rgb(14 116 144 / 30%); color: #bae6fd; }
     .dark .cs-status-low { background: rgb(146 64 14 / 30%); color: #fde68a; }
     .cs-note { font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
+    /* Calculated outputs: the value is bold and larger than the notes around it. */
+    .cs-out { font-weight: 700; color: #0c4a6e; }
+    .dark .cs-out { color: #e0f2fe; }
+    .cs-result { display: block; border-left: 3px solid #0284c7; padding: .15rem 0 .15rem .6rem; }
+    .dark .cs-result { border-left-color: #38bdf8; }
+    .cs-result-main { display: block; font-size: .95rem; line-height: 1.35; color: #1e293b; }
+    .cs-result-main .cs-out { font-size: 1.2rem; }
+    .dark .cs-result-main { color: #e2e8f0; }
+    .cs-result-detail { display: block; margin-top: .1rem; font-size: .75rem; line-height: 1.35; color: #64748b; text-wrap: pretty; }
+    .dark .cs-result-detail { color: #94a3b8; }
     .dark .cs-note { color: #94a3b8; }
     .cs-step-summary { text-wrap: pretty; }
-    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; }
-    @media (min-width: 640px) { .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); align-items: start; } }
+    /* Mobile: the summary starts folded to one line; tapping it opens the tiles. Desktop always shows them. */
+    .cs-summary-toggle { display: flex; width: 100%; align-items: center; gap: .5rem; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .cs-summary-mini { flex: 1; min-width: 0; font-size: .72rem; font-weight: 500; color: rgb(224 242 254 / 85%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cs-summary-chev { width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; margin-right: .2rem; }
+    .cs-summary-toggle[aria-expanded="true"] .cs-summary-chev { transform: rotate(-135deg); }
+    .cs-summary-toggle[aria-expanded="true"] .cs-summary-mini { display: none; }
+    .cs-summary-toggle:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; border-radius: .25rem; }
+    @media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }
+    @media (min-width: 1024px) { .cs-summary-toggle { cursor: default; } .cs-summary-mini, .cs-summary-chev { display: none; } }
+    #cs-print { display: none; }
+    /* Print shows only the summary text: the page script moves #cs-print to <body> before printing. */
+    @media print {
+      body > *:not(#cs-print) { display: none !important; }
+      #cs-print { display: block !important; margin: 0; white-space: pre-wrap; font: 11pt/1.45 system-ui, sans-serif; color: #000; }
+    }
+    /* Phones: the body drawing is too small to tap, so sites are picked with the buttons only. */
+    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "sites" "blocks"; }
+    .cs-cann-layout .cs-cann-fig { display: none; }
+    @media (min-width: 640px) {
+      .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; align-items: start; }
+      .cs-cann-layout .cs-cann-fig { display: flex; }
+    }
     .cs-cann-fig { grid-area: fig; display: flex; flex-direction: column; gap: .4rem; }
     .cs-cann-sites { grid-area: sites; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .cs-cann-blocks { grid-area: blocks; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
@@ -460,8 +494,8 @@
       '/cpb-setup': {
         title: 'CPB Setup (prototype) | Perfusion Tools',
         h1: 'CPB Setup',
-        description: 'One-page CPB setup prototype: BSA, predicted on-CPB hematocrit and flow for a target DO2i, using saved institution defaults.',
-        headingDescription: 'Patient, Hct and flow in one place.',
+        description: 'One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults.',
+        headingDescription: 'Patient, Hct, flow, cannulation, heparin and protamine in one place.',
         canonicalPath: '/cpb-setup/'
       }
     };
@@ -555,19 +589,24 @@
         <header class="flex flex-wrap items-end justify-between gap-3">
           <div class="space-y-1">
             <h1 id="page-heading" class="text-2xl md:text-3xl font-bold text-primary-900 dark:text-white">CPB Setup</h1>
-            <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Patient → Hct → Flow &amp; DO₂ in one place. Cannulation, heparin and protamine come next.</p>
+            <p id="page-subtitle" class="text-sm text-slate-600 dark:text-slate-300">Patient → Hct → Flow &amp; DO₂ → Cannulation → Heparin → Protamine in one place.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span id="cs-defaults-chip" class="cs-chip hidden rounded-full px-3 py-1 text-xs font-medium">Using your saved defaults</span>
             <button type="button" id="cs-new-case" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-primary-700 dark:bg-primary-900 dark:text-slate-100">New case</button>
           </div>
         </header>
-        <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">Values you enter are kept on this device until you start a new case (up to 24 h).</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula) are applied. Only the numbers on this page are kept, with no names or identifiers.</p>
+        <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">This browser saves case values locally. New case clears them. A case can be restored for 24 h after its last save.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below the steps. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <aside id="cs-summary" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
-            <h2 class="text-sm font-semibold text-white">Summary</h2>
+          <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
+            <h2 class="text-sm font-semibold text-white">
+              <button type="button" id="cs-summary-toggle" class="cs-summary-toggle" aria-expanded="false" aria-controls="cs-summary-body">
+                <span>Summary</span><span id="cs-summary-mini" class="cs-summary-mini"></span><span class="cs-summary-chev" aria-hidden="true"></span>
+              </button>
+            </h2>
+            <div id="cs-summary-body" class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">BSA</div><div class="text-xl font-bold text-white"><span id="cs-sum-bsa">–</span> <span class="text-xs font-medium text-sky-100">m²</span></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-sky-100">%</span></div><div id="cs-sum-hb" class="text-[11px] text-sky-100/80"></div></div>
@@ -578,10 +617,16 @@
               <div class="text-[11px] text-sky-100/80">Cannulation ΔP</div>
               <div id="cs-sum-cannula" class="space-y-1 text-xs text-white">Not set</div>
             </div>
-            <ul class="space-y-1 text-xs text-sky-100/80">
-              <li class="flex justify-between"><span>Heparin</span><span>next update</span></li>
-              <li class="flex justify-between"><span>Protamine</span><span>next update</span></li>
-            </ul>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Heparin bolus</div><div class="text-xl font-bold text-white"><span id="cs-sum-heparin">–</span> <span class="text-xs font-medium text-sky-100">U</span></div><div id="cs-sum-heparin-note" class="text-[11px] text-sky-100/80"></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Protamine</div><div class="text-xl font-bold text-white"><span id="cs-sum-protamine">–</span> <span class="text-xs font-medium text-sky-100">mg</span></div><div id="cs-sum-protamine-note" class="text-[11px] text-sky-100/80"></div><div id="cs-sum-protamine-check" class="cs-hidden text-[11px] font-semibold text-amber-200">Check entries: a negative value</div></div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="cs-copy-summary" class="flex-1 rounded-lg bg-sky-300 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-sky-200">Copy summary</button>
+              <button type="button" id="cs-print-summary" class="rounded-lg border border-sky-200/60 px-3 py-2 text-sm font-medium text-white hover:bg-white/10">Print</button>
+            </div>
+            <p id="cs-copy-status" class="text-[11px] text-sky-100/80" aria-live="polite"></p>
+            </div>
           </aside>
 
           <div id="cs-steps" class="space-y-3">
@@ -634,7 +679,7 @@
                 </div>
                 <p id="cs-pre-hct-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <span>RBC unit <strong id="cs-rbc-unit-text" class="text-slate-900 dark:text-white"></strong></span>
+                  <span>RBC unit <span id="cs-rbc-unit-text"></span></span>
                   <span id="cs-rbc-unit-tag" class="rounded-full px-2 py-0.5"></span>
                   <button type="button" id="cs-rbc-edit" class="cs-link" aria-expanded="false" aria-controls="cs-rbc-edit-panel">Edit</button>
                 </div>
@@ -642,7 +687,7 @@
                   <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                     <label class="cs-field">Unit volume (mL)<input id="cs-rbc-vol" type="number" inputmode="numeric" step="1" min="0" /></label>
                     <label class="cs-field">Unit Hct (%)<input id="cs-rbc-hct" type="number" inputmode="numeric" step="1" min="0" /></label>
-                    <div class="flex items-end"><button type="button" id="cs-rbc-save" class="hidden rounded-lg border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50 dark:border-sky-300 dark:text-sky-200 dark:hover:bg-sky-900/30">Save as my default</button></div>
+                    <div class="flex items-end"><button type="button" id="cs-rbc-save" class="hidden inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-700 bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800 dark:border-sky-300 dark:bg-sky-600"><svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg><span>Save as my default</span></button></div>
                   </div>
                   <p id="cs-rbc-message" class="mt-2 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">Used for RBC in the prime and for blood given during CPB.</p>
                 </div>
@@ -652,10 +697,10 @@
                   <div id="cs-whatif" class="hidden mt-2 rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60 space-y-2">
                     <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
                       <label class="cs-field">Current Hct (%)<input id="cs-cur-hct" type="number" inputmode="decimal" step="0.1" min="0" /></label>
-                      <label class="cs-field">RBC units<input id="cs-add-rbc-units" type="number" inputmode="numeric" step="1" min="0" value="0" /></label>
-                      <label class="cs-field">Fluid added (mL)<input id="cs-add-fluid" type="number" inputmode="numeric" step="50" min="0" value="0" /></label>
-                      <label class="cs-field">UF/HF removed (mL)<input id="cs-uf-removed" type="number" inputmode="numeric" step="50" min="0" value="0" /></label>
-                      <label class="cs-field">Net I/O so far (mL)<input id="cs-net-io" type="number" inputmode="numeric" step="50" value="0" /></label>
+                      <label class="cs-field">RBC units<input id="cs-add-rbc-units" type="number" inputmode="numeric" step="1" min="0" placeholder="0" /></label>
+                      <label class="cs-field">Fluid added (mL)<input id="cs-add-fluid" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
+                      <label class="cs-field">UF/HF removed (mL)<input id="cs-uf-removed" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
+                      <label class="cs-field">Net I/O so far (mL)<input id="cs-net-io" type="number" inputmode="numeric" step="50" placeholder="0" /></label>
                     </div>
                     <p id="cs-whatif-result" class="cs-note" aria-live="polite"></p>
                   </div>
@@ -672,9 +717,10 @@
               <div id="cs-body-flow" class="cs-step-body hidden">
                 <div class="grid grid-cols-3 gap-3">
                   <label class="cs-field">Target DO₂i (mL/min/m²)<input id="cs-target-do2i" type="number" inputmode="numeric" step="10" min="0" value="280" /></label>
-                  <label class="cs-field">SaO₂ (%)<input id="cs-sao2" type="number" inputmode="decimal" step="0.1" min="0" value="100" /></label>
+                  <label class="cs-field">SaO₂ (%)<input id="cs-sao2" type="number" inputmode="decimal" step="0.1" min="0" value="100" aria-describedby="cs-sao2-warning" /></label>
                   <label class="cs-field">PaO₂ (mmHg)<input id="cs-pao2" type="number" inputmode="numeric" step="1" min="0" value="250" /></label>
                 </div>
+                <p id="cs-sao2-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <p id="cs-flow-result" class="cs-note" aria-live="polite"></p>
                 <div class="rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -776,12 +822,95 @@
               </div>
             </section>
 
-            <section class="cs-step opacity-70" aria-label="Coming next">
-              <div class="flex items-center gap-3 px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
-                <span class="cs-step-num whitespace-nowrap bg-slate-200 text-slate-700 dark:bg-primary-700 dark:text-slate-200" style="min-width: 2.4rem">5–6</span>
-                <span>Heparin and Protamine are coming in the next update. Use the <a href="/heparin/" class="cs-link">Heparin Management</a> page meanwhile.</span>
+            <section class="cs-step" data-cs-section="heparin">
+              <button type="button" class="cs-step-head" data-cs-toggle="heparin" aria-expanded="false" aria-controls="cs-body-heparin">
+                <span class="cs-step-num">5</span>
+                <span class="cs-step-text"><span class="cs-step-title">Heparin</span><span id="cs-summary-heparin" class="cs-step-summary">Needs height and weight</span></span>
+                <span class="cs-step-chev" aria-hidden="true"></span>
+              </button>
+              <div id="cs-body-heparin" class="cs-step-body hidden">
+                <div class="cs-site-group">
+                  <div class="cs-site-group-head"><span class="cs-note">Dose (U/kg)</span></div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div id="cs-hep-dose-chips" class="cs-chip-row" data-role="ven"></div>
+                    <label class="cs-field w-24"><span class="sr-only">Dose (U/kg)</span><input id="cs-hep-dose" type="number" inputmode="numeric" step="10" min="0" aria-label="Heparin dose (U/kg)" /></label>
+                  </div>
+                  <p id="cs-hep-dose-note" class="cs-note"></p>
+                </div>
+                <div id="cs-hep-strategy-wrap" class="cs-site-group">
+                  <div class="cs-site-group-head"><span class="cs-note">Dosing weight</span></div>
+                  <div id="cs-hep-strategy-chips" class="cs-chip-row" data-role="ven"></div>
+                  <input id="cs-hep-strategy" type="hidden" value="auto" />
+                </div>
+                <div id="cs-hep-obese" class="cs-hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100" role="status"></div>
+                <p id="cs-hep-peds" class="cs-hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">Pediatric patient: dosed on total body weight. Follow your institutional pediatric heparin protocol.</p>
+                <p id="cs-hep-result" class="cs-note" aria-live="polite"></p>
+                <p id="cs-hep-high" class="cs-hidden text-xs font-semibold text-red-700 dark:text-red-300">High dose &gt; 40,000 U: check the weight and dose.</p>
+                <details id="cs-hep-why" class="cs-hidden text-xs text-slate-600 dark:text-slate-300">
+                  <summary class="cursor-pointer font-semibold">Why a dosing weight in obesity</summary>
+                  <ul class="mt-2 list-disc space-y-1 pl-5">
+                    <li>Blood volume does not rise in proportion to fat mass, so a dose on total body weight can overshoot in obesity.</li>
+                    <li>Auto (as on the Heparin Management page): TBW if BMI &lt; 30; ABW = IBW + 0.4 × (TBW − IBW) if BMI 30–40; ABW with 0.3 if BMI ≥ 40. IBW is Devine.</li>
+                    <li>Whatever weight is used, confirm anticoagulation with ACT (and heparin concentration or anti-Xa where available) under your local protocol.</li>
+                  </ul>
+                </details>
               </div>
             </section>
+
+            <section class="cs-step" data-cs-section="protamine">
+              <button type="button" class="cs-step-head" data-cs-toggle="protamine" aria-expanded="false" aria-controls="cs-body-protamine">
+                <span class="cs-step-num">6</span>
+                <span class="cs-step-text"><span class="cs-step-title">Protamine</span><span id="cs-summary-protamine" class="cs-step-summary">Enter heparin given</span></span>
+                <span class="cs-step-chev" aria-hidden="true"></span>
+              </button>
+              <div id="cs-body-protamine" class="cs-step-body hidden">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  <label class="cs-field">Initial UFH given (U)<input id="cs-hep-given" type="number" inputmode="numeric" step="1000" min="0" /></label>
+                  <label class="cs-field">Additional UFH (U)<input id="cs-hep-additional" type="number" inputmode="numeric" step="1000" min="0" placeholder="0" /></label>
+                  <label class="cs-field">Circuit prime heparin (U)<input id="cs-hep-prime" type="number" inputmode="numeric" step="1000" min="0" placeholder="0" /></label>
+                </div>
+                <p id="cs-hep-given-note" class="cs-note cs-hidden"></p>
+                <p id="cs-prot-negative-warn" class="cs-hidden text-xs font-semibold text-amber-700 dark:text-amber-300" role="status"></p>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <button type="button" id="cs-hep-use-plan" class="cs-link cs-hidden">Use planned bolus</button>
+                  <button type="button" id="cs-hep-prime-include" class="cs-link cs-hidden"></button>
+                </div>
+                <div class="cs-site-group">
+                  <div class="cs-site-group-head"><span class="cs-note">Reference (basis)</span></div>
+                  <div id="cs-prot-basis-chips" class="cs-chip-row" data-role="ven"></div>
+                  <input id="cs-prot-basis" type="hidden" value="total" />
+                </div>
+                <label id="cs-prot-custom-wrap" class="cs-field cs-hidden w-48">Custom UFH reference (U)<input id="cs-prot-custom-ref" type="number" inputmode="numeric" step="1000" min="0" /></label>
+                <div class="cs-site-group">
+                  <div class="cs-site-group-head"><span class="cs-note">Ratio (mg protamine / 100 U heparin)</span></div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div id="cs-prot-ratio-chips" class="cs-chip-row" data-role="ven"></div>
+                    <label class="cs-field w-24"><span class="sr-only">Ratio</span><input id="cs-prot-ratio" type="number" inputmode="decimal" step="0.05" min="0" aria-label="Protamine ratio (mg per 100 U)" /></label>
+                  </div>
+                </div>
+                <p id="cs-prot-result" class="cs-note" aria-live="polite"></p>
+                <div id="cs-prot-compare" class="grid grid-cols-3 gap-2"></div>
+                <p id="cs-prot-ratio-warn" class="cs-hidden text-xs text-amber-700 dark:text-amber-300">Ratio above 1.0 may increase bleeding or coagulopathy risk.</p>
+                <p id="cs-prot-high-warn" class="cs-hidden text-xs text-red-700 dark:text-red-300">Calculated protamine is unusually high (≥ 400 mg). Reassess the UFH reference amount.</p>
+                <p class="cs-note">Protamine (mg) = UFH reference ÷ 100 × ratio, as on the Heparin Management page; ≈ shows it rounded to the nearest 10 mg (1 mg below 50 mg) and its volume at 10 mg/mL (the strength of 50 mg/5 mL and 250 mg/25 mL protamine). Check the strength of your product. Use your institutional protocol and clinical assessment (ACT, heparin concentration) before giving it.</p>
+              </div>
+            </section>
+
+            <div id="cs-institution-defaults" data-institution-defaults></div>
+
+            <details class="calculator-lower-section">
+              <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">Heparin dosing weight: TBW, IBW, ABW and Auto</summary>
+              <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
+<li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
+<li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
+<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose.</li>
+<li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), or 0.3 when BMI is 40 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
+<li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI 40 or more → ABW (0.3).</li>
+<li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>
+<li><strong>Evidence</strong>: in a trial of 60 obese CPB patients, 300 U/kg of TBW gave a higher heparin level after the bolus than 340 U/kg of IBW (6.5 vs 4.5 IU/mL) (Vienne et al., Eur J Anaesthesiol 2018). There is no single standard weight for obese patients; the 0.4 and 0.3 factors are this site's rule, not a guideline value.</li>
+<li>Whichever weight is used, confirm anticoagulation with ACT (and heparin concentration where available) under your local protocol. Children are dosed on total body weight.</li>
+              </ul>
+            </details>
 
             <details class="calculator-lower-section">
               <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">How these numbers are made</summary>
@@ -792,6 +921,8 @@
                 <li>Flow for a target DO₂i uses the GDP formula: flow = DO₂i × BSA ÷ (CaO₂ × 10), CaO₂ = 1.34 × Hb × SaO₂ + 0.0031 × PaO₂.</li>
                 <li>"During CPB" uses the Predicted Hematocrit on-pump formula; UF/HF removal is treated as RBC-free fluid.</li>
                 <li>Cannula ΔP is read from the manufacturer pressure–flow curves used on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page, at the live flow from step 3 (each venous cannula at its share of that flow). Values between digitized points are linear; nothing is extrapolated beyond a curve. Curves were measured with water or an unstated medium, not blood.</li>
+                <li>Pediatric heparin starts at 400 U/kg (total body weight). Pediatric CPB studies commonly use 400 U/kg (Guzzetta et al., Anesth Analg 2005; JECT 2014;46:224–8), and heparin dose response rises as weight falls (JECT 1994: mean 3.9 mg/kg at ≤ 5 kg vs 3.0 mg/kg above 20 kg). Even 400 U/kg may not fully suppress thrombin generation in neonates, so confirm with ACT and heparin concentration.</li>
+                <li>Heparin bolus = dosing weight × U/kg, using the Heparin Management page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio. Initial UFH given starts as the step 5 planned bolus; change it to the amount actually given if it differs.</li>
                 <li>Graft and connector sizes are shown only as Fr equivalents of their diameter (mm × 3); their resistance is not calculated.</li>
               </ul>
             </details>
@@ -799,6 +930,7 @@
         </div>
       </section>
     </main>
+    <pre id="cs-print" aria-hidden="true"></pre>
   </div>
 
   <footer class="hidden md:block mt-10 border-t border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900/90 mt-auto">

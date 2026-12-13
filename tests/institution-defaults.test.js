@@ -206,6 +206,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
     }),
     'hep2-custom-ufh': createElement('hep2-custom-ufh', { value: '25000' }),
     'hep2-prime-heparin': createElement('hep2-prime-heparin', { value: '5000' }),
+    'hep2-prime-heparin-include': createElement('hep2-prime-heparin-include', { textContent: '' }),
     'hep2-prime-heparin-default-note': createElement('hep2-prime-heparin-default-note', {
       classes: new Set(['hidden']),
       classList: { add(name) { this.owner.classes.add(name); }, remove(name) { this.owner.classes.delete(name); } }
@@ -223,7 +224,7 @@ function loadModule({ storage = null, elements = {} } = {}) {
   const domHelpers = sliceBetween('// -----------------------------\n// DOM Helpers', 'function hasGdpCalculatorDom');
   const heparinDefaults = sliceBetween('const HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG', 'function initHeparinManagement');
   vm.runInContext(`let hepDoseUnit = 300;\n${domHelpers}\n${heparinDefaults}\nthis.api = { saveInstitutionDefaults, readInstitutionDefaults, getHeparinInstitutionDefaultsConfig, setProtamineRatioSelection,
-    applyHeparinInstitutionDefaults, applyHeparinSiteDefaults, updatePrimeHeparinDefaultNote };`, context);
+    applyHeparinInstitutionDefaults, applyHeparinSiteDefaults, updatePrimeHeparinDefaultNote, clearInstitutionDefaults };`, context);
   const api = context.api;
 
   const blank = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
@@ -247,29 +248,24 @@ function loadModule({ storage = null, elements = {} } = {}) {
   assert.strictEqual(elements['hep2-protamine-basis'].value, 'total', 'Site reset returns to the first (markup default) basis.');
   assert(refreshed.includes('hep2-protamine-basis'), 'The basis summary is refreshed after a programmatic change.');
 
-  // Circuit prime heparin: saved value fills the field; reset empties it; saving it blank removes the saved value.
+  // Circuit prime heparin is offered, never filled in: the field holds only what reached this patient.
   assert.strictEqual(elements['hep2-prime-heparin'].value, '', 'Site reset empties circuit prime heparin.');
   api.applyHeparinInstitutionDefaults();
-  assert.strictEqual(elements['hep2-prime-heparin'].value, '5000', 'Saved circuit prime heparin is filled in.');
-  // The short note shows only while the saved value is untouched and the total-UFH basis would count it.
-  elements['hep2-protamine-basis'].value = 'total';
+  assert.strictEqual(elements['hep2-prime-heparin'].value, '', 'A saved circuit prime heparin is not filled in.');
+  assert.strictEqual(primeNote.classes.has('hidden'), false, 'The saved value is offered while the field is blank.');
+  assert.strictEqual(elements['hep2-prime-heparin-include'].textContent, 'Saved prime 5,000 U \u00b7 Include in this case');
+  elements['hep2-prime-heparin'].value = '4000'; // what "Include" or typing does
   api.updatePrimeHeparinDefaultNote();
-  assert.strictEqual(primeNote.classes.has('hidden'), false, 'Note shown for a saved value under the total-UFH basis.');
-  assert(primeNote.textContent.length <= 80, 'The note stays short.');
-  elements['hep2-protamine-basis'].value = 'initial';
-  api.updatePrimeHeparinDefaultNote();
-  assert.strictEqual(primeNote.classes.has('hidden'), true, 'Hidden when the basis does not use prime heparin.');
-  elements['hep2-protamine-basis'].value = 'total';
-  delete elements['hep2-prime-heparin'].dataset.institutionDefault; // what typing into the field does
-  api.updatePrimeHeparinDefaultNote();
-  assert.strictEqual(primeNote.classes.has('hidden'), true, 'Hidden once the user edits the value.');
+  assert.strictEqual(primeNote.classes.has('hidden'), true, 'No offer once this case has a value.');
   elements['hep2-protamine-basis'].value = 'initial';
   elements['hep2-prime-heparin'].value = '';
   const blankPrime = api.getHeparinInstitutionDefaultsConfig().readCurrentValues();
-  assert.deepStrictEqual(Array.from(blankPrime.removeKeys), ['circuitPrimeHeparinUnits']);
+  assert.strictEqual((blankPrime.removeKeys || []).length, 0, 'A blank field (the usual state) does not remove the saved value.');
   assert.strictEqual(api.saveInstitutionDefaults(blankPrime.values, undefined, blankPrime.removeKeys).ok, true);
+  assert.strictEqual(api.readInstitutionDefaults().values.circuitPrimeHeparinUnits, 5000, 'The saved value is kept.');
+  assert.strictEqual(api.clearInstitutionDefaults(['circuitPrimeHeparinUnits']), true, '"Remove saved" clears only that key.');
   const afterBlank = api.readInstitutionDefaults().values;
-  assert.strictEqual(afterBlank.circuitPrimeHeparinUnits, undefined, 'Saving with the field blank removes the saved value.');
+  assert.strictEqual(afterBlank.circuitPrimeHeparinUnits, undefined);
   assert.strictEqual(afterBlank.protamineBasis, 'initial', 'Other saved keys are kept.');
 }
 

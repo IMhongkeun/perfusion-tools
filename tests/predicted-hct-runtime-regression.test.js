@@ -491,6 +491,57 @@ function runBoundaryTests(exports) {
   assertInvalidOnPump(exports, { ultrafiltrationRemoved: 6500 }, 'Final volume must be greater than 0');
   assertInvalidOnPump(exports, { ultrafiltrationRemoved: 6501 }, 'Final volume must be greater than 0');
   assertInvalidOnPump(exports, { addedCrystalloid: Infinity }, 'Crystalloid/colloid addition');
+
+  // Physical volume bound: RBC-free UF/HF removal cannot shrink final volume below total RBC volume (Hct > 100%).
+  const reportedOverflow = exports.computeOnPumpHctAdjustment({
+    patientType: 'adult_m',
+    weightKg: 70,
+    ebvCoefValue: 70,
+    primeVolume: 1200,
+    netIoChange: 0,
+    currentHct: 24,
+    ultrafiltrationRemoved: 5000
+  });
+  assert.strictEqual(reportedOverflow.predictedHct, null, 'Excessive HF removal must not output Hct > 100%');
+  assert.strictEqual(reportedOverflow.hctChange, null);
+  assert.strictEqual(reportedOverflow.invalidFinalVolume, true);
+  assert(reportedOverflow.validationMessage.includes('total RBC volume') && reportedOverflow.validationMessage.includes('100%'));
+
+  // Exact 100% boundary (final volume === total RBC volume) remains allowed; 1 mL more removal is blocked.
+  const exactFullCells = exports.computeOnPumpHctAdjustment({
+    patientType: 'adult_m',
+    weightKg: 70,
+    ebvCoefValue: 70,
+    primeVolume: 1200,
+    netIoChange: 0,
+    currentHct: 24,
+    ultrafiltrationRemoved: 4636
+  });
+  nearlyEqual(exactFullCells.predictedHct, 100);
+  const oneMlPastFullCells = exports.computeOnPumpHctAdjustment({
+    patientType: 'adult_m',
+    weightKg: 70,
+    ebvCoefValue: 70,
+    primeVolume: 1200,
+    netIoChange: 0,
+    currentHct: 24,
+    ultrafiltrationRemoved: 4637
+  });
+  assert.strictEqual(oneMlPastFullCells.predictedHct, null);
+  assert.strictEqual(oneMlPastFullCells.invalidFinalVolume, true);
+
+  // Pre-CPB helper must also block UF/HF removal that leaves final volume below total RBC volume.
+  const preOverflow = exports.calculatePreCpbHct({
+    patientType: 'adult_m',
+    ebvCoef: 70,
+    weightKg: 70,
+    preCpbHct: 40,
+    primeVolumeMl: 1200,
+    ultrafiltrationRemovedMl: 4500
+  });
+  assert.strictEqual(preOverflow.resultHctPercent, null);
+  assert.strictEqual(preOverflow.invalidFinalVolume, true);
+  assert(preOverflow.validationMessage.includes('total RBC volume') && preOverflow.validationMessage.includes('100%'));
 }
 
 function runStateTransitionTests(exports) {
@@ -851,7 +902,15 @@ function runResultStateDisplayTests() {
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
   assert(elements.onpump_result_message.textContent.includes('Final volume must be greater than 0'));
   assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
-  setValues(runtime, { onpump_removed: 0 });
+  setValues(runtime, { onpump_weight: 70, onpump_ebv_coef: 70, onpump_prime: 1200, onpump_net_io_change: 0, current_hct: 24, onpump_removed: 5000 });
+  runtime.updateHct();
+  assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
+  assert(elements.onpump_result_message.textContent.includes('total RBC volume'));
+  assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
+  assert.strictEqual(elements.pred_hct.innerHTML, '—');
+  assert(elements['target-hct-message'].textContent.includes('total RBC volume'));
+  assert(elements['target-hct-cards'].classList.contains('hidden'));
+  setValues(runtime, { onpump_removed: 0, current_hct: 25 });
   runtime.updateHct();
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
   runtime.setHctMode('pre');
