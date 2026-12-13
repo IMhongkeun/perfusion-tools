@@ -3378,6 +3378,14 @@ assert.strictEqual(chartReadout.textContent, 'Flow 3.20 L/min · Pinned', 'A tap
 exploringSvg.dispatch('pointerdown', { pointerType: 'touch', clientX: 58 + 344 * (3.2 / 5) });
 exploringSvg.dispatch('pointercancel');
 assert.strictEqual(chartReadout.textContent, 'Flow 3.20 L/min · Pinned', 'Cancelled touch scrolling restores the prior pin state.');
+exploringSvg.dispatch('pointerdown', { pointerType: 'touch', clientX: 58 + 344 * (4.5 / 5) });
+exploringSvg.dispatch('pointermove', { pointerType: 'touch', clientX: 58 + 344 * (4.2 / 5) });
+exploringSvg.dispatch('pointercancel');
+assert.strictEqual(chartReadout.textContent, 'Flow 3.20 L/min · Pinned', 'A cancelled scroll at a different point restores the original flow.');
+assert.strictEqual(Number(chartSlider.value), 3.2, 'The slider matches the restored chart flow.');
+committedExploration = null;
+usePinnedFlow.dispatch('click');
+assert.strictEqual(committedExploration, 3.2, 'Applying after cancellation uses the original pin.');
 chartSlider.value = '4.0'; chartSlider.dispatch('input');
 assert(pressureDescendants(exploringChart, node => node.textContent === '70.0' && node.attributes['aria-label'] === 'Explore: 70.0 mmHg').length,
   'Keyboard slider resolves exact source points with units in its accessible label.');

@@ -79,6 +79,11 @@ assert(privacySection.includes('Google-certified consent management platform'), 
 assert(privacySection.includes('Clinical calculators will remain free of advertising scripts'), 'Clinical calculator advertising isolation must remain explicit.');
 assert(privacySection.includes('current calculator pages do not display feedback prompts'), 'Privacy policy must distinguish retired feedback prompts from retained records and legacy endpoints.');
 assert(privacySection.includes('optional comment and email address'), 'Legacy feedback disclosures must include the optional email field.');
+assert(privacySection.includes('CPB Setup') && privacySection.includes('automatically saves case inputs')
+  && privacySection.includes('24 hours') && privacySection.includes('last save'),
+  'Disclose automatic case storage and the rolling restoration window.');
+assert(privacySection.includes('institution defaults') && privacySection.includes('Reset to site defaults'),
+  'Describe persistent preferences and how to reset them.');
 assert(privacySection.includes('Cloudflare Web Analytics'), 'Privacy policy must disclose hosting analytics observed on the deployed site.');
 
 // Google's advertising crawlers must be able to fetch the authorization file
