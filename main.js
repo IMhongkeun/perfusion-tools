@@ -1992,7 +1992,7 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
     validateHctPositiveNumber(weightKg, 'Weight'),
     validateHctPositiveNumber(safeEbvCoef, 'EBV coefficient'),
     validateHctNonNegativeNumber(primeVolume, 'Initial prime volume'),
-    validateHctFiniteNumber(netIoChange, 'Net I/O change'),
+    validateHctFiniteNumber(netIoChange, 'Fluid balance since CPB start'),
     validateHctPercent(currentHct, 'Current Hct'),
     validateHctNonNegativeNumber(addedCrystalloid, 'Crystalloid/colloid addition'),
     validateHctNonNegativeNumber(rbcUnits, 'RBC units'),
@@ -2031,7 +2031,7 @@ function computeOnPumpHctAdjustment({ patientType, weightKg, ebvCoefValue, prime
   const invalidCurrentVolume = !hasValidCurrentVolume;
   const invalidFinalVolume = hasValidCurrentVolume && !hasValidFinalVolume;
   const volumeValidationMessage = invalidCurrentVolume
-    ? 'Current total volume must be greater than 0. Check the net I/O change from CPB base.'
+    ? 'Current total volume must be greater than 0. Check the fluid added and removed since CPB start.'
     : invalidFinalVolume
       ? 'Final volume must be greater than 0. Check planned additions and removals.'
       : '';
@@ -3586,48 +3586,12 @@ function resetGDP() {
 // -----------------------------
 // Predicted Hct Interaction
 // -----------------------------
-function parseSignedNetIoValue(value) {
-  const trimmedValue = String(value || '').trim();
-  if (trimmedValue === '' || trimmedValue === '-') return null;
-  if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmedValue)) return null;
-  const parsedValue = Number(trimmedValue);
-  return Number.isFinite(parsedValue) ? parsedValue : null;
-}
-
-function sanitizeSignedNetIoInput(input) {
-  if (!input) return;
-  const nextValue = input.value.trim();
-  const allowsTypingState = nextValue === '' || nextValue === '-';
-  const isSignedNumeric = /^-?(?:\d+\.?\d*|\.\d+)$/.test(nextValue);
-  if (allowsTypingState || isSignedNumeric) {
-    input.dataset.lastValidValue = nextValue;
-    input.value = nextValue;
-    return;
-  }
-  input.value = input.dataset.lastValidValue || '';
-}
-
-function toggleOnPumpNetIoSign() {
-  const input = el('onpump_net_io_change');
-  if (!input) return;
-  sanitizeSignedNetIoInput(input);
-  const currentValue = input.value.trim();
-  const numericValue = parseSignedNetIoValue(currentValue);
-  if (!numericValue) {
-    input.value = numericValue === 0 ? '0' : currentValue;
-  } else {
-    input.value = numericValue > 0 ? `-${currentValue}` : currentValue.replace(/^-/, '');
-  }
-  input.dataset.lastValidValue = input.value;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.focus();
-}
-
+// Fluid balance already given/removed since CPB start, taken from the pump I/O record.
+// Returns NaN for negative or unreadable entries so they are never calculated as 0.
 function getOnPumpNetIoChange() {
-  const rawValue = String(el('onpump_net_io_change')?.value ?? '').trim();
-  if (rawValue === '') return 0;
-  const parsedValue = parseSignedNetIoValue(rawValue);
-  return parsedValue === null ? NaN : parsedValue;
+  const [added, removed] = ['onpump_added_since_cpb', 'onpump_removed_since_cpb'].map(readHctNumericInputValue);
+  if (!(added >= 0) || !(removed >= 0)) return NaN;
+  return added - removed;
 }
 
 function readOptionalNumericInputValue(id) {
@@ -3706,6 +3670,7 @@ function updateHctRangeWarnings() {
   showInputWarning('wt_hct-range-warning', getPlausibleRangeWarning('weightKg', readOptionalNumericInputValue('wt_hct')));
   showInputWarning('pre_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('pre_hct')));
   showInputWarning('current_hct-range-warning', getPlausibleRangeWarning('hematocritPercent', readOptionalNumericInputValue('current_hct')));
+  showInputWarning('onpump_balance-warning', Number.isNaN(getOnPumpNetIoChange()) ? 'Enter Added and Removed as amounts of 0 mL or more.' : '');
 }
 
 function getEffectivePrePrimeVolumeString() {
@@ -13362,7 +13327,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // A typed EBV coefficient is the user's own value, so stop treating it as an auto-filled institution default.
     const hctCoefInput = el('ebv_coef');
     if (hctCoefInput) hctCoefInput.addEventListener('input', () => { delete hctCoefInput.dataset.institutionDefault; });
-    ['hct_mode', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_reservoir_level', 'target_hct'].forEach(id => {
+    ['hct_mode', 'current_hct', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_reservoir_level', 'onpump_added_since_cpb', 'onpump_removed_since_cpb', 'target_hct'].forEach(id => {
       const x = el(id);
       if (x) x.addEventListener('input', updateHct);
       if (x) x.addEventListener('change', updateHct);
@@ -13371,17 +13336,6 @@ window.addEventListener('DOMContentLoaded', () => {
       const checkbox = el(id);
       if (checkbox) checkbox.addEventListener('change', updateHct);
     });
-    const netIoInput = el('onpump_net_io_change');
-    if (netIoInput) {
-      netIoInput.dataset.lastValidValue = netIoInput.value || '0';
-      netIoInput.addEventListener('input', () => {
-        sanitizeSignedNetIoInput(netIoInput);
-        updateHct();
-      });
-      netIoInput.addEventListener('change', updateHct);
-    }
-    const netIoSignToggle = el('onpump_net_io_sign_toggle');
-    if (netIoSignToggle) netIoSignToggle.addEventListener('click', toggleOnPumpNetIoSign);
     const preSection = el('hct-pre-mode');
     if (preSection) {
       const handlePreBaselineSync = (event) => {

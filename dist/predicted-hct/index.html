@@ -645,19 +645,26 @@
                 <h3 class="text-sm font-bold uppercase tracking-wide text-primary-900 dark:text-accent-400">2. On-pump Hct adjustment</h3>
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Uses the shared setup above</span>
               </div>
-              <div class="space-y-1">
+              <div class="col-span-2 sm:col-span-1 space-y-1">
                 <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Current on-pump Hct (%)</label>
                 <input id="current_hct" aria-describedby="current_hct-range-warning" type="number" inputmode="decimal" step="0.1" placeholder="24" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" /><p id="current_hct-range-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <button id="onpump_use_pre_hct" type="button" class="hidden text-[11px] font-semibold text-accent-600 dark:text-accent-400 underline underline-offset-2 hover:text-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 rounded">Use Pre-CPB Hct</button>
               </div>
-              <div class="space-y-1">
-                <label for="onpump_net_io_change" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Net I/O change from CPB base (mL)</label>
-                <div class="relative">
-                  <input id="onpump_net_io_change" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g., 500 or -500" value="0" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 pr-14 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
-                  <button id="onpump_net_io_sign_toggle" type="button" aria-label="Toggle Net I/O sign" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-2.5 py-1 text-sm font-bold text-primary-900 dark:text-accent-300 hover:border-accent-500/50 focus:outline-none focus:ring-2 focus:ring-accent-500">±</button>
+              <fieldset class="col-span-2 sm:col-span-1 space-y-1 min-w-0">
+                <legend class="text-xs font-semibold text-slate-500 dark:text-slate-400 tracking-wide">Fluid balance since CPB start (optional)</legend>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="space-y-1">
+                    <label for="onpump_added_since_cpb" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">Added (mL)</label>
+                    <input id="onpump_added_since_cpb" aria-describedby="hct-onpump-balance-note onpump_balance-warning" type="number" inputmode="decimal" min="0" step="50" placeholder="0" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <label for="onpump_removed_since_cpb" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">Removed (mL)</label>
+                    <input id="onpump_removed_since_cpb" aria-describedby="hct-onpump-balance-note onpump_balance-warning" type="number" inputmode="decimal" min="0" step="50" placeholder="0" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
+                  </div>
                 </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Positive = net addition · Negative = prior HF/UF or other net removal.</p>
-              </div>
+                <p id="onpump_balance-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
+                <p id="hct-onpump-balance-note" class="text-[11px] text-slate-500 dark:text-slate-400">From your pump I/O record, not from reservoir level. Added: fluids, cardioplegia, blood · Removed: HF/UF, urine, losses.</p>
+              </fieldset>
               <div class="col-span-2 rounded-xl border border-slate-200 dark:border-primary-700 bg-slate-50 dark:bg-primary-900/40 p-3 space-y-2">
                 <p class="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">Baseline CPB volume</p>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-500 dark:text-slate-400">
@@ -666,10 +673,10 @@
                   <div>Current total volume<span id="onpump_estimated_auto" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
                   <div>Current RBC volume<span id="onpump_current_rbc_summary" class="block font-mono font-semibold text-slate-800 dark:text-slate-100">—</span></div>
                 </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Current Hct already reflects prior dilution, transfusion and HF/UF; enter only the net volume change above.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Current Hct already reflects earlier dilution, transfusion and HF/UF, so only the volume totals go above.</p>
               </div>
               <div id="onpump-workbench" class="col-span-2 space-y-2">
-                <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Volume adjustments</p>
+                <p class="text-sm font-bold text-primary-900 dark:text-accent-400">Planned changes (next)</p>
                 <div id="onpump-extra-results" class="onpump-result-summary">
                   <div class="flex items-center justify-between gap-2">
                     <p class="onpump-result-summary__label">Planned adjustment result</p>
@@ -685,7 +692,7 @@
                   <div class="space-y-2">
                     <div class="grid grid-cols-2 gap-2 items-end">
                       <div class="col-span-2 sm:col-span-1 space-y-0.5">
-                        <label for="onpump_reservoir_level" class="block text-[11px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Reservoir level now (mL)</label>
+                        <label for="onpump_reservoir_level" class="block text-[11px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Reservoir level now, mL (preview only)</label>
                         <input id="onpump_reservoir_level" type="number" inputmode="numeric" step="50" min="0" placeholder="e.g., 1000" class="w-full bg-slate-50 dark:bg-primary-800 border border-slate-200 dark:border-primary-700 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-accent-500 outline-none transition-all dark:text-white" />
                       </div>
                       <div class="col-span-2 sm:col-span-1 space-y-0.5">
@@ -970,7 +977,7 @@
                   <h3 class="text-sm font-semibold text-primary-900 dark:text-white">On-pump adjustment model</h3>
                   <div class="mt-2 rounded-lg bg-slate-50 dark:bg-primary-950/50 border border-slate-200 dark:border-primary-800 p-3 text-xs leading-relaxed font-mono text-primary-900 dark:text-slate-100 space-y-1 overflow-x-auto">
                     <p>Base CPB volume = Patient blood volume + Initial prime volume</p>
-                    <p>Current total volume = Base CPB volume + Net I/O change from CPB base</p>
+                    <p>Current total volume = Base CPB volume + Fluid added since CPB start − Fluid removed since CPB start</p>
                     <p>Current RBC volume = Current total volume × Current Hct / 100</p>
                     <p>RBC product volume = RBC units × Volume per unit</p>
                     <p>RBC volume added = RBC product volume × Unit Hct / 100</p>

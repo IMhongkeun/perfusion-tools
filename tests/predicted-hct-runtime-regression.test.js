@@ -50,7 +50,7 @@ const elementIds = [
   'hct_mode', 'hct-pre-mode', 'hct-onpump-mode', 'hct-left-label', 'hct-right-label', 'onpump-extra-results', 'hct-primary-results', 'hct-mode-help',
   'hct-pre-result-status', 'hct-onpump-result-status',
   'pttype', 'ebv_coef', 'wt_hct', 'pre_hct', 'prime', 'rbc_units', 'rbc_unit_vol', 'rbc_hct', 'rbc_replace_prime', 'hct-pre-prime-split',
-  'current_hct', 'onpump_use_pre_hct', 'onpump_net_io_change', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note', 'onpump_reservoir_level',
+  'current_hct', 'onpump_use_pre_hct', 'onpump_added_since_cpb', 'onpump_removed_since_cpb', 'onpump_balance-warning', 'onpump_fluids', 'onpump_rbc_units', 'onpump_rbc_unit_vol', 'onpump_rbc_hct', 'onpump_removed', 'onpump_match_rbc_hf', 'onpump_hf_total_note', 'onpump_reservoir_level',
   'hsvr-svg', 'hsvr-fluid-group', 'hsvr-slosh', 'hsvr-current-marker', 'hsvr-blood-stop-top', 'hsvr-blood-stop-mid', 'hsvr-blood-stop-bottom', 'hsvr-meniscus', 'hsvr-readout-main', 'hsvr-readout-sub',
   'reservoir_status_badge', 'reservoir_alert_message', 'reservoir_waterfall', 'reservoir_current_dot', 'reservoir_predicted_dot', 'reservoir_current_val', 'reservoir_row_fluid', 'reservoir_fluid_val', 'reservoir_row_rbc', 'reservoir_rbc_label', 'reservoir_rbc_val', 'reservoir_row_uf', 'reservoir_uf_val', 'reservoir_predicted_val', 'reservoir_delta_val', 'reservoir_spike_note',
   'ebv', 'total_vol', 'pred_hct', 'current_rbc_vol', 'added_rbc_vol', 'onpump_ebv', 'onpump_estimated_volume', 'onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary',
@@ -70,7 +70,7 @@ function loadRuntime() {
   elements.rbc_unit_vol.value = '300';
   elements.rbc_hct.value = '60';
   elements.rbc_replace_prime.checked = false;
-  elements.onpump_net_io_change.value = '500';
+  elements.onpump_added_since_cpb.value = '500';
   elements.onpump_fluids.value = '0';
   elements.onpump_rbc_units.value = '0';
   elements.onpump_rbc_unit_vol.value = '300';
@@ -92,7 +92,7 @@ function loadRuntime() {
   // Include the later Z-score validator in the same global VM context. The previous
   // isolated Hct slice missed the browser override caused by its duplicate name.
   const zScoreValidator = sliceBetween('function validateZScorePositiveNumber', 'function cmToMm');
-  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, parseSignedNetIoValue, syncPreBaselineToOnPump, reservoirVolumeToY, getReservoirProfile, restoreOnPumpSyncIfCleared, hctToBloodPalette, computeReservoirLevelPreview, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
+  vm.runInContext(`${hctCore}\n${domHelpers}\n${hctInteraction}\n${zScoreValidator}\nthis.__exports = { calculatePreCpbHct, computePredictedHct, computeOnPumpHctAdjustment, computeTargetHctScenarios, syncPreBaselineToOnPump, reservoirVolumeToY, getReservoirProfile, restoreOnPumpSyncIfCleared, hctToBloodPalette, computeReservoirLevelPreview, updateHct, setHctMode, applyDefaultEbvCoef, elements };`, context);
   return context.__exports;
 }
 
@@ -262,9 +262,6 @@ function runNumericOracleTests(exports) {
   nearlyEqual(customProduct.rbcOnly.requiredRbcMl, customExpected.requiredRbcMl);
   nearlyEqual(customProduct.rbcOnly.requiredUnits, customExpected.requiredUnits);
 
-  assert.strictEqual(exports.parseSignedNetIoValue('500'), 500);
-  assert.strictEqual(exports.parseSignedNetIoValue('-500'), -500);
-  assert.strictEqual(exports.parseSignedNetIoValue('-'), null);
 }
 
 function assertInvalidPre(exports, args, messagePart) {
@@ -414,7 +411,7 @@ function runFreshInitializationTests(exports) {
     wt_hct: 70,
     ebv_coef: '',
     prime: 1100,
-    onpump_net_io_change: 500,
+    onpump_added_since_cpb: 500,
     current_hct: 30,
     onpump_fluids: 500,
     onpump_rbc_units: 0,
@@ -445,7 +442,7 @@ function runBrowserCollisionAcceptanceTests(exports) {
 
   setValues(exports, {
     hct_mode: 'onpump', pttype: 'adult_m', ebv_coef: 70,
-    wt_hct: 70, prime: 1200, onpump_net_io_change: 0,
+    wt_hct: 70, prime: 1200, onpump_added_since_cpb: 0,
     current_hct: 25, onpump_fluids: 0, onpump_rbc_units: 0,
     onpump_rbc_unit_vol: 300, onpump_rbc_hct: 60, onpump_removed: 0,
     target_hct: ''
@@ -605,7 +602,7 @@ function runStateTransitionTests(exports) {
   exports.updateHct();
   assert.strictEqual(exports.elements.pred_hct.innerHTML, '32.1%');
 
-  setValues(exports, { hct_mode: 'onpump', wt_hct: 70, ebv_coef: 70, prime: 1100, onpump_net_io_change: 500, current_hct: 30, onpump_fluids: 0, onpump_rbc_units: 0, onpump_rbc_unit_vol: 300, onpump_rbc_hct: 60, onpump_removed: 0, target_hct: 35 });
+  setValues(exports, { hct_mode: 'onpump', wt_hct: 70, ebv_coef: 70, prime: 1100, onpump_added_since_cpb: 500, current_hct: 30, onpump_fluids: 0, onpump_rbc_units: 0, onpump_rbc_unit_vol: 300, onpump_rbc_hct: 60, onpump_removed: 0, target_hct: 35 });
   exports.updateHct();
   assert.strictEqual(exports.elements.pred_hct_result.innerHTML, '30.0%');
   assert(!exports.elements['target-hct-cards'].classList.contains('hidden'), 'Target scenario cards should be visible for target 35');
@@ -719,20 +716,31 @@ function runMalformedDomInputTests() {
   }
   const runtime = loadRuntime();
   setValues(runtime, { hct_mode: 'onpump', wt_hct: 70, prime: 1100, current_hct: 25, target_hct: 30 });
-  for (const invalidText of ['-', 'not-a-number']) {
-    runtime.elements.onpump_net_io_change.value = invalidText;
-    runtime.updateHct();
-    assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—', 'Incomplete/invalid signed input must not be calculated as 0.');
-    assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Check inputs');
-    assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+  for (const id of ['onpump_added_since_cpb', 'onpump_removed_since_cpb']) {
+    for (const [value, badInput] of [['-500', false], ['not-a-number', false], ['', true]]) {
+      runtime.elements[id].value = value;
+      runtime.elements[id].validity = { badInput };
+      runtime.updateHct();
+      assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '—', 'Negative or unreadable amounts must not be calculated as 0.');
+      assert.strictEqual(runtime.elements['hct-onpump-result-status'].textContent, 'Check inputs');
+      assert(runtime.elements['onpump_balance-warning'].textContent.includes('0 mL or more'));
+      assert(runtime.elements['target-hct-cards'].classList.contains('hidden'));
+    }
+    runtime.elements[id].value = '';
+    runtime.elements[id].validity = { badInput: false };
   }
-  runtime.elements.onpump_net_io_change.value = '-500';
+  runtime.elements.onpump_removed_since_cpb.value = '500';
   runtime.updateHct();
   assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '5,500 mL');
   assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '25.0%');
-  runtime.elements.onpump_net_io_change.value = '';
+  assert.strictEqual(runtime.elements['onpump_balance-warning'].textContent, '');
+  runtime.elements.onpump_added_since_cpb.value = '1500';
   runtime.updateHct();
-  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '6,000 mL', 'Blank optional net I/O retains the existing zero default.');
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '7,000 mL', 'Added minus Removed is applied to the base volume.');
+  runtime.elements.onpump_added_since_cpb.value = '';
+  runtime.elements.onpump_removed_since_cpb.value = '';
+  runtime.updateHct();
+  assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '6,000 mL', 'Blank optional balance fields count as 0.');
   assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, '25.0%');
 }
 
@@ -740,7 +748,7 @@ function runRbcAndRemovalWorkflowTests() {
   const runtime = loadRuntime();
   // Explicit test-product inputs are not changes to the shipped 300 mL / 60% defaults.
   setValues(runtime, { hct_mode: 'onpump', wt_hct: 70, ebv_coef: 70,
-    prime: 1200, onpump_net_io_change: 0, current_hct: 25, onpump_fluids: 0,
+    prime: 1200, onpump_added_since_cpb: 0, current_hct: 25, onpump_fluids: 0,
     onpump_rbc_units: 1, onpump_rbc_unit_vol: 250, onpump_rbc_hct: 66,
     onpump_removed: 0, target_hct: 27 });
   runtime.updateHct();
@@ -757,7 +765,7 @@ function runRbcAndRemovalWorkflowTests() {
   assert.deepStrictEqual(['target_rbc_only', 'target_rbc_neutral', 'target_hfuf_only']
     .map(id => runtime.elements[id].innerHTML), initialTargets,
     'Target helper scenarios are alternatives from the current state, not additive to planned changes.');
-  runtime.elements.onpump_net_io_change.value = '-500';
+  runtime.elements.onpump_removed_since_cpb.value = '500';
   runtime.updateHct();
   assert.strictEqual(runtime.elements.current_volume_result.innerHTML, '5,600 mL');
   assert.strictEqual(runtime.elements.final_volume_result.innerHTML, '5,600 mL');
@@ -773,7 +781,7 @@ function runRbcAndRemovalWorkflowTests() {
   runtime.setHctMode('pre');
   runtime.setHctMode('onpump');
   assert.strictEqual(runtime.elements.pred_hct_result.innerHTML, beforeModeSwitch);
-  assert.strictEqual(runtime.elements.onpump_net_io_change.value, '-500');
+  assert.strictEqual(runtime.elements.onpump_removed_since_cpb.value, '500');
   assert.strictEqual(runtime.elements.onpump_removed.value, '250');
   runtime.elements.target_hct.value = '';
   runtime.elements.target_hct.validity = { badInput: true };
@@ -805,7 +813,7 @@ function runRangeWarningTests() {
   assert.strictEqual(elements['wt_hct-range-warning'].textContent, '', 'Neonatal weight (3 kg) is within the expected range.');
   assert(elements['pre_hct-range-warning'].textContent.includes('percentage'), 'Hct entered as a fraction should get a percent hint.');
 
-  setValues(runtime, { wt_hct: 70, current_hct: 75, prime: 1200, onpump_net_io_change: 0 });
+  setValues(runtime, { wt_hct: 70, current_hct: 75, prime: 1200, onpump_added_since_cpb: 0 });
   runtime.setHctMode('onpump');
   assert(elements['current_hct-range-warning'].textContent.includes('expected range'), 'On-pump Hct 75% must warn.');
   assert.strictEqual(elements['wt_hct-range-warning'].textContent, '');
@@ -879,7 +887,7 @@ function runResultStateDisplayTests() {
   for (const id of ['onpump_ebv_auto', 'onpump_base_cpb_volume', 'onpump_estimated_auto', 'onpump_current_rbc_summary', 'pred_hct_result']) {
     assert.strictEqual(elements[id].innerHTML, '—');
   }
-  setValues(runtime, { wt_hct: 70, current_hct: 25, prime: 1200, onpump_net_io_change: 0, target_hct: 25 });
+  setValues(runtime, { wt_hct: 70, current_hct: 25, prime: 1200, onpump_added_since_cpb: 0, target_hct: 25 });
   runtime.updateHct();
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Estimated result');
   assert.strictEqual(elements.pred_hct_result.innerHTML, '25.0%');
@@ -907,7 +915,7 @@ function runResultStateDisplayTests() {
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
   assert(elements.onpump_result_message.textContent.includes('Final volume must be greater than 0'));
   assert.strictEqual(elements.pred_hct_result.innerHTML, '—');
-  setValues(runtime, { wt_hct: 70, ebv_coef: 70, prime: 1200, onpump_net_io_change: 0, current_hct: 24, onpump_removed: 5000 });
+  setValues(runtime, { wt_hct: 70, ebv_coef: 70, prime: 1200, onpump_added_since_cpb: 0, current_hct: 24, onpump_removed: 5000 });
   runtime.updateHct();
   assert.strictEqual(elements['hct-onpump-result-status'].textContent, 'Check inputs');
   assert(elements.onpump_result_message.textContent.includes('total RBC volume'));
@@ -976,7 +984,7 @@ function runPrimeDeductionAndAutoHfTests() {
   // On-pump: RBC-matched auto-HF removes equal volume to stay volume-neutral.
   setValues(runtime, {
     hct_mode: 'onpump', wt_hct: 70, ebv_coef: 70, prime: 1200,
-    onpump_net_io_change: 0, current_hct: 25, onpump_fluids: 0,
+    onpump_added_since_cpb: 0, current_hct: 25, onpump_fluids: 0,
     onpump_rbc_units: 1, onpump_rbc_unit_vol: 250, onpump_rbc_hct: 66, onpump_removed: 0
   });
   runtime.elements.onpump_match_rbc_hf.checked = true;
@@ -1085,7 +1093,7 @@ function runPrimeDeductionAndAutoHfTests() {
 
   const rv = loadRuntime();
   setValues(rv, {
-    wt_hct: 70, ebv_coef: 70, prime: 1200, onpump_net_io_change: 0,
+    wt_hct: 70, ebv_coef: 70, prime: 1200, onpump_added_since_cpb: 0,
     current_hct: 25, onpump_fluids: 0, onpump_rbc_units: 1, onpump_rbc_unit_vol: 300, onpump_rbc_hct: 60, onpump_removed: 200, onpump_reservoir_level: ''
   });
   rv.elements.onpump_match_rbc_hf.checked = true;

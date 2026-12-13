@@ -8,23 +8,8 @@ function nearlyEqual(actual, expected, tolerance = 0.15) {
   return Math.abs(actual - expected) <= tolerance;
 }
 
-function parseSignedNetIoValue(value) {
-  const trimmedValue = String(value || '').trim();
-  if (trimmedValue === '' || trimmedValue === '-') return null;
-  if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmedValue)) return null;
-  const parsedValue = Number(trimmedValue);
-  return Number.isFinite(parsedValue) ? parsedValue : null;
-}
-
-function computeNetIoChange(value) {
-  return parseSignedNetIoValue(value) || 0;
-}
-
-function toggleNetIoSign(value) {
-  const currentValue = String(value || '').trim();
-  const numericValue = parseSignedNetIoValue(currentValue);
-  if (!numericValue) return numericValue === 0 ? '0' : currentValue;
-  return numericValue > 0 ? `-${currentValue}` : currentValue.replace(/^-/, '');
+function computeNetIoChange(added, removed) {
+  return (added || 0) - (removed || 0);
 }
 
 function computeOnPumpHctAdjustment({ weightKg, ebvCoefValue, primeVolume, netIoChange = 0, currentHct, addedCrystalloid = 0, rbcUnits = 0, rbcUnitVol = 300, rbcUnitHct = 60, ultrafiltrationRemoved = 0 }) {
@@ -39,7 +24,7 @@ function computeOnPumpHctAdjustment({ weightKg, ebvCoefValue, primeVolume, netIo
   const invalidCurrentVolume = !hasValidCurrentVolume;
   const invalidFinalVolume = hasValidCurrentVolume && !hasValidFinalVolume;
   const validationMessage = invalidCurrentVolume
-    ? 'Current total volume must be greater than 0. Check the net I/O change from CPB base.'
+    ? 'Current total volume must be greater than 0. Check the fluid added and removed since CPB start.'
     : invalidFinalVolume
       ? 'Final volume must be greater than 0. Check planned additions and removals.'
       : '';
@@ -106,22 +91,12 @@ function computeTargetHctScenarios({ currentTotalVolume, currentRbcVolume, curre
 
 function run() {
 
-  const positiveNetIoChange = computeNetIoChange('500');
+  const positiveNetIoChange = computeNetIoChange(500, 0);
   assert.strictEqual(positiveNetIoChange, 500);
-  assert.strictEqual(computeNetIoChange('-500'), -500);
-  assert.strictEqual(computeNetIoChange('0'), 0);
-  assert.strictEqual(computeNetIoChange(''), 0);
-  assert.strictEqual(parseSignedNetIoValue('-'), null);
-  assert.strictEqual(computeNetIoChange('-'), 0);
-  assert.strictEqual(toggleNetIoSign('500'), '-500');
-  assert.strictEqual(toggleNetIoSign('-500'), '500');
-  assert.strictEqual(toggleNetIoSign('0'), '0');
-
-  const priorRemovalNetIoChange = computeNetIoChange('-500');
-  assert.strictEqual(priorRemovalNetIoChange, -500);
-
-  const impossiblePriorRemovalNetIoChange = computeNetIoChange('-7000');
-  assert.strictEqual(impossiblePriorRemovalNetIoChange, -7000);
+  assert.strictEqual(computeNetIoChange(0, 500), -500);
+  assert.strictEqual(computeNetIoChange(undefined, undefined), 0);
+  const priorRemovalNetIoChange = computeNetIoChange(0, 500);
+  const impossiblePriorRemovalNetIoChange = computeNetIoChange(0, 7000);
 
   const positiveNetIo = computeOnPumpHctAdjustment({
     weightKg: 70,
@@ -290,18 +265,15 @@ function run() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'predicted-hct', 'index.html'), 'utf8');
   assert(html.includes('Alternative scenarios to reach the target Hct from the current on-pump state. These scenarios are alternatives, not additive doses.'));
   assert(html.includes('RBC product assumptions are taken from the RBC addition fields above.'));
-  assert(!html.includes('id="onpump_net_io_direction"'), 'Net I/O direction control should be removed');
-  assert(!html.includes('id="onpump_net_io_amount"'), 'Unsigned Net I/O amount control should be removed');
-  assert(html.includes('id="onpump_net_io_change"'), 'Signed Net I/O input should exist');
-  assert(html.includes('Net I/O change from CPB base (mL)'), 'Signed Net I/O label should include units');
-  assert(html.includes('id="onpump_net_io_change" type="text"'), 'Signed Net I/O should use a text input to preserve temporary minus entry');
-  assert(html.includes('placeholder="e.g., 500 or -500"'), 'Signed Net I/O input should show positive and negative examples');
-  assert(html.includes('id="onpump_net_io_sign_toggle"'), 'Signed Net I/O should include a compact sign toggle');
-  assert(html.includes('aria-label="Toggle Net I/O sign"'), 'Sign toggle should have an accessible name');
-  assert(!html.includes('id="onpump_net_io_change" type="number" inputmode="numeric"'), 'Signed Net I/O input should not use numeric inputmode');
-  assert(!html.includes('Added (+)'), 'Added direction option should be removed');
-  assert(!html.includes('Removed (−)'), 'Removed direction option should be removed');
-  assert(html.includes('Positive = net addition · Negative = prior HF/UF or other net removal.'));
+  assert(!html.includes('onpump_net_io'), 'Signed Net I/O input and sign toggle should be removed');
+  for (const id of ['onpump_added_since_cpb', 'onpump_removed_since_cpb']) {
+    assert(new RegExp(`<label for="${id}"`).test(html), `${id} should have a label`);
+    assert(new RegExp(`id="${id}"[^>]*type="number"[^>]*min="0"[^>]*placeholder="0"`).test(html), `${id} should be a non-negative amount that defaults to 0`);
+  }
+  assert(html.includes('Fluid balance since CPB start (optional)'));
+  assert(html.includes('From your pump I/O record, not from reservoir level.'));
+  assert(html.includes('Planned changes (next)'));
+  assert(html.includes('(preview only)'));
   assert(html.includes('id="onpump-extra-results"'), 'On-pump summary container should exist');
   const plannedSummaryIndex = html.indexOf('Planned adjustment result');
   const targetHelperIndex = html.indexOf('Target Hct helper');
@@ -334,11 +306,8 @@ function run() {
   assert(mainJs.includes('Target Hct is below the current Hct.'), 'Below-target state should use a separate message');
   assert(mainJs.includes('Enter a valid current total volume to compare target Hct scenarios.'), 'Target helper should guard invalid current volume');
   assert(mainJs.includes('onpump-result-summary__primary'), 'Rendered target values should use shared result-summary text styling');
-  assert(mainJs.includes('function parseSignedNetIoValue(value)'), 'Runtime should parse signed Net I/O text safely');
-  assert(mainJs.includes("trimmedValue === '' || trimmedValue === '-'"), 'Runtime should preserve temporary minus typing state');
-  assert(mainJs.includes('function toggleOnPumpNetIoSign()'), 'Runtime should provide a sign toggle handler');
-  assert(mainJs.includes('const parsedValue = parseSignedNetIoValue(rawValue);'), 'Runtime should validate the signed Net I/O value directly');
-  assert(!mainJs.includes('onpump_net_io_direction'), 'Runtime should not use a Net I/O direction selector');
+  assert(mainJs.includes('function getOnPumpNetIoChange()'), 'Runtime should derive the balance from Added and Removed');
+  assert(!mainJs.includes('onpump_net_io'), 'Runtime should not read the removed signed input');
 
   console.log('All predicted Hct target helper tests passed.');
 }
