@@ -105,7 +105,7 @@ const webApp = nodes.find((node) => node['@type'] === 'WebApplication');
 const breadcrumb = nodes.find((node) => node['@type'] === 'BreadcrumbList');
 assert.strictEqual(medicalPage.name, staticTitle);
 assert.strictEqual(medicalPage.description, staticDescription);
-assert.strictEqual(medicalPage.dateModified, '2026-10-04');
+assert.strictEqual(medicalPage.dateModified, '2026-12-11');
 assert.strictEqual(medicalPage.url, 'https://perfusiontools.com/bsa/');
 assert.strictEqual(webApp.name, 'BSA Calculator');
 assert.strictEqual(webApp.url, 'https://perfusiontools.com/bsa/');

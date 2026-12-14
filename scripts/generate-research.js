@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { siteUrl, editorial, loadIssues, validateIssues, entryCitation, issuePath, issueTitle,
-  issueDescription, validateToolLinks } = require('./research-content');
+  issueDocumentTitle, issueDescription, validateToolLinks } = require('./research-content');
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -44,6 +44,7 @@ function renderResearch(template, inputIssues, links) {
   for (let index = 0; index < issues.length; index++) {
     const issue = issues[index];
     const title = issueTitle(issue);
+    const documentTitle = issueDocumentTitle(issue);
     const description = issueDescription(issue);
     const route = issuePath(issue);
     const older = issues[index + 1];
@@ -54,7 +55,7 @@ ${editorialNote()}
 <section aria-labelledby="week-${issue.date}"><h2 id="week-${issue.date}" class="research-week">${escapeHtml(issue.period)}</h2>${issue.summaryHtml ? `<div class="research-week-summary">${issue.summaryHtml}</div>` : ''}<ol class="research-list">${issue.entries.map(entry => renderEntry(issue, entry, links)).join('\n')}</ol></section>
 <nav class="flex flex-wrap gap-4 text-sm" aria-label="Research issue navigation">${older ? `<a class="underline py-2" rel="prev" href="${issuePath(older)}">Previous issue: ${older.date}</a>` : ''}<a class="underline py-2" href="/research/">All weekly issues</a>${newer ? `<a class="underline py-2" rel="next" href="${issuePath(newer)}">Next issue: ${newer.date}</a>` : ''}</nav>`;
     const article = { '@type': 'Article', '@id': `${siteUrl}${route}#article`, url: `${siteUrl}${route}`,
-      mainEntityOfPage: `${siteUrl}${route}`, headline: title, description, datePublished: issue.date,
+      mainEntityOfPage: `${siteUrl}${route}`, headline: documentTitle, description, datePublished: issue.date,
       ...(issue.dateModified ? { dateModified: issue.dateModified } : {}), author: editorial,
       publisher: { '@type': 'Organization', name: 'PerfusionTools', url: `${siteUrl}/` },
       inLanguage: 'en', citation: issue.entries.map(entryCitation) };
@@ -63,7 +64,7 @@ ${editorialNote()}
       { '@type': 'ListItem', position: 2, name: 'Research archive', item: `${siteUrl}/research/` },
       { '@type': 'ListItem', position: 3, name: issue.date, item: `${siteUrl}${route}` }
     ] };
-    pages.set(route, renderPage(template, { title, description, route, type: 'article', content,
+    pages.set(route, renderPage(template, { title: documentTitle, description, route, type: 'article', content,
       schema: { '@context': 'https://schema.org', '@graph': [article, breadcrumb] } }));
   }
   const latest = issues[0];

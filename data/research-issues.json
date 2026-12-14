@@ -3,6 +3,7 @@
     "date": "2026-12-13",
     "period": "December 7–13, 2026",
     "topics": "VA-ECMO flow and weaning, CPB blood management and sweep gas",
+    "shortTitle": "VA-ECMO Weaning & CPB Blood Management",
     "summaryHtml": "\n        <strong>This week's selected evidence:</strong> four new studies. Two VA-ECMO cohorts highlight the need to interpret native recovery in the context of support intensity; two further studies address blood management and sweep-related ventilator interaction. Three papers from the preceding search window were added to the <a href=\"/research/2026-12-06/\" class=\"underline\">December 6 issue</a> on December 13 rather than duplicated here. The findings are educational, not new clinical targets.\n      ",
     "entries": [
       {
@@ -51,6 +52,7 @@
     "date": "2026-12-06",
     "period": "November 30–December 6, 2026",
     "topics": "Pediatric ECMO anticoagulation, bleeding, LV loading and heater-cooler safety",
+    "shortTitle": "Pediatric ECMO Anticoagulation",
     "summaryHtml": "\n        <strong>December 13 update:</strong> The original pediatric UFH/AKI study remains in this issue, with its newly verified PMID and unchanged DOI anchor. Three additional studies first published November 30–December 6 were identified during the subsequent search and added here with their true publication dates. They cover heater-cooler contamination, daily bleeding prediction and preclinical LV filling pressure. None establishes a new clinical protocol.\n      ",
     "entries": [
       {
@@ -100,6 +102,7 @@
     "date": "2026-11-29",
     "period": "November 23–29, 2026",
     "topics": "VA/VAV-ECMO thrombosis, CPB oxygen delivery and VT ablation",
+    "shortTitle": "ECMO Thrombosis & CPB Oxygen Delivery",
     "summaryHtml": "\n        <strong>This week's evidence check:</strong> one paper was first published within November 23–29, while two high-value studies missed in earlier weekly searches are added transparently with their true first-online dates. The new paper examines ECMO-supported ventricular-arrhythmia ablation. A prior-week Asan Medical Center VA/VAV-ECMO cohort adds clinically useful intracardiac-thrombus risk signals, and a large CPB oxygen-delivery cohort is revisited with the publisher-verified first-online date of September 28 rather than the later PubMed publication date.\n      ",
     "entries": [
       {
@@ -135,6 +138,7 @@
     "date": "2026-11-22",
     "period": "November 16–22, 2026",
     "topics": "Pediatric VA-ECMO, CPB vasoplegia and circuit safety",
+    "shortTitle": "Pediatric VA-ECMO & CPB Vasoplegia",
     "summaryHtml": "\n        <strong>This week's signal:</strong> five newly published papers met the date and relevance criteria. The strongest clinical signal came from pediatric medical VA-ECMO/ECPR risk stratification, while a CPB vasoplegia cohort, a methylene-blue circuit artifact case, an artificial-lung testing platform, and a VV-ECMO prone-positioning series added practical safety lessons. No new large randomized trial was identified that should immediately change CPB or ECMO protocols.\n      ",
     "entries": [
       {
@@ -168,6 +172,7 @@
     "date": "2026-11-15",
     "period": "November 9–15, 2026",
     "topics": "VA-ECMO watershed physiology and circuit coatings",
+    "shortTitle": "VA-ECMO Watershed & Circuit Coatings",
     "summaryHtml": "\n        <strong>This week's evidence check:</strong> the November 15 briefing did not identify a newly first-published CPB or ECMO paper within November 9–15. Instead of presenting older publications as new, this issue revisits two previously published studies with direct relevance to perfusion safety and circuit management. Their original online dates are shown on each card.\n      ",
     "entries": [
       {
@@ -186,6 +191,7 @@
     "date": "2026-11-08",
     "period": "November 2–8, 2026",
     "topics": "ECMO support during lung transplantation",
+    "shortTitle": "ECMO Support in Lung Transplantation",
     "summaryHtml": "\n        <strong>This week's signal:</strong> one newly published study met our relevance and date criteria. Rather than padding the list with older papers that only appeared in a November issue, this briefing focuses on the strongest new clinical signal: criteria-based ECMO use during lung transplantation and early neurologic complications.\n      ",
     "entries": [
       {
@@ -199,6 +205,7 @@
     "date": "2026-11-01",
     "period": "October 26 – November 1, 2026",
     "topics": "VA-ECMO unloading, ECPR lactate and outcomes",
+    "shortTitle": "VA-ECMO Unloading & ECPR Lactate",
     "summaryHtml": "\n          <strong>Week in review:</strong> the strongest perfusion signal was mechanistic rather than outcome-changing. HERACLES directly compared IABP and a microaxial flow pump during VA-ECMO, while the ECPR studies reinforced that post-reperfusion physiology and center-level systems matter. None of these studies establishes a new device-selection or prognostication threshold.\n        ",
     "entries": [
       {
@@ -232,6 +239,7 @@
     "date": "2026-10-25",
     "period": "October 19–25, 2026",
     "topics": "ECPR timing, aortic surgery and ECMO cannulation",
+    "shortTitle": "ECPR Timing & ECMO Cannulation",
     "summaryHtml": "\n          <strong>Week in review:</strong> two studies were especially relevant to perfusion systems: a nationwide target-trial emulation of ECPR timing and a temperature-strategy study in emergency aortic surgery. Both support physiology- and system-aware decision making, but neither supplies a new hard cutoff for cannulation time or hypothermia temperature.\n        ",
     "entries": [
       {
