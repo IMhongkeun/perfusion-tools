@@ -3657,3 +3657,7 @@ assert(guideDiagrams[1].includes('data-height-reference="patient-to-fluid-level"
 const heightArrowheads = guideDiagrams[1].match(/<path data-height-arrowheads="solid"[^>]*>/)?.[0];
 assert(heightArrowheads && !heightArrowheads.includes('stroke-dasharray'), 'Height arrowheads must stay solid independently of the dashed shaft.');
 console.log('Pressure-drop active-view analytics readiness and retired-feedback regressions passed.');
+// Selected curves: the chart comes first and the source/test-medium table sits behind a collapsed Details control.
+assert(/controls\.chart\.append\(\s*createPressureDropTargetFlowChart\(/.test(mainJs) && mainJs.includes('}), createReferenceDetails());'),
+  'Chart is shown before the collapsed reference details');
+assert(mainJs.includes("summary.textContent = 'Details: source, test medium and flow path of the selected curves';"));

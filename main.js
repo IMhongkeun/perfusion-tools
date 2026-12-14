@@ -9152,7 +9152,7 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     const row = document.createElement('tr');
     row.className = `block w-full rounded-lg border border-slate-200 dark:border-primary-800${categoryStyle ? ` ${categoryStyle.row}` : ''}`;
     const cell = document.createElement('td');
-    cell.className = 'block w-full min-w-0 p-3';
+    cell.className = 'block w-full min-w-0 px-3 py-1.5';
     const summaryGrid = document.createElement('div');
     summaryGrid.className = 'grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]';
     row.dataset.productKey = key;
@@ -9237,7 +9237,7 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     }
 
     const detailsCell = document.createElement('div');
-    detailsCell.className = 'min-w-0 pt-2';
+    detailsCell.className = 'min-w-0 pl-[3.25rem] md:pl-11';
     const details = document.createElement('details');
     details.className = 'min-w-0 text-xs';
     const summary = document.createElement('summary');
@@ -9391,8 +9391,20 @@ function initPressureDropTargetFlowComparison(entries, onStatus) {
     controls.results.scrollTop = listScrollTop;
     controls.chart.innerHTML = '';
     const selectedEntries = selectedKeys.map(key => entries.find(entry => getPressureDropTargetFlowKey(entry) === key));
+    // The chart comes first so it is visible right below the list; the per-cannula source,
+    // test medium and flow-path table is kept behind a collapsed "Details" control.
+    const createReferenceDetails = () => {
+      const details = document.createElement('details');
+      details.className = 'min-w-0 rounded-lg border border-slate-200 dark:border-primary-700 px-3 py-2 text-xs';
+      const summary = document.createElement('summary');
+      summary.className = 'cursor-pointer font-semibold text-accent-700 dark:text-accent-300';
+      summary.textContent = 'Details: source, test medium and flow path of the selected curves';
+      const body = createPressureDropTargetReference(selectedEntries, flow, entries);
+      body.classList.add('mt-2');
+      details.append(summary, body);
+      return details;
+    };
     if (selectedEntries.length) controls.chart.append(
-      createPressureDropTargetReference(selectedEntries, flow, entries),
       createPressureDropTargetFlowChart(selectedEntries, flow, showRawPoints,
       checked => { showRawPoints = checked; render(); }, key => { selectedKeys = selectedKeys.filter(selected => selected !== key); render(); }, entries,
       (explored, trustedClick) => {
@@ -9411,7 +9423,7 @@ function initPressureDropTargetFlowComparison(entries, onStatus) {
         render();
         controls.results.scrollTop = 0;
         controls.results.focus();
-      }));
+      }), createReferenceDetails());
     else {
       const prompt = document.createElement('p');
       prompt.className = 'text-xs text-slate-500 dark:text-slate-400';

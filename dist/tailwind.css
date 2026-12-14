@@ -1014,6 +1014,10 @@ video {
   max-height: 260px;
 }
 
+.max-h-\[26rem\] {
+  max-height: 26rem;
+}
+
 .max-h-\[calc\(100dvh-var\(--header-height\)\)\] {
   max-height: calc(100dvh - var(--header-height));
 }
@@ -2245,6 +2249,10 @@ video {
 
 .pl-9 {
   padding-left: 2.25rem;
+}
+
+.pl-\[3\.25rem\] {
+  padding-left: 3.25rem;
 }
 
 .pr-1 {
@@ -3743,8 +3751,8 @@ video {
     height: 2.25rem;
   }
 
-  .sm\:max-h-80 {
-    max-height: 20rem;
+  .sm\:max-h-\[30rem\] {
+    max-height: 30rem;
   }
 
   .sm\:min-h-0 {
@@ -3980,6 +3988,10 @@ video {
 
   .md\:pb-4 {
     padding-bottom: 1rem;
+  }
+
+  .md\:pl-11 {
+    padding-left: 2.75rem;
   }
 
   .md\:pt-0 {
