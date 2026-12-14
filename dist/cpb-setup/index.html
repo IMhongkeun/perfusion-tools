@@ -699,12 +699,18 @@
                 <div class="border-t border-slate-200 pt-2 dark:border-primary-700">
                   <button type="button" id="cs-whatif-toggle" class="cs-link text-sm" aria-expanded="false" aria-controls="cs-whatif">During CPB: blood, fluid, hemofiltration</button>
                   <div id="cs-whatif" class="hidden mt-2 rounded-xl bg-slate-50 p-3 dark:bg-primary-800/60 space-y-2">
-                    <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
-                      <label class="cs-field">Current Hct (%)<input id="cs-cur-hct" type="number" inputmode="decimal" step="0.1" min="0" /></label>
+                    <p class="text-xs font-semibold">Fluid balance since CPB start</p>
+                    <div class="grid grid-cols-2 gap-3">
+                      <label class="cs-field">Added (mL)<input id="cs-net-io-added" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
+                      <label class="cs-field">Removed (mL)<input id="cs-net-io-removed" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">From your pump I/O record, not reservoir level. Current Hct reflects prior dilution, transfusion and HF/UF.</p>
+                    <label class="cs-field">Current Hct (%)<input id="cs-cur-hct" type="number" inputmode="decimal" step="0.1" min="0" /></label>
+                    <p class="text-xs font-semibold">Planned changes (next)</p>
+                    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                       <label class="cs-field">RBC units<input id="cs-add-rbc-units" type="number" inputmode="numeric" step="1" min="0" placeholder="0" /></label>
                       <label class="cs-field">Fluid added (mL)<input id="cs-add-fluid" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
                       <label class="cs-field">UF/HF removed (mL)<input id="cs-uf-removed" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
-                      <label class="cs-field">Net I/O so far (mL)<input id="cs-net-io" type="number" inputmode="numeric" step="50" placeholder="0" /></label>
                     </div>
                     <label class="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
                       <input id="cs-whatif-match-rbc-hf" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
