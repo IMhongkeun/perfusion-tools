@@ -11545,8 +11545,9 @@ function initCpbSetupPage() {
     if (!found) return null;
     const dp = dpText(cpbSetupCannulaDeltaP(found.option.entry, flowLmin));
     return {
-      text: `${prefix}${found.group.name} ${found.option.label} · ${dp}`,
-      short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} · ${dp}`,
+      // ΔP in brackets so it reads as the value of that cannula, e.g. "EOPA 22 Fr (24.6 mmHg)".
+      text: `${prefix}${found.group.name} ${found.option.label} (${dp})`,
+      short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} (${dp})`,
       medium: found.option.medium, option: { ...found.option, groupKind: found.group.kind }
     };
   };
@@ -11754,9 +11755,15 @@ function initCpbSetupPage() {
       const on = siteRole(site) === 'art' ? cannula.art === site.id : cannula.ven.includes(site.id);
       node.setAttribute('aria-pressed', String(on));
     });
-    setText('cs-cann-flow', hasFlow
-      ? keepUnits(`ΔP at the live flow ${Number(flowLmin).toFixed(2)} L/min (step 3) · manufacturer curves, not blood`)
-      : 'Set a flow in step 3 to read cannula ΔP.');
+    // The flow every ΔP below is read at is shown in bold.
+    const flowNote = el('cs-cann-flow');
+    if (flowNote && typeof document !== 'undefined') {
+      if (hasFlow) {
+        flowNote.replaceChildren('ΔP at the live flow ', make('strong', 'cs-cann-flow-strong', `${Number(flowLmin).toFixed(2)}\u00a0L/min`), ' (step 3) · manufacturer curves, not blood');
+      } else {
+        flowNote.replaceChildren('Set a flow in step 3 to read cannula ΔP.');
+      }
+    }
     const shares = cpbSetupVenousShares(cannula.ven, cannula.split);
     const hasSvcSplit = cpbSetupHasUpperSplit(cannula.ven);
     const upperLabel = cannula.ven.filter(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id))
@@ -12266,6 +12273,16 @@ function initCpbSetupPage() {
       }
       setText(`${id}-value`, value === null ? '–' : Number(value).toFixed(digits));
     });
+    // Step 4 has its own copy of the live flow slider; both edit the same live flow.
+    const stepFlowInput = el('cs-live-flow');
+    const cannFlowInput = el('cs-cann-live-flow');
+    if (stepFlowInput && cannFlowInput) {
+      cannFlowInput.disabled = stepFlowInput.disabled;
+      cannFlowInput.min = stepFlowInput.min;
+      cannFlowInput.max = stepFlowInput.max;
+      if (liveFlow !== null && document.activeElement !== cannFlowInput) cannFlowInput.value = String(liveFlow);
+    }
+    setText('cs-cann-live-flow-value', liveFlow === null ? '–' : Number(liveFlow).toFixed(2));
     const liveResult = livePao2 === null ? null : computeCpbSetupLiveDo2({ flowLmin: liveFlow, hb: liveHb, sao2, pao2: livePao2, bsa: plan.bsa, targetDo2i });
     const bar = el('cs-do2-bar');
     const mark = el('cs-do2-target-mark');
@@ -12385,7 +12402,7 @@ function initCpbSetupPage() {
     });
   }
 
-  const liveKeys = { 'cs-live-flow': 'flow', 'cs-live-hb': 'hb', 'cs-live-pao2': 'pao2' };
+  const liveKeys = { 'cs-live-flow': 'flow', 'cs-cann-live-flow': 'flow', 'cs-live-hb': 'hb', 'cs-live-pao2': 'pao2' };
   Object.entries(liveKeys).forEach(([id, key]) => {
     const input = el(id);
     if (!input) return;

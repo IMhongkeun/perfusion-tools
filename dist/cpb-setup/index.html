@@ -345,6 +345,9 @@
     .cs-chip { background: var(--pt-soft, #edf5fc); color: var(--pt-primary-hover, #185c88); }
     .dark .cs-chip { color: var(--pt-primary, #8bd7ef); }
     .cs-link:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
+    .cs-cann-flow-strong { font-size: .85rem; font-weight: 700; color: #0f172a; }
+    .dark .cs-cann-flow-strong { color: #fff; }
+    .cs-cann-flow-slider { margin: .35rem 0 .75rem; max-width: 22rem; }
     .cs-slider { display: flex; flex-direction: column; gap: .15rem; }
     .cs-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; color: #475569; }
     .dark .cs-slider-head { color: #cbd5e1; }
@@ -749,6 +752,10 @@
               </button>
               <div id="cs-body-cannula" class="cs-step-body hidden">
                 <p id="cs-cann-flow" class="cs-note"></p>
+                <div class="cs-slider cs-cann-flow-slider">
+                  <div class="cs-slider-head"><label for="cs-cann-live-flow">Live flow (L/min) · same as step 3</label><output id="cs-cann-live-flow-value" for="cs-cann-live-flow">–</output></div>
+                  <input id="cs-cann-live-flow" type="range" min="0.1" max="8" step="0.05" />
+                </div>
                 <div class="cs-cann-layout">
                   <div class="cs-cann-fig">
                     <div class="cs-anatomy">

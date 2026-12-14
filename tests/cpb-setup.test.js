@@ -67,7 +67,7 @@ const initSource = extract('initCpbSetupPage');
 const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
   'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
   'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden',
-  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail']);
+  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail', 'cs-cann-flow-strong']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -494,6 +494,10 @@ assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-co
 assert(initSource.includes("toggleHidden('cs-hep-weight-help', !open);"), 'Dosing weight help toggles');
 // Pediatric patient types show their age range.
 assert(html.includes('<option value="child">Child (1–12 years)</option>') && html.includes('<option value="infant">Infant (1–12 months)</option>') && html.includes('<option value="neonate">Neonate (0–28 days)</option>'), 'Patient types show age ranges');
+// Step 4: the live flow is bold, can be changed there with a slider that shares step 3's live flow, and ΔP is bracketed.
+assert(html.includes('<input id="cs-cann-live-flow" type="range" min="0.1" max="8" step="0.05" />') && initSource.includes("'cs-cann-live-flow': 'flow'"), 'Step 4 flow slider edits the shared live flow');
+assert(initSource.includes("make('strong', 'cs-cann-flow-strong'"), 'Live flow in step 4 is bold');
+assert(initSource.includes("${found.option.label} (${dp})`"), 'ΔP shown in brackets after the cannula');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
