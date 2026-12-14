@@ -485,9 +485,9 @@
             <section id="pressure-drop-interpretation" aria-labelledby="pressure-drop-interpretation-title" class="rounded-xl border border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900/30 p-3 sm:p-4 space-y-3">
               <h3 id="pressure-drop-interpretation-title" class="text-sm font-semibold text-primary-900 dark:text-white">From cannula ΔP to circuit pressure</h3>
               <div class="grid gap-3 lg:grid-cols-2">
-                <article class="min-w-0 rounded-lg bg-slate-50 dark:bg-primary-800/50 p-3 space-y-3">
-                  <h4 class="text-sm font-semibold text-accent-700 dark:text-accent-300">Arterial cannula</h4>
-                  <svg viewBox="0 0 360 150" role="img" aria-labelledby="arterial-pressure-diagram-title" class="pressure-guide-diagram block w-full text-accent-700 dark:text-accent-300">
+                <article class="min-w-0 rounded-lg border-l-4 border-l-red-500 bg-red-50/60 dark:bg-red-500/10 p-3 space-y-3">
+                  <h4 class="text-sm font-semibold text-red-700 dark:text-red-300">Arterial cannula</h4>
+                  <svg viewBox="0 0 360 150" role="img" aria-labelledby="arterial-pressure-diagram-title" class="pressure-guide-diagram block w-full text-red-700 dark:text-red-300">
                     <title id="arterial-pressure-diagram-title">Blood flows from the arterial line pressure sensor through tubing and the cannula to the patient. Labels are above each component; the filled circle marks the pressure sensor.</title>
                     <path d="M38 48H328m-9-6 9 6-9 6" fill="none" stroke="currentColor" stroke-width="2" />
                     <circle data-pressure-sensor="arterial" cx="38" cy="48" r="6" fill="currentColor" />
@@ -500,15 +500,15 @@
                       <text x="313" y="22">Patient</text>
                     </g>
                   </svg>
-                  <div class="rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 text-xs leading-relaxed">
+                  <div class="rounded-lg border border-red-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 text-xs leading-relaxed">
                     <p class="font-semibold text-primary-900 dark:text-white">Estimated arterial line pressure ≈</p>
-                    <p class="mt-1 text-accent-700 dark:text-accent-300">Cannula ΔP + arterial tubing pressure loss + patient MAP</p>
+                    <p class="mt-1 text-red-700 dark:text-red-300">Cannula ΔP + arterial tubing pressure loss + patient MAP</p>
                   </div>
                   <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Tubing-inlet pressure at patient level, after the oxygenator/filter. Add other downstream losses and correct for height differences.</p>
                 </article>
-                <article class="min-w-0 rounded-lg bg-slate-50 dark:bg-primary-800/50 p-3 space-y-3">
-                  <h4 class="text-sm font-semibold text-accent-700 dark:text-accent-300">Venous cannula</h4>
-                  <svg viewBox="0 0 360 150" role="img" aria-labelledby="venous-pressure-diagram-title" class="pressure-guide-diagram block w-full text-accent-700 dark:text-accent-300">
+                <article class="min-w-0 rounded-lg border-l-4 border-l-blue-500 bg-blue-50/60 dark:bg-blue-500/10 p-3 space-y-3">
+                  <h4 class="text-sm font-semibold text-blue-700 dark:text-blue-300">Venous cannula</h4>
+                  <svg viewBox="0 0 360 150" role="img" aria-labelledby="venous-pressure-diagram-title" class="pressure-guide-diagram block w-full text-blue-700 dark:text-blue-300">
                     <title id="venous-pressure-diagram-title">Blood drains from the patient through the venous cannula and tubing, past a pressure sensor immediately before the reservoir. Delta h spans from the patient reference level to the reservoir fluid level. The sensor uses the same filled circle as the arterial diagram.</title>
                     <path d="M26 48H216q14 0 14 14v20q0 14 14 14h78m-9-6 9 6-9 6" fill="none" stroke="currentColor" stroke-width="2" />
                     <path d="M64 42h40v12H64l-14-6z" fill="currentColor" fill-opacity=".2" stroke="currentColor" />
@@ -529,11 +529,11 @@
                       <text x="342" y="30">Δh</text>
                     </g>
                   </svg>
-                  <div class="rounded-lg border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 text-xs leading-relaxed">
+                  <div class="rounded-lg border border-blue-200 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 text-xs leading-relaxed">
                     <p class="font-semibold text-primary-900 dark:text-white">Resistance to overcome</p>
-                    <p class="mt-1 text-accent-700 dark:text-accent-300">Cannula |ΔP| + venous tubing pressure loss</p>
+                    <p class="mt-1 text-blue-700 dark:text-blue-300">Cannula |ΔP| + venous tubing pressure loss</p>
                     <p class="mt-2 font-semibold text-primary-900 dark:text-white">Balance against drainage head</p>
-                    <p class="mt-1 text-accent-700 dark:text-accent-300">CVP · patient-to-reservoir height (Δh) · assisted drainage</p>
+                    <p class="mt-1 text-blue-700 dark:text-blue-300">CVP · patient-to-reservoir height (Δh) · assisted drainage</p>
                   </div>
                   <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Gravity and suction drive drainage against these losses. Cannula ΔP alone is not venous line pressure. CPB reservoir shown; ECMO depends on pump inlet conditions.</p>
                 </article>
