@@ -126,6 +126,7 @@ assert(initSource.includes("const netIoChange = computeCpbSetupNetIoChange("));
 assert(initSource.includes("].some(Number.isNaN)) {\n      showResult('cs-whatif-result', null,"));
 assert(initSource.includes("Invalid numeric entry: changes are not saved until corrected."));
 assert(!html.includes('id="cs-net-io"'));
+assert(html.includes('Fluid balance since CPB start (optional)'), 'The fluid balance heading matches the Predicted Hct page');
 
 // --- Calculations reuse the site's formulas ---
 const context = { Math, Number, console };
