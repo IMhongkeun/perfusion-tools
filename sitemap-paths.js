@@ -13,6 +13,7 @@ const sitemapPaths = [
   '/research/',
   '/cannula-pressure-drop/',
   '/circuit-pressure/',
+  '/cpb-setup/',
   '/info/',
   '/privacy/',
   '/terms/',

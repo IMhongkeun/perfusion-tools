@@ -149,6 +149,7 @@ let calculatorDiscoveryPageshowInitialized = false;
 
 // Shared source of truth for the home directory and recent-route validation.
 const CALCULATOR_REGISTRY = [
+  { path: '/cpb-setup/', category: 'flow', icon: 'CPB', title: 'CPB Setup', description: 'Plan a bypass case on one page, from patient size and dilution to pump flow and anticoagulation.', searchAliases: ['bypass setup', 'pump setup', 'CPB planning', '체외순환 셋업', '체외순환 준비', '셋업'] },
   { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.', searchAliases: ['DO2', 'oxygen delivery', '산소전달', '산소 전달', '목표지향적 관류'] },
   { path: '/bsa/', category: 'flow', icon: 'BSA', title: 'BSA Calculator', description: 'Body surface area for indexed perfusion planning.' },
   { path: '/lbm/', category: 'flow', icon: 'LBM', title: 'Lean Body Mass Calculator', description: 'Lean body mass and dosing weight references.' },
@@ -335,6 +336,7 @@ if (typeof window !== 'undefined') {
 
 const TOP_NAV_ITEMS = [
   { path: '/', label: 'Home' },
+  { path: '/cpb-setup/', label: 'CPB Setup' },
   { path: '/bsa/', label: 'BSA' },
   { path: '/lbm/', label: 'LBM' },
   { path: '/gdp/', label: 'GDP' },
@@ -11016,7 +11018,7 @@ function initCircuitPressurePage() {
 }
 
 // -----------------------------
-// CPB Setup prototype (steps 1–3: patient, Hct, flow & DO2)
+// CPB Setup (steps 1–3: patient, Hct, flow & DO2)
 // Reuses the site's own formulas (computeBSA, calculatePreCpbHct, computeOnPumpHctAdjustment,
 // calcCaO2, calcRequiredFlowLmin, calcDO2i). Patient values live in this page only and are never stored.
 // -----------------------------
@@ -12695,6 +12697,7 @@ function route() {
     'quick-reference': ['nav-quick-reference', 'side-quick-reference', 'mob-quick-reference'],
     'cannula-pressure-drop': ['nav-cannula-pressure-drop', 'side-cannula-pressure-drop', 'mob-cannula-pressure-drop'],
     'circuit-pressure': ['nav-circuit-pressure', 'side-circuit-pressure', 'mob-circuit-pressure'],
+    'cpb-setup': ['nav-cpb-setup', 'side-cpb-setup', 'mob-cpb-setup'],
     'info': ['nav-info', 'side-info', 'mob-info']
   };
 
@@ -13252,6 +13255,7 @@ window.addEventListener('DOMContentLoaded', () => {
           '/quick-reference/',
           '/cannula-pressure-drop/',
           '/circuit-pressure/',
+          '/cpb-setup/',
           '/priming-volume/',
           '/unit-converter/',
           '/bsa',
@@ -13264,6 +13268,7 @@ window.addEventListener('DOMContentLoaded', () => {
           '/quick-reference',
           '/cannula-pressure-drop',
           '/circuit-pressure',
+          '/cpb-setup',
           '/priming-volume',
           '/unit-converter',
           // About, Privacy, Terms and Contact are standalone static pages.
