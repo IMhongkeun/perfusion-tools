@@ -67,7 +67,7 @@ const initSource = extract('initCpbSetupPage');
 const cssClassNames = new Set(['cs-chip', 'cs-status', 'cs-status-ok', 'cs-status-low', 'cs-site-dot', 'cs-site-chip', 'cs-mini-chip', 'cs-cann-block',
   'cs-cann-block-head', 'cs-cann-block-title', 'cs-cann-row-tools', 'cs-graft', 'cs-note', 'cs-cann-selected', 'cs-cann-list', 'cs-cann-group',
   'cs-cann-group-name', 'cs-cann-group-meta', 'cs-cann-sizes', 'cs-size-btn', 'cs-size-label', 'cs-size-dp', 'cs-sum-line', 'cs-site-popup', 'cs-hidden',
-  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail']);
+  'cs-out', 'cs-result', 'cs-result-main', 'cs-result-detail', 'cs-cann-flow-strong']);
 const ids = new Set([...initSource.matchAll(/'(cs-[a-z0-9-]+)'/g)].map((match) => match[1]).filter((name) => !cssClassNames.has(name)));
 assert(ids.size > 30, 'Expected the page script to reference its elements');
 for (const id of ids) {
@@ -469,7 +469,7 @@ assert(html.includes('aria-describedby="cs-sao2-warning"'), 'SaO2 input referenc
 assert(initSource.includes("showInputWarning('cs-sao2-warning', sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');"), 'SaO2 above 100% warns instead of silently clamping');
 assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
 assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
-assert(html.includes('Save or reset them in Institution defaults below the steps.'));
+assert(html.includes('Save or reset them in Institution defaults below.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
 for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {
@@ -485,6 +485,24 @@ assert(initSource.includes('if (hepDoseFollowsDefault && numberValue(\'cs-hep-do
 assert(initSource.includes("doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });"), 'A typed dose is kept');
 // Mobile summary starts folded; desktop always shows it.
 assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includes('@media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }'));
+// Mobile summary stays in view under the header while the steps scroll; the long defaults note sits below the steps.
+assert(/@media \(max-width: 1023px\) \{ #cs-summary \{ position: sticky; top: calc\(var\(--header-height\) \+ 8px\);[^}]*overflow-y: auto;/.test(html), 'Mobile summary is sticky and scrolls inside itself');
+assert(html.indexOf('Saved institution defaults (prime') > html.indexOf('id="cs-steps"') && html.indexOf('Saved institution defaults (prime') < html.indexOf('id="cs-institution-defaults"'), 'Defaults note sits just above Institution defaults');
+assert(initSource.includes("top = Math.max(top, stickyTop + summaryRect.height + 8);"), 'Opening a step keeps it below the sticky mobile summary');
+// "?" beside Dosing weight explains TBW, IBW, ABW and Auto with the same rules as the Heparin Management page.
+assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-controls="cs-hep-weight-help"') && html.includes('IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40'), 'Dosing weight help is present');
+assert(initSource.includes("toggleHidden('cs-hep-weight-help', !open);"), 'Dosing weight help toggles');
+// Pediatric patient types show their age range.
+assert(html.includes('<option value="child">Child (1–12 years)</option>') && html.includes('<option value="infant">Infant (1–12 months)</option>') && html.includes('<option value="neonate">Neonate (0–28 days)</option>'), 'Patient types show age ranges');
+// Step 4: the live flow is bold, can be changed there with a slider that shares step 3's live flow, and ΔP is bracketed.
+assert(html.includes('<input id="cs-cann-live-flow" type="range" min="0.1" max="8" step="0.05" />') && initSource.includes("'cs-cann-live-flow': 'flow'"), 'Step 4 flow slider edits the shared live flow');
+assert(initSource.includes("make('strong', 'cs-cann-flow-strong'"), 'Live flow in step 4 is bold');
+assert(initSource.includes("${found.option.label} (${dp})`"), 'ΔP shown in brackets after the cannula');
+// Left axillary artery is not offered as an arterial site.
+assert(!mainJs.includes("id: 'laxa'"), 'Left axillary artery removed from arterial sites');
+assert(html.includes('Want to compare several cannulas side by side? Compare up to four pressure–flow curves on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page.'), 'Step 4 links to the cannula comparison page');
+// The folded Cannulation line also names the chosen venous cannula(s).
+assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
 // Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');

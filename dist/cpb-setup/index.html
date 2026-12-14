@@ -345,6 +345,9 @@
     .cs-chip { background: var(--pt-soft, #edf5fc); color: var(--pt-primary-hover, #185c88); }
     .dark .cs-chip { color: var(--pt-primary, #8bd7ef); }
     .cs-link:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; }
+    .cs-cann-flow-strong { font-size: .85rem; font-weight: 700; color: #0f172a; }
+    .dark .cs-cann-flow-strong { color: #fff; }
+    .cs-cann-flow-slider { margin: .35rem 0 .75rem; max-width: 22rem; }
     .cs-slider { display: flex; flex-direction: column; gap: .15rem; }
     .cs-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; color: #475569; }
     .dark .cs-slider-head { color: #cbd5e1; }
@@ -380,6 +383,8 @@
     .cs-summary-toggle[aria-expanded="true"] .cs-summary-mini { display: none; }
     .cs-summary-toggle:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; border-radius: .25rem; }
     @media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }
+    /* Mobile/tablet: keep the summary in view under the site header while scrolling the steps; an expanded summary scrolls inside itself. */
+    @media (max-width: 1023px) { #cs-summary { position: sticky; top: calc(var(--header-height) + 8px); z-index: 20; max-height: calc(100vh - var(--header-height) - var(--bottom-nav-height, 64px) - 24px); max-height: calc(100dvh - var(--header-height) - var(--bottom-nav-height, 64px) - 24px); overflow-y: auto; box-shadow: 0 6px 16px rgb(15 23 42 / 25%); } }
     @media (min-width: 1024px) { .cs-summary-toggle { cursor: default; } .cs-summary-mini, .cs-summary-chev { display: none; } }
     #cs-print { display: none; }
     /* Print shows only the summary text: the page script moves #cs-print to <body> before printing. */
@@ -416,6 +421,11 @@
     .cs-legend-ven { background: #3b82f6; }
     .cs-site-group { display: flex; flex-direction: column; gap: .35rem; }
     .cs-site-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+    .cs-help-btn { display: inline-flex; width: 1.1rem; height: 1.1rem; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid #94a3b8; color: #475569; font-size: .68rem; font-weight: 700; line-height: 1; cursor: pointer; background: transparent; }
+    .cs-help-btn:hover, .cs-help-btn[aria-expanded="true"] { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
+    .cs-help-btn:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
+    .dark .cs-help-btn { border-color: #64748b; color: #cbd5e1; }
+    .dark .cs-help-btn:hover, .dark .cs-help-btn[aria-expanded="true"] { border-color: #7dd3fc; color: #7dd3fc; background: rgb(14 165 233 / 15%); }
     .cs-site-group-head h3 { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
     .cs-art-title { color: #b91c1c; }
     .cs-ven-title { color: #1d4ed8; }
@@ -574,7 +584,6 @@
           </div>
         </header>
         <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">This browser saves case values locally. New case clears them. A case can be restored for 24 h after its last save.</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below the steps. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
@@ -619,9 +628,9 @@
                     <select id="cs-pttype">
                       <option value="adult_m">Adult — Male</option>
                       <option value="adult_f">Adult — Female</option>
-                      <option value="child">Child</option>
-                      <option value="infant">Infant</option>
-                      <option value="neonate">Neonate</option>
+                      <option value="child">Child (1–12 years)</option>
+                      <option value="infant">Infant (1–12 months)</option>
+                      <option value="neonate">Neonate (0–28 days)</option>
                     </select>
                   </label>
                   <label class="cs-field">Height (cm)<input id="cs-height" type="number" inputmode="decimal" step="0.1" min="0" placeholder="170" aria-describedby="cs-height-warning" /></label>
@@ -743,6 +752,10 @@
               </button>
               <div id="cs-body-cannula" class="cs-step-body hidden">
                 <p id="cs-cann-flow" class="cs-note"></p>
+                <div class="cs-slider cs-cann-flow-slider">
+                  <div class="cs-slider-head"><label for="cs-cann-live-flow">Live flow (L/min) · same as step 3</label><output id="cs-cann-live-flow-value" for="cs-cann-live-flow">–</output></div>
+                  <input id="cs-cann-live-flow" type="range" min="0.1" max="8" step="0.05" />
+                </div>
                 <div class="cs-cann-layout">
                   <div class="cs-cann-fig">
                     <div class="cs-anatomy">
@@ -810,6 +823,7 @@
                     <p id="cs-cann-status" class="cs-note" aria-live="polite"></p>
                   </div>
                 </div>
+                <p class="cs-note mt-3 border-t border-slate-200 pt-3 dark:border-primary-800">Want to compare several cannulas side by side? Compare up to four pressure–flow curves on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page.</p>
               </div>
             </section>
 
@@ -829,7 +843,15 @@
                   <p id="cs-hep-dose-note" class="cs-note"></p>
                 </div>
                 <div id="cs-hep-strategy-wrap" class="cs-site-group">
-                  <div class="cs-site-group-head"><span class="cs-note">Dosing weight</span></div>
+                  <div class="cs-site-group-head"><span class="inline-flex items-center gap-1.5"><span class="cs-note">Dosing weight</span><button type="button" id="cs-hep-weight-help-toggle" class="cs-help-btn" aria-expanded="false" aria-controls="cs-hep-weight-help" aria-label="What TBW, ABW and IBW mean">?</button></span></div>
+                  <div id="cs-hep-weight-help" class="cs-hidden rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-slate-700 dark:border-primary-700 dark:bg-primary-900/60 dark:text-slate-200">
+                    <ul class="space-y-1">
+                      <li><strong>TBW</strong> (total body weight): the weight on the scale.</li>
+                      <li><strong>IBW</strong> (ideal body weight, Devine): the expected weight for height and sex. Ignores extra weight, so it gives the lowest dose.</li>
+                      <li><strong>ABW</strong> (adjusted body weight): IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40. A middle ground in obesity.</li>
+                      <li><strong>Auto</strong>: BMI &lt; 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI ≥ 40 → ABW (0.3).</li>
+                    </ul>
+                  </div>
                   <div id="cs-hep-strategy-chips" class="cs-chip-row" data-role="ven"></div>
                   <input id="cs-hep-strategy" type="hidden" value="auto" />
                 </div>
@@ -887,6 +909,7 @@
               </div>
             </section>
 
+            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
             <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">

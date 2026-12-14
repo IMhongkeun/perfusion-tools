@@ -9142,10 +9142,17 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
   body.className = 'block w-full space-y-2';
 
   rows.forEach(({ entry, key, identity, result }) => {
+    // Arterial rows are red and venous (drainage) rows blue, as on the circuit diagrams.
+    const rowCategory = classifyPressureDropComparisonEntry(entry).category;
+    const categoryStyle = rowCategory === 'arterial'
+      ? { row: 'border-l-4 border-l-red-500 bg-red-50/60 dark:bg-red-500/10', meta: 'font-semibold text-red-700 dark:text-red-300', name: 'text-red-800 dark:text-red-200', label: 'Arterial' }
+      : rowCategory === 'venous'
+        ? { row: 'border-l-4 border-l-blue-600 bg-blue-50/60 dark:bg-blue-500/10', meta: 'font-semibold text-blue-700 dark:text-blue-300', name: 'text-blue-800 dark:text-blue-200', label: 'Venous' }
+        : null;
     const row = document.createElement('tr');
-    row.className = 'block w-full rounded-lg border border-slate-200 dark:border-primary-800';
+    row.className = `block w-full rounded-lg border border-slate-200 dark:border-primary-800${categoryStyle ? ` ${categoryStyle.row}` : ''}`;
     const cell = document.createElement('td');
-    cell.className = 'block w-full min-w-0 p-3';
+    cell.className = 'block w-full min-w-0 px-3 py-1.5';
     const summaryGrid = document.createElement('div');
     summaryGrid.className = 'grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]';
     row.dataset.productKey = key;
@@ -9178,8 +9185,14 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     const displaySize = getPressureDropComparisonSizeLabel(entry);
     appendPressureDropSizeLabel(sizeText, displaySize);
     meta.append(document.createTextNode(`${entry.manufacturer} · `), sizeText);
+    if (categoryStyle) {
+      const categoryLabel = document.createElement('span');
+      categoryLabel.className = categoryStyle.meta;
+      categoryLabel.textContent = categoryStyle.label;
+      meta.append(document.createTextNode(' · '), categoryLabel);
+    }
     const name = document.createElement('p');
-    name.className = 'mt-0.5 break-words text-sm font-semibold text-primary-900 dark:text-white';
+    name.className = `mt-0.5 break-words text-sm font-semibold ${categoryStyle ? categoryStyle.name : 'text-primary-900 dark:text-white'}`;
     name.textContent = getPressureDropTargetFlowDisplayName(entry);
     name.title = entry.model;
     identityCell.append(meta, name);
@@ -9224,7 +9237,7 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     }
 
     const detailsCell = document.createElement('div');
-    detailsCell.className = 'min-w-0 pt-2';
+    detailsCell.className = 'min-w-0 pl-[3.25rem] md:pl-11';
     const details = document.createElement('details');
     details.className = 'min-w-0 text-xs';
     const summary = document.createElement('summary');
@@ -9378,8 +9391,20 @@ function initPressureDropTargetFlowComparison(entries, onStatus) {
     controls.results.scrollTop = listScrollTop;
     controls.chart.innerHTML = '';
     const selectedEntries = selectedKeys.map(key => entries.find(entry => getPressureDropTargetFlowKey(entry) === key));
+    // The chart comes first so it is visible right below the list; the per-cannula source,
+    // test medium and flow-path table is kept behind a collapsed "Details" control.
+    const createReferenceDetails = () => {
+      const details = document.createElement('details');
+      details.className = 'min-w-0 rounded-lg border border-slate-200 dark:border-primary-700 px-3 py-2 text-xs';
+      const summary = document.createElement('summary');
+      summary.className = 'cursor-pointer font-semibold text-accent-700 dark:text-accent-300';
+      summary.textContent = 'Details: source, test medium and flow path of the selected curves';
+      const body = createPressureDropTargetReference(selectedEntries, flow, entries);
+      body.classList.add('mt-2');
+      details.append(summary, body);
+      return details;
+    };
     if (selectedEntries.length) controls.chart.append(
-      createPressureDropTargetReference(selectedEntries, flow, entries),
       createPressureDropTargetFlowChart(selectedEntries, flow, showRawPoints,
       checked => { showRawPoints = checked; render(); }, key => { selectedKeys = selectedKeys.filter(selected => selected !== key); render(); }, entries,
       (explored, trustedClick) => {
@@ -9398,7 +9423,7 @@ function initPressureDropTargetFlowComparison(entries, onStatus) {
         render();
         controls.results.scrollTop = 0;
         controls.results.focus();
-      }));
+      }), createReferenceDetails());
     else {
       const prompt = document.createElement('p');
       prompt.className = 'text-xs text-slate-500 dark:text-slate-400';
@@ -11144,7 +11169,6 @@ const CPB_SETUP_ARTERIAL_SITES = [
   { id: 'arch', label: 'Arch graft side branch (TAR)', short: 'Arch graft', x: 165, y: 99, kinds: ['art-aortic'], access: ['graft'] },
   { id: 'innom', label: 'Innominate artery', short: 'Innominate a.', x: 145, y: 101, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
   { id: 'raxa', label: 'Right axillary artery', short: 'Rt axillary a.', x: 102, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
-  { id: 'laxa', label: 'Left axillary artery', short: 'Lt axillary a.', x: 200, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
   { id: 'rfa', label: 'Right femoral artery', short: 'Rt femoral a.', x: 124, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] },
   { id: 'lfa', label: 'Left femoral artery', short: 'Lt femoral a.', x: 180, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] }
 ];
@@ -11545,8 +11569,9 @@ function initCpbSetupPage() {
     if (!found) return null;
     const dp = dpText(cpbSetupCannulaDeltaP(found.option.entry, flowLmin));
     return {
-      text: `${prefix}${found.group.name} ${found.option.label} · ${dp}`,
-      short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} · ${dp}`,
+      // ΔP in brackets so it reads as the value of that cannula, e.g. "EOPA 22 Fr (24.6 mmHg)".
+      text: `${prefix}${found.group.name} ${found.option.label} (${dp})`,
+      short: `${graft.on ? `${graft.size} mm graft + ` : ''}${found.option.label} (${dp})`,
       medium: found.option.medium, option: { ...found.option, groupKind: found.group.kind }
     };
   };
@@ -11754,9 +11779,15 @@ function initCpbSetupPage() {
       const on = siteRole(site) === 'art' ? cannula.art === site.id : cannula.ven.includes(site.id);
       node.setAttribute('aria-pressed', String(on));
     });
-    setText('cs-cann-flow', hasFlow
-      ? keepUnits(`ΔP at the live flow ${Number(flowLmin).toFixed(2)} L/min (step 3) · manufacturer curves, not blood`)
-      : 'Set a flow in step 3 to read cannula ΔP.');
+    // The flow every ΔP below is read at is shown in bold.
+    const flowNote = el('cs-cann-flow');
+    if (flowNote && typeof document !== 'undefined') {
+      if (hasFlow) {
+        flowNote.replaceChildren('ΔP at the live flow ', make('strong', 'cs-cann-flow-strong', `${Number(flowLmin).toFixed(2)}\u00a0L/min`), ' (step 3) · manufacturer curves, not blood');
+      } else {
+        flowNote.replaceChildren('Set a flow in step 3 to read cannula ΔP.');
+      }
+    }
     const shares = cpbSetupVenousShares(cannula.ven, cannula.split);
     const hasSvcSplit = cpbSetupHasUpperSplit(cannula.ven);
     const upperLabel = cannula.ven.filter(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id))
@@ -11797,7 +11828,12 @@ function initCpbSetupPage() {
     const artPick = artSite ? describePick(artSite, hasFlow ? flowLmin : null) : null;
     const venPicks = venSites.map(site => ({ site, share: shares[site.id], pick: describePick(site, hasFlow ? flowLmin * shares[site.id] : null) }));
     const artLine = artSite ? `${artSite.short} · ${artPick ? artPick.short : 'cannula not chosen'}` : 'Arterial not set';
-    setText('cs-summary-cannula', artSite || venSites.length ? `${artLine} | ${config}` : 'Choose arterial and venous sites');
+    // Venous side: the configuration, then each chosen venous cannula (named by site when there is more than one).
+    const venDetail = venPicks.filter(item => item.pick)
+      .map(item => (venPicks.length > 1 ? `${item.site.short} ${item.pick.short}` : item.pick.short))
+      .join('; ');
+    const venLine = venDetail ? `${config} · ${venDetail}` : config;
+    setText('cs-summary-cannula', artSite || venSites.length ? `${artLine} | ${venLine}` : 'Choose arterial and venous sites');
     const sumHost = el('cs-sum-cannula');
     if (sumHost && typeof document !== 'undefined') {
       if (!artSite && !venSites.length) {
@@ -12073,7 +12109,17 @@ function initCpbSetupPage() {
   const revealStep = (section) => {
     if (!section || typeof section.getBoundingClientRect !== 'function' || typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
     const header = document.querySelector('body > header');
-    const top = (header ? Math.max(0, header.getBoundingClientRect().bottom) : 0) + 8;
+    let top = (header ? Math.max(0, header.getBoundingClientRect().bottom) : 0) + 8;
+    // On mobile/tablet the summary is sticky above the steps; keep the opened step below it.
+    // On desktop it sits in its own column beside the steps, so it does not overlap.
+    const summary = el('cs-summary');
+    if (summary && typeof summary.getBoundingClientRect === 'function' && getComputedStyle(summary).position === 'sticky') {
+      const summaryRect = summary.getBoundingClientRect();
+      const sectionRect = section.getBoundingClientRect();
+      const overlapsHorizontally = summaryRect.left < sectionRect.right && summaryRect.right > sectionRect.left;
+      const stickyTop = parseFloat(getComputedStyle(summary).top);
+      if (overlapsHorizontally && Number.isFinite(stickyTop)) top = Math.max(top, stickyTop + summaryRect.height + 8);
+    }
     const nav = document.querySelector('[data-mobile-calculator-nav]');
     const navTop = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : window.innerHeight;
     const bottom = Math.min(window.innerHeight, navTop) - 8;
@@ -12251,6 +12297,16 @@ function initCpbSetupPage() {
       }
       setText(`${id}-value`, value === null ? '–' : Number(value).toFixed(digits));
     });
+    // Step 4 has its own copy of the live flow slider; both edit the same live flow.
+    const stepFlowInput = el('cs-live-flow');
+    const cannFlowInput = el('cs-cann-live-flow');
+    if (stepFlowInput && cannFlowInput) {
+      cannFlowInput.disabled = stepFlowInput.disabled;
+      cannFlowInput.min = stepFlowInput.min;
+      cannFlowInput.max = stepFlowInput.max;
+      if (liveFlow !== null && document.activeElement !== cannFlowInput) cannFlowInput.value = String(liveFlow);
+    }
+    setText('cs-cann-live-flow-value', liveFlow === null ? '–' : Number(liveFlow).toFixed(2));
     const liveResult = livePao2 === null ? null : computeCpbSetupLiveDo2({ flowLmin: liveFlow, hb: liveHb, sao2, pao2: livePao2, bsa: plan.bsa, targetDo2i });
     const bar = el('cs-do2-bar');
     const mark = el('cs-do2-target-mark');
@@ -12370,7 +12426,7 @@ function initCpbSetupPage() {
     });
   }
 
-  const liveKeys = { 'cs-live-flow': 'flow', 'cs-live-hb': 'hb', 'cs-live-pao2': 'pao2' };
+  const liveKeys = { 'cs-live-flow': 'flow', 'cs-cann-live-flow': 'flow', 'cs-live-hb': 'hb', 'cs-live-pao2': 'pao2' };
   Object.entries(liveKeys).forEach(([id, key]) => {
     const input = el(id);
     if (!input) return;
@@ -12530,6 +12586,15 @@ function initCpbSetupPage() {
 
   // Mobile: the summary panel starts folded to one line; desktop always shows it.
   const summaryPanel = el('cs-summary');
+  // "?" next to Dosing weight shows or hides a short TBW/IBW/ABW/Auto explanation.
+  const weightHelpToggle = el('cs-hep-weight-help-toggle');
+  if (weightHelpToggle) {
+    weightHelpToggle.addEventListener('click', () => {
+      const open = weightHelpToggle.getAttribute('aria-expanded') !== 'true';
+      weightHelpToggle.setAttribute('aria-expanded', String(open));
+      toggleHidden('cs-hep-weight-help', !open);
+    });
+  }
   const summaryToggle = el('cs-summary-toggle');
   const desktopQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
   const syncSummaryToggle = () => {

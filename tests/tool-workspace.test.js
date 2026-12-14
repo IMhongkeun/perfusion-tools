@@ -266,4 +266,6 @@ recentOption.handlers.click[0]();
 assert.equal(animationCount, lastAnimationCount, 'Reduced-motion preference disables category animation.');
 
 
+assert(js.includes("document.querySelector('#page-heading')") && js.includes("titleRow.append(heading, star);"),
+  'On pages with a title, the favorite star sits at the top-right of the title instead of beside the bookmark icon.');
 console.log('Tool workspace and favorites tests passed.');

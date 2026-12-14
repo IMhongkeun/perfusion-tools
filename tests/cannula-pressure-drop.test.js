@@ -2563,6 +2563,13 @@ const compactLimited = targetRuntime.createPressureDropTargetFlowTable([{
 }], [], () => {});
 assert(/LivaNova\s*·\s*24 Fr/.test(compactLimited.textContent),
   'Compact rows retain manufacturer and size without overwriting the manufacturer label');
+const limitedCategory = targetRuntime.classifyPressureDropComparisonEntry
+  ? targetRuntime.classifyPressureDropComparisonEntry(maxFlowEntry).category : null;
+assert(mainJs.includes("label: 'Arterial'") && mainJs.includes("border-l-4 border-l-red-500") && mainJs.includes("border-l-4 border-l-blue-600"),
+  'Arterial rows are red and venous rows blue');
+if (limitedCategory === 'arterial' || limitedCategory === 'venous') {
+  assert(compactLimited.textContent.includes(limitedCategory === 'arterial' ? 'Arterial' : 'Venous'), 'Rows name their category');
+}
 assert(compactLimited.textContent.includes('⚠ Flow caution') && compactLimited.textContent.includes('A292-80C'),
   'Compact status stays concise while SKU-specific flow evidence remains in details');
 const compactLimitedDetails = pressureDescendants(compactLimited, node => node.tagName === 'details');
@@ -3650,3 +3657,7 @@ assert(guideDiagrams[1].includes('data-height-reference="patient-to-fluid-level"
 const heightArrowheads = guideDiagrams[1].match(/<path data-height-arrowheads="solid"[^>]*>/)?.[0];
 assert(heightArrowheads && !heightArrowheads.includes('stroke-dasharray'), 'Height arrowheads must stay solid independently of the dashed shaft.');
 console.log('Pressure-drop active-view analytics readiness and retired-feedback regressions passed.');
+// Selected curves: the chart comes first and the source/test-medium table sits behind a collapsed Details control.
+assert(/controls\.chart\.append\(\s*createPressureDropTargetFlowChart\(/.test(mainJs) && mainJs.includes('}), createReferenceDetails());'),
+  'Chart is shown before the collapsed reference details');
+assert(mainJs.includes("summary.textContent = 'Details: source, test medium and flow path of the selected curves';"));
