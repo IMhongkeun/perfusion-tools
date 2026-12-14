@@ -12545,6 +12545,15 @@ function initCpbSetupPage() {
 
   // Mobile: the summary panel starts folded to one line; desktop always shows it.
   const summaryPanel = el('cs-summary');
+  // "?" next to Dosing weight shows or hides a short TBW/IBW/ABW/Auto explanation.
+  const weightHelpToggle = el('cs-hep-weight-help-toggle');
+  if (weightHelpToggle) {
+    weightHelpToggle.addEventListener('click', () => {
+      const open = weightHelpToggle.getAttribute('aria-expanded') !== 'true';
+      weightHelpToggle.setAttribute('aria-expanded', String(open));
+      toggleHidden('cs-hep-weight-help', !open);
+    });
+  }
   const summaryToggle = el('cs-summary-toggle');
   const desktopQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
   const syncSummaryToggle = () => {

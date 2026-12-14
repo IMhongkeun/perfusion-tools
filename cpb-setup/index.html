@@ -418,6 +418,11 @@
     .cs-legend-ven { background: #3b82f6; }
     .cs-site-group { display: flex; flex-direction: column; gap: .35rem; }
     .cs-site-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+    .cs-help-btn { display: inline-flex; width: 1.1rem; height: 1.1rem; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid #94a3b8; color: #475569; font-size: .68rem; font-weight: 700; line-height: 1; cursor: pointer; background: transparent; }
+    .cs-help-btn:hover, .cs-help-btn[aria-expanded="true"] { border-color: #0284c7; color: #0284c7; background: #e0f2fe; }
+    .cs-help-btn:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
+    .dark .cs-help-btn { border-color: #64748b; color: #cbd5e1; }
+    .dark .cs-help-btn:hover, .dark .cs-help-btn[aria-expanded="true"] { border-color: #7dd3fc; color: #7dd3fc; background: rgb(14 165 233 / 15%); }
     .cs-site-group-head h3 { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
     .cs-art-title { color: #b91c1c; }
     .cs-ven-title { color: #1d4ed8; }
@@ -830,7 +835,15 @@
                   <p id="cs-hep-dose-note" class="cs-note"></p>
                 </div>
                 <div id="cs-hep-strategy-wrap" class="cs-site-group">
-                  <div class="cs-site-group-head"><span class="cs-note">Dosing weight</span></div>
+                  <div class="cs-site-group-head"><span class="inline-flex items-center gap-1.5"><span class="cs-note">Dosing weight</span><button type="button" id="cs-hep-weight-help-toggle" class="cs-help-btn" aria-expanded="false" aria-controls="cs-hep-weight-help" aria-label="What TBW, ABW and IBW mean">?</button></span></div>
+                  <div id="cs-hep-weight-help" class="cs-hidden rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-slate-700 dark:border-primary-700 dark:bg-primary-900/60 dark:text-slate-200">
+                    <ul class="space-y-1">
+                      <li><strong>TBW</strong> (total body weight): the weight on the scale.</li>
+                      <li><strong>IBW</strong> (ideal body weight, Devine): the expected weight for height and sex. Ignores extra weight, so it gives the lowest dose.</li>
+                      <li><strong>ABW</strong> (adjusted body weight): IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40. A middle ground in obesity.</li>
+                      <li><strong>Auto</strong>: BMI &lt; 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI ≥ 40 → ABW (0.3).</li>
+                    </ul>
+                  </div>
                   <div id="cs-hep-strategy-chips" class="cs-chip-row" data-role="ven"></div>
                   <input id="cs-hep-strategy" type="hidden" value="auto" />
                 </div>

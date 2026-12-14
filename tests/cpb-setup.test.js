@@ -489,6 +489,9 @@ assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includ
 assert(/@media \(max-width: 1023px\) \{ #cs-summary \{ position: sticky; top: calc\(var\(--header-height\) \+ 8px\);[^}]*overflow-y: auto;/.test(html), 'Mobile summary is sticky and scrolls inside itself');
 assert(html.indexOf('Saved institution defaults (prime') > html.indexOf('id="cs-steps"') && html.indexOf('Saved institution defaults (prime') < html.indexOf('id="cs-institution-defaults"'), 'Defaults note sits just above Institution defaults');
 assert(initSource.includes("top = Math.max(top, stickyTop + summaryRect.height + 8);"), 'Opening a step keeps it below the sticky mobile summary');
+// "?" beside Dosing weight explains TBW, IBW, ABW and Auto with the same rules as the Heparin Management page.
+assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-controls="cs-hep-weight-help"') && html.includes('IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40'), 'Dosing weight help is present');
+assert(initSource.includes("toggleHidden('cs-hep-weight-help', !open);"), 'Dosing weight help toggles');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
