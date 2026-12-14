@@ -38,9 +38,13 @@ for (const file of pages) {
 const css = read('tailwind.css');
 assert.strictEqual(read('dist/tailwind.css'), css, 'dist/tailwind.css must match the generated source copy.');
 assert(css.includes('tailwindcss v3.4.17'), 'Compiled CSS must come from the same Tailwind version the CDN served.');
-for (const selector of ['.bg-primary-900{', '.shadow-card{', '.text-accent-600{', '.dark\\:bg-primary-950:is(.dark *){']) {
+for (const selector of ['.bg-primary-900 {', '.shadow-card {', '.text-accent-600 {', '.dark\\:bg-primary-950:is(.dark *) {']) {
   assert(css.includes(selector), `Compiled CSS must include ${selector} from the shared theme.`);
 }
+// Output stays unminified: the minifier rewrote opacity colors to rounded hsla() values
+// (text-red-200/80 rendered as rgb 254,200,200 instead of the CDN's 254,202,202).
+assert(css.includes('color: rgb(254 202 202 / 0.8);'), 'Opacity colors must keep the exact values the CDN produced.');
+assert(!/hsla\(/.test(css), 'Compiled CSS must not contain minifier-rounded hsla() colors.');
 
 const packageJson = JSON.parse(read('package.json'));
 assert.strictEqual(packageJson.devDependencies.tailwindcss, '3.4.17', 'Tailwind compiler version must stay pinned.');

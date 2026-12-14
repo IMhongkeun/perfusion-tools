@@ -56,8 +56,9 @@ function buildTailwindCss() {
   childProcess.execFileSync(process.execPath, [cliPath,
     '--config', path.join(root, 'tailwind.config.js'),
     '--input', path.join(root, 'tailwind.input.css'),
-    '--output', path.join(root, 'tailwind.css'),
-    '--minify'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+    // No --minify: its color minification rewrites colors such as text-red-200/80 to
+    // rounded hsla() values, so the rendered colors would drift from the Play CDN output.
+    '--output', path.join(root, 'tailwind.css')], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 // The service worker version is a hash of everything it can serve, so any change to
