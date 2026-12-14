@@ -159,7 +159,7 @@ const key = 'perfusiontools_recent_calculators';
   assert(!/(?:^|;)\s*height\s*:/.test(cardDeclarations), 'calculator cards do not use a fixed content height');
 
   const koreanBrowserApi = makeContext(makeStorage(), { browserLanguage: 'ko-KR' }).api;
-  const row = koreanBrowserApi.createCalculatorRow(koreanBrowserApi.CALCULATOR_REGISTRY[0]);
+  const row = koreanBrowserApi.createCalculatorRow(koreanBrowserApi.getCalculatorByRoute('/gdp/'));
   assert(row.innerHTML.includes('DO₂i / GDP Calculator'), 'Korean browser locale still renders the English calculator title');
   assert(row.innerHTML.includes('Indexed oxygen delivery'), 'Korean browser locale still renders the English calculator description');
   assert.strictEqual(koreanBrowserApi.HOME_COPY.recent, 'Recently used', 'Korean browser locale does not change recent heading copy');
@@ -167,7 +167,7 @@ const key = 'perfusiontools_recent_calculators';
 
 {
   const { api } = makeContext(makeStorage());
-  const item = api.createCalculatorListItem(api.CALCULATOR_REGISTRY[0]);
+  const item = api.createCalculatorListItem(api.getCalculatorByRoute('/gdp/'));
   assert.strictEqual(item.tagName, 'LI', 'calculator link is wrapped in a native list item');
   assert.strictEqual(item.children[0].tagName, 'A', 'calculator row remains a native anchor');
   assert.strictEqual(item.children[0].href, '/gdp/', 'calculator anchor retains its canonical href');

@@ -20,6 +20,7 @@ const sourcePages = [
   'quick-reference/index.html',
   'cannula-pressure-drop/index.html',
   'circuit-pressure/index.html',
+  'cpb-setup/index.html',
   'unit-converter/index.html'
 ];
 

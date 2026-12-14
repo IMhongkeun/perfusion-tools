@@ -12,7 +12,7 @@
   const productionAnalyticsHosts = new Set(['perfusiontools.com']);
   const analyticsRoutes = new Set([
     '/', '/bsa/', '/gdp/', '/heparin/', '/predicted-hct/', '/priming-volume/',
-    '/z-score/', '/cannula-pressure-drop/', '/circuit-pressure/', '/lbm/',
+    '/z-score/', '/cannula-pressure-drop/', '/circuit-pressure/', '/cpb-setup/', '/lbm/',
     '/unit-converter/', '/timecalc/', '/quick-reference/', '/research/',
     '/info/', '/privacy/', '/terms/', '/contact/',
     '/research/2026-10-25/', '/research/2026-11-01/', '/research/2026-11-08/',

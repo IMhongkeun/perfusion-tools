@@ -51,12 +51,31 @@ function extract(name) {
   throw new Error(`Unbalanced braces for ${name}`);
 }
 
-// --- Page: a noindex prototype that is not linked from navigation or the sitemap yet ---
-assert(html.includes('<meta name="robots" content="noindex, nofollow" />'), 'Prototype must be noindex');
+// --- Page: public, indexable, and listed in every page's navigation ---
+assert(!/name="robots"/.test(html) && !/robots:/.test(html), 'Public page must not carry a robots restriction');
+assert(!/\(prototype\)|setup prototype/i.test(html), 'Prototype labels must be removed');
 assert(html.includes('<link rel="canonical" href="https://perfusiontools.com/cpb-setup/" />'));
-assert(!require('../sitemap-paths').includes('/cpb-setup/'), 'Prototype stays out of the sitemap');
-assert(!/id="(side|mob|nav)-cpb-setup"/.test(html) && !mainJs.includes("'/cpb-setup/', label"), 'Prototype is not in the navigation');
-assert(!html.includes('aria-current'), 'No other page is marked current on the prototype');
+assert(require('../sitemap-paths').includes('/cpb-setup/'), 'Page must be in the sitemap');
+assert(read('sw.js').includes("  '/cpb-setup/',\n"), 'Page must be precached for offline use');
+assert(mainJs.includes("{ path: '/cpb-setup/', category: 'flow'"), 'Page must be in the calculator directory');
+assert(mainJs.includes("{ path: '/cpb-setup/', label: 'CPB Setup' }"), 'Page must be in the standalone top nav');
+assert(mainJs.includes("'cpb-setup': ['nav-cpb-setup', 'side-cpb-setup', 'mob-cpb-setup']"));
+const standaloneBlock = mainJs.slice(mainJs.indexOf('const standaloneRoutes = new Set(['), mainJs.indexOf(']);', mainJs.indexOf('const standaloneRoutes = new Set([')));
+assert(standaloneBlock.includes("'/cpb-setup/'") && standaloneBlock.includes("'/cpb-setup',"), 'Nav links must load the standalone page');
+const navPages = require('child_process').execSync('git ls-files "*.html"', { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).split('\n')
+  .filter(file => file && !file.startsWith('dist/') && read(file).includes('id="side-cannula-pressure-drop"'));
+assert(navPages.length >= 20, 'Expected the shared navigation on every public page');
+for (const file of navPages) {
+  const page = read(file);
+  assert.strictEqual((page.match(/id="side-cpb-setup"/g) || []).length, 1, `${file} sidebar must link the page once`);
+  assert.strictEqual((page.match(/id="mob-cpb-setup"/g) || []).length, 1, `${file} mobile nav must link the page once`);
+}
+assert(/id="side-cpb-setup" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own sidebar link is active');
+assert(/id="mob-cpb-setup" aria-current="page" class="[^"]*text-accent-600/.test(html), 'Own mobile link is active');
+const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+const medicalPage = JSON.parse(ldMatch[1])['@graph'].find(node => node['@type'] === 'MedicalWebPage');
+assert.strictEqual(medicalPage.url, 'https://perfusiontools.com/cpb-setup/');
+assert(/^\d{4}-\d{2}-\d{2}$/.test(medicalPage.dateModified), 'dateModified drives the sitemap lastmod');
 assert(read('scripts/build.js').includes("'cpb-setup'"), 'Build copies the page');
 assert.strictEqual(read('dist/cpb-setup/index.html'), html, 'dist copy is in sync');
 assert(mainJs.includes("else if (path.includes('cpb-setup')) { key = 'cpb-setup'; }"), 'Router does not fall back to Home');

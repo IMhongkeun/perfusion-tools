@@ -17,6 +17,7 @@ const standaloneRoutes = [
   '/z-score/',
   '/cannula-pressure-drop/',
   '/circuit-pressure/',
+  '/cpb-setup/',
   '/lbm/',
   '/unit-converter/',
   '/timecalc/',

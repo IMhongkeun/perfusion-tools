@@ -419,6 +419,13 @@
         description: "Read CPB and ECMO circuit pressures with flow at identified measurement sites: arterial line pressure, venous return, ECMO drainage, and oxygenator ΔP, with guideline sources.",
         headingDescription: "Read pressures and flow together, at clearly identified measurement sites.",
         canonicalPath: "/circuit-pressure/"
+      },
+      "/cpb-setup": {
+        title: "CPB Setup | One-Page Bypass Planning: BSA, Hct, Flow, Cannula ΔP, Heparin | Perfusion Tools",
+        h1: "CPB Setup",
+        description: "Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.",
+        headingDescription: "Patient, Hct, flow, cannulation, heparin and protamine in one place.",
+        canonicalPath: "/cpb-setup/"
       }
     };
 
@@ -534,6 +541,7 @@
     <aside id="desktop-sidebar" class="hidden md:block border-r border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900/50 sticky top-[var(--header-height)] self-start max-h-[calc(100dvh-var(--header-height))] p-4 overflow-y-auto">
       <div class="space-y-1">
         <div class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 px-3">Calculators</div>
+        <a href="/cpb-setup/" data-route id="side-cpb-setup" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-primary-800 hover:text-primary-900 dark:hover:text-accent-400 transition-all">CPB Setup</a>
         <a href="/bsa/" data-route id="side-bsa" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-primary-800 hover:text-primary-900 dark:hover:text-accent-400 transition-all">
           BSA Calculator
         </a>
@@ -636,6 +644,7 @@
             <section>
               <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400" id="calculator-category-flow">Flow &amp; Oxygenation</h3>
               <ul class="calculator-category-grid grid gap-2" aria-labelledby="calculator-category-flow">
+                <li><a href="/cpb-setup/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">CPB</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">CPB Setup</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Plan a bypass case on one page, from patient size and dilution to pump flow and anticoagulation.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
                 <li><a href="/gdp/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">O₂</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">DO₂i / GDP Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Indexed oxygen delivery and target pump flow.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
                 <li><a href="/bsa/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">BSA</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">BSA Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Body surface area for indexed perfusion planning.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
                 <li><a href="/lbm/" data-route="" class="calculator-directory-row"><span class="calculator-directory-icon rounded-lg bg-slate-100 dark:bg-primary-800 text-accent-600 dark:text-accent-400 inline-flex items-center justify-center text-xs font-bold" aria-hidden="true">LBM</span><span class="calculator-directory-copy"><span class="block text-sm font-semibold text-primary-900 dark:text-white">Lean Body Mass Calculator</span><span class="calculator-directory-description block text-xs leading-5 text-slate-600 dark:text-slate-300">Lean body mass and dosing weight references.</span></span><span class="calculator-directory-chevron text-accent-500" aria-hidden="true">›</span></a></li>
@@ -755,6 +764,10 @@
     <a href="/" data-route id="mob-home" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-slate-400 dark:text-slate-500 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
       <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9.75l9-6 9 6V19.5A1.5 1.5 0 0119.5 21h-15A1.5 1.5 0 013 19.5V9.75z" /></svg>
       <span class="text-[10px] font-medium">Home</span>
+    </a>
+    <a href="/cpb-setup/" data-route id="mob-cpb-setup" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-slate-400 dark:text-slate-500 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
+      <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5h6M9 3h6a1 1 0 011 1v1h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2V4a1 1 0 011-1zM9 12l2 2 4-4" /></svg>
+      <span class="text-[10px] font-medium leading-tight text-center whitespace-nowrap">CPB Setup</span>
     </a>
     <a href="/bsa/" data-route id="mob-bsa" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-slate-400 dark:text-slate-500 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
       <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 9.75A2.25 2.25 0 016.75 7.5h10.5A2.25 2.25 0 0119.5 9.75v4.5A2.25 2.25 0 0117.25 16.5H6.75A2.25 2.25 0 014.5 14.25v-4.5z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 12h7.5M9 9.75v4.5m6-4.5v4.5" /></svg>

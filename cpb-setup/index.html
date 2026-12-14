@@ -5,15 +5,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-  <title>CPB Setup (prototype) | Perfusion Tools</title>
-  <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
+  <title>CPB Setup | One-Page Bypass Planning: BSA, Hct, Flow, Cannula ΔP, Heparin | Perfusion Tools</title>
+  <meta name="description" content="Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="CPB Setup (prototype)" />
-  <meta property="og:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
+  <meta property="og:title" content="CPB Setup | One-Page Bypass Planning" />
+  <meta property="og:description" content="Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults." />
   <meta property="og:url" content="https://perfusiontools.com/cpb-setup/" />
-  <meta name="twitter:title" content="CPB Setup (prototype)" />
-  <meta name="twitter:description" content="One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults." />
+  <meta name="twitter:title" content="CPB Setup | One-Page Bypass Planning" />
+  <meta name="twitter:description" content="Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults." />
   <meta name="theme-color" content="#f8fafc" id="theme-color-meta" />
   <link rel="canonical" href="https://perfusiontools.com/cpb-setup/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -478,9 +477,9 @@
   <script>
     const routeMeta = {
       '/cpb-setup': {
-        title: 'CPB Setup (prototype) | Perfusion Tools',
+        title: 'CPB Setup | One-Page Bypass Planning: BSA, Hct, Flow, Cannula ΔP, Heparin | Perfusion Tools',
         h1: 'CPB Setup',
-        description: 'One-page CPB setup prototype: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, using saved institution defaults.',
+        description: 'Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.',
         headingDescription: 'Patient, Hct, flow, cannulation, heparin and protamine in one place.',
         canonicalPath: '/cpb-setup/'
       }
@@ -510,6 +509,7 @@
     window.applyRouteMeta = applyRouteMeta;
     window.addEventListener('load', () => applyRouteMeta());
   </script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com/","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/cpb-setup/#webpage","url":"https://perfusiontools.com/cpb-setup/","name":"CPB Setup | One-Page Bypass Planning","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass setup"},"description":"Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.","keywords":["CPB setup","cardiopulmonary bypass planning","pump flow DO2i","predicted hematocrit","cannula pressure drop","heparin dose","protamine dose"],"dateModified":"2026-12-14"}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
   <link rel="stylesheet" href="/tailwind.css" />
@@ -556,6 +556,7 @@
     <aside id="desktop-sidebar" class="hidden md:block border-r border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900/50 sticky top-[var(--header-height)] h-[calc(100vh-var(--header-height))] p-4 overflow-y-auto">
       <div class="space-y-1">
         <div class="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 px-3">Calculators</div>
+        <a href="/cpb-setup/" data-route id="side-cpb-setup" aria-current="page" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium bg-slate-100 text-accent-600 dark:bg-primary-800 dark:text-accent-400">CPB Setup</a>
         <a href="/bsa/" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-primary-800">BSA Calculator</a>
         <a href="/lbm/" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-primary-800">Lean Body Mass</a>
         <a href="/gdp/" class="sidebar-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-primary-800">GDP Calculator</a>
@@ -962,6 +963,10 @@
     <a href="/" id="mob-home" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-slate-400 dark:text-slate-500 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
       <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9.75l9-6 9 6V19.5A1.5 1.5 0 0119.5 21h-15A1.5 1.5 0 013 19.5V9.75z" /></svg>
       <span class="text-[10px] font-medium">Home</span>
+    </a>
+    <a href="/cpb-setup/" data-route id="mob-cpb-setup" aria-current="page" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-accent-600 dark:text-accent-400 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
+      <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5h6M9 3h6a1 1 0 011 1v1h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2V4a1 1 0 011-1zM9 12l2 2 4-4" /></svg>
+      <span class="text-[10px] font-medium leading-tight text-center whitespace-nowrap">CPB Setup</span>
     </a>
     <a href="/bsa/" data-route id="mob-bsa" class="flex flex-col items-center justify-center min-w-[72px] h-full flex-shrink-0 text-slate-400 dark:text-slate-500 hover:text-accent-600 dark:hover:text-accent-400 transition-colors">
       <svg class="w-6 h-6 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 9.75A2.25 2.25 0 016.75 7.5h10.5A2.25 2.25 0 0119.5 9.75v4.5A2.25 2.25 0 0117.25 16.5H6.75A2.25 2.25 0 014.5 14.25v-4.5z M8.25 12h7.5M9 9.75v4.5m6-4.5v4.5" /></svg>
