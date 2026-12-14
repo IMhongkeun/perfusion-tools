@@ -20,30 +20,6 @@
   <meta name="twitter:title" content="Predicted Hematocrit Calculator | CPB Hemodilution Estimate" />
   <meta name="twitter:description" content="Estimate predicted hematocrit after CPB priming, hemodilution, transfusion, or volume changes. Includes formula notes, assumptions, and clinical limitations." />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#9fb3c8', 400: '#829ab1',
-              500: '#627d98', 600: '#486581', 700: '#334e68', 800: '#243b53', 900: '#0f172a', 950: '#020617'
-            },
-            accent: { 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2' }
-          },
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          boxShadow: {
-            card: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-            glow: '0 0 15px rgba(34, 211, 238, 0.3)'
-          }
-        }
-      }
-    };
-  </script>
   <style>
     /* Custom Base Styles */
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
@@ -478,6 +454,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How is predicted hematocrit calculated?","acceptedAnswer":{"@type":"Answer","text":"Predicted hematocrit is estimated using red cell volume and total circulating volume assumptions. The calculation approximates how priming volume, transfusion, or crystalloid volume changes may affect hematocrit."}},{"@type":"Question","name":"How do you calculate post-dilutional hematocrit after CPB priming?","acceptedAnswer":{"@type":"Answer","text":"Estimate patient red cell volume from estimated blood volume and pre-CPB hematocrit, then divide total red cell volume by the final estimated circulating volume after adding the circuit prime and other fluids. Predicted Hct (%) = total red cell volume ÷ final estimated volume × 100. When RBC prime or transfusion is entered, product volume is added to total volume and its estimated red cell volume is added to total red cell volume."}},{"@type":"Question","name":"What is a hemodilution calculator?","acceptedAnswer":{"@type":"Answer","text":"A hemodilution calculator estimates how hematocrit changes when blood is diluted by priming solution, crystalloid, or other volume additions. In CPB, this is commonly used to anticipate hematocrit after circuit priming."}},{"@type":"Question","name":"Can this predict the exact intraoperative hematocrit?","acceptedAnswer":{"@type":"Answer","text":"No. This calculator provides an estimate based on entered volumes and assumptions. Actual hematocrit can differ because of bleeding, hemolysis, ultrafiltration, transfusion timing, sampling differences, fluid shifts, and measurement variability."}},{"@type":"Question","name":"Does this replace clinical judgment or blood gas measurement?","acceptedAnswer":{"@type":"Answer","text":"No. Results should be used as a planning aid only and should be confirmed with measured hematocrit or blood gas values during clinical care."}},{"@type":"Question","name":"How does priming volume affect hematocrit?","acceptedAnswer":{"@type":"Answer","text":"A larger crystalloid priming volume increases total circulating volume without adding red cell volume, which lowers the predicted hematocrit through hemodilution."}}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
+  <link rel="stylesheet" href="/tailwind.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-primary-950 dark:text-slate-100 pb-[var(--bottom-nav-height)] md:pb-0 flex flex-col" data-clarity-mask="true">
   <header class="fixed top-0 w-full z-40 bg-white/95 dark:bg-primary-900/95 backdrop-blur border-b border-slate-200 dark:border-primary-800 text-primary-900 dark:text-white shadow-md">

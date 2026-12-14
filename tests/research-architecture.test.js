@@ -201,6 +201,8 @@ try {
     if (['.git', 'dist', 'node_modules'].includes(item.name)) continue;
     fs.cpSync(path.join(root, item.name), path.join(temporary, item.name), { recursive: true });
   }
+  // The build compiles Tailwind with the installed devDependency; link instead of copying it.
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(temporary, 'node_modules'), 'junction');
   const future = structuredClone(issues[0]);
   future.date = fixtureDate;
   future.period = `Synthetic weekly issue ending ${fixtureDate} (test fixture)`;

@@ -2,6 +2,7 @@
 
 // Same static copy pipeline as before, using Node's standard library so the
 // established npm build also works on Windows without a POSIX shell.
+const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,6 +13,8 @@ const root = path.resolve(__dirname, '..');
 const researchPages = generateResearch(root);
 // Home calculator directory is written into index.html before it is copied to dist.
 renderHomeDirectory(root);
+// Compile Tailwind after the generated HTML above exists, so every class it uses is scanned.
+buildTailwindCss();
 const output = path.join(root, 'dist');
 if (path.dirname(output) !== root || path.basename(output) !== 'dist') {
   throw new Error('Build output must remain the repository dist directory.');
@@ -22,7 +25,7 @@ const pages = ['bsa', 'gdp', 'heparin', 'predicted-hct', 'lbm', 'timecalc',
   'info', 'privacy', 'terms', 'contact', 'admin/feedback'];
 const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
-for (const file of ['index.html', '404.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', '_redirects',
+for (const file of ['index.html', '404.html', 'main.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', 'tailwind.css', '_redirects',
   'favicon.svg', 'manifest.webmanifest', 'ads.txt', 'data/cannula-pressure-drop.json', ...appIcons,
   ...pages.map(page => `${page}/index.html`)]) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));
@@ -38,6 +41,24 @@ fs.writeFileSync(path.join(root, 'sitemap.xml'), sitemap);
 fs.writeFileSync(path.join(output, 'sitemap.xml'), sitemap);
 writeServiceWorker();
 console.log('Static build complete.');
+
+// Pages load /tailwind.css instead of compiling Tailwind in the browser with the Play CDN.
+// The pinned tailwindcss devDependency (same v3.4.17 the CDN served) compiles
+// tailwind.config.js once per build. The build stops if the compiler is missing, so a
+// deploy can never ship pages without their styles.
+function buildTailwindCss() {
+  let cliPath;
+  try {
+    cliPath = require.resolve('tailwindcss/lib/cli.js', { paths: [root] });
+  } catch (_) {
+    throw new Error('tailwindcss is not installed. Run `npm ci` before `npm run build`.');
+  }
+  childProcess.execFileSync(process.execPath, [cliPath,
+    '--config', path.join(root, 'tailwind.config.js'),
+    '--input', path.join(root, 'tailwind.input.css'),
+    '--output', path.join(root, 'tailwind.css'),
+    '--minify'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+}
 
 // The service worker version is a hash of everything it can serve, so any change to
 // a page, script, or data file produces a new version automatically (no manual bumps),

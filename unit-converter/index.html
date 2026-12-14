@@ -20,30 +20,6 @@
   <meta name="twitter:title" content="Perfusion Unit Converter for Flow, Pressure and Cannula Size | Perfusion Tools" />
   <meta name="twitter:description" content="Clinical unit converter for perfusion flow, pressure, and cannula size. Convert French size, gauge, and CPB tubing inch sizes to diameter and Fr-equivalent values." />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#9fb3c8', 400: '#829ab1',
-              500: '#627d98', 600: '#486581', 700: '#334e68', 800: '#243b53', 900: '#0f172a', 950: '#020617'
-            },
-            accent: { 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2' }
-          },
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          boxShadow: {
-            card: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-            glow: '0 0 15px rgba(34, 211, 238, 0.3)'
-          }
-        }
-      }
-    };
-  </script>
   <style>
     /* Custom Base Styles */
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
@@ -354,6 +330,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"WebApplication","@id":"https://perfusiontools.com/unit-converter#app","name":"Perfusion Unit Converter","url":"https://perfusiontools.com/unit-converter/","description":"Clinical unit converter for perfusion flow, pressure, and cannula size. Converts L/min, mL/kg/min, mmHg, kPa, French size, Gauge, and mm.","applicationCategory":"MedicalApplication","operatingSystem":"Any","publisher":{"@id":"https://perfusiontools.com/#organization"}},{"@type":"BreadcrumbList","@id":"https://perfusiontools.com/unit-converter#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://perfusiontools.com/"},{"@type":"ListItem","position":2,"name":"Unit Converter","item":"https://perfusiontools.com/unit-converter/"}]}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
+  <link rel="stylesheet" href="/tailwind.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-primary-950 dark:text-slate-100 pb-[var(--bottom-nav-height)] md:pb-0 flex flex-col" data-clarity-mask="true">
   <header class="fixed top-0 w-full z-40 bg-white/95 dark:bg-primary-900/95 backdrop-blur border-b border-slate-200 dark:border-primary-800 text-primary-900 dark:text-white shadow-md">

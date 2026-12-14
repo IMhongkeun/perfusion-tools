@@ -2,7 +2,9 @@
 
 ## Project architecture
 
-- This project is intentionally built with static HTML, vanilla JavaScript, and Tailwind CSS via CDN.
+- This project is intentionally built with static HTML, vanilla JavaScript, and Tailwind CSS.
+- Tailwind is compiled at build time: `npm run build` turns `tailwind.config.js` into `/tailwind.css` with the pinned `tailwindcss` devDependency. Do not reintroduce the Tailwind Play CDN or inline `tailwind.config` scripts; change the theme in `tailwind.config.js`.
+- Classes must appear as complete strings in the HTML or JavaScript files listed in `tailwind.config.js` `content`; class names assembled from fragments at runtime are not compiled.
 - Do NOT introduce React, Vue, Next.js, Vite, TypeScript, or another framework/build system unless the user explicitly requests and approves it.
 - Preserve the existing repository architecture, route structure, shared JavaScript files, calculator directories, and styling patterns.
 - Prefer the smallest safe change that solves the requested problem.
