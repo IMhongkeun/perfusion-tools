@@ -337,9 +337,10 @@ html:not(.dark) body { background-color: var(--pt-page); }
 .pt-sidebar-inline-results {
   margin: 0 0 .5rem;
   padding: .1rem 0 .35rem;
-  border: 0;
+  border: 1px solid var(--pt-soft);
+  border-top: 0;
   border-radius: 0 0 .6rem .6rem;
-  background: var(--pt-soft);
+  background: var(--pt-surface);
 }
 .pt-sidebar-option[aria-expanded="true"] {
   background: var(--pt-soft);
@@ -350,8 +351,10 @@ html:not(.dark) body { background-color: var(--pt-page); }
 .pt-sidebar-inline-results .pt-sidebar-tool-link { padding-left: 2.55rem; }
 .pt-sidebar-inline-results .pt-sidebar-empty { padding-left: 2.55rem; }
 .pt-sidebar-inline-results .pt-sidebar-tool-entry { border-radius: 0; }
-.pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: rgb(255 255 255 / 55%); }
-.dark .pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: rgb(255 255 255 / 6%); }
+.pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: #e0f0fb; }
+.pt-sidebar-inline-results .pt-sidebar-tool-entry:hover .pt-sidebar-tool-link { color: var(--pt-primary); }
+.dark .pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: var(--pt-soft); }
+.dark .pt-sidebar-inline-results .pt-sidebar-tool-entry:hover .pt-sidebar-tool-link { color: var(--pt-accent); }
 .pt-sidebar-option:hover { background: #f0f6fc; color: #216e9d; }
 .dark .pt-sidebar-option:hover { background: var(--pt-soft); color: var(--pt-accent); }
 .pt-sidebar-tool-link { min-height: 40px; padding-left: .45rem; }
