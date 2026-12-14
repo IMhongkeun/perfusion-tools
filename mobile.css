@@ -228,10 +228,16 @@ html:not(.dark) body { background-color: var(--pt-page); }
 #desktop-sidebar { background-color: var(--pt-surface); border-color: var(--pt-border); }
 .pt-sidebar-workspace { display: grid; gap: .15rem; }
 .pt-sidebar-label {
-  margin: 1rem 0 .3rem; padding: 0 .6rem; color: var(--pt-muted);
-  font-size: .66rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase;
+  display: flex; align-items: center; gap: .45rem;
+  margin: 1rem 0 .35rem; padding: 0 .6rem; color: var(--pt-primary);
+  font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
 }
+/* A short accent bar marks each section title so it is not read as another menu item. */
+.pt-sidebar-label::before { content: ""; width: .2rem; height: .8rem; border-radius: 9999px; background: currentColor; opacity: .75; }
 .pt-sidebar-label:first-child { margin-top: 0; }
+/* Later sections start below a divider. */
+.pt-sidebar-label:not(:first-child) { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--pt-border); }
+.pt-sidebar-label:not(:first-child)::before { margin-top: 0; }
 .pt-sidebar-option {
   display: flex; align-items: center; gap: .6rem; min-height: 40px; width: 100%;
   padding: .5rem .7rem; border: 1px solid transparent; border-radius: .6rem;
@@ -326,16 +332,26 @@ html:not(.dark) body { background-color: var(--pt-page); }
 
 /* Category detail appears immediately below the expanded category, rather
    than in a second results area at the end of the sidebar. */
+/* The expanded category and its list read as one card: no left rule or indent,
+   and the tool names line up with the category name above them. */
 .pt-sidebar-inline-results {
-  margin: .15rem 0 .5rem .45rem;
-  padding: .25rem 0 .3rem .55rem;
-  border-left: 2px solid var(--pt-border);
+  margin: 0 0 .5rem;
+  padding: .1rem 0 .35rem;
+  border: 0;
+  border-radius: 0 0 .6rem .6rem;
+  background: var(--pt-soft);
 }
 .pt-sidebar-option[aria-expanded="true"] {
   background: var(--pt-soft);
   color: var(--pt-primary-hover);
   font-weight: 700;
+  border-radius: .6rem .6rem 0 0;
 }
+.pt-sidebar-inline-results .pt-sidebar-tool-link { padding-left: 2.55rem; }
+.pt-sidebar-inline-results .pt-sidebar-empty { padding-left: 2.55rem; }
+.pt-sidebar-inline-results .pt-sidebar-tool-entry { border-radius: 0; }
+.pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: rgb(255 255 255 / 55%); }
+.dark .pt-sidebar-inline-results .pt-sidebar-tool-entry:hover { background: rgb(255 255 255 / 6%); }
 .pt-sidebar-option:hover { background: #f0f6fc; color: #216e9d; }
 .dark .pt-sidebar-option:hover { background: var(--pt-soft); color: var(--pt-accent); }
 .pt-sidebar-tool-link { min-height: 40px; padding-left: .45rem; }
