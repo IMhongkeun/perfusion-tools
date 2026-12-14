@@ -2563,6 +2563,13 @@ const compactLimited = targetRuntime.createPressureDropTargetFlowTable([{
 }], [], () => {});
 assert(/LivaNova\s*·\s*24 Fr/.test(compactLimited.textContent),
   'Compact rows retain manufacturer and size without overwriting the manufacturer label');
+const limitedCategory = targetRuntime.classifyPressureDropComparisonEntry
+  ? targetRuntime.classifyPressureDropComparisonEntry(maxFlowEntry).category : null;
+assert(mainJs.includes("label: 'Arterial'") && mainJs.includes("border-l-4 border-l-red-500") && mainJs.includes("border-l-4 border-l-blue-600"),
+  'Arterial rows are red and venous rows blue');
+if (limitedCategory === 'arterial' || limitedCategory === 'venous') {
+  assert(compactLimited.textContent.includes(limitedCategory === 'arterial' ? 'Arterial' : 'Venous'), 'Rows name their category');
+}
 assert(compactLimited.textContent.includes('⚠ Flow caution') && compactLimited.textContent.includes('A292-80C'),
   'Compact status stays concise while SKU-specific flow evidence remains in details');
 const compactLimitedDetails = pressureDescendants(compactLimited, node => node.tagName === 'details');

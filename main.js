@@ -9142,8 +9142,15 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
   body.className = 'block w-full space-y-2';
 
   rows.forEach(({ entry, key, identity, result }) => {
+    // Arterial rows are red and venous (drainage) rows blue, as on the circuit diagrams.
+    const rowCategory = classifyPressureDropComparisonEntry(entry).category;
+    const categoryStyle = rowCategory === 'arterial'
+      ? { row: 'border-l-4 border-l-red-500 bg-red-50/60 dark:bg-red-500/10', meta: 'font-semibold text-red-700 dark:text-red-300', name: 'text-red-800 dark:text-red-200', label: 'Arterial' }
+      : rowCategory === 'venous'
+        ? { row: 'border-l-4 border-l-blue-600 bg-blue-50/60 dark:bg-blue-500/10', meta: 'font-semibold text-blue-700 dark:text-blue-300', name: 'text-blue-800 dark:text-blue-200', label: 'Venous' }
+        : null;
     const row = document.createElement('tr');
-    row.className = 'block w-full rounded-lg border border-slate-200 dark:border-primary-800';
+    row.className = `block w-full rounded-lg border border-slate-200 dark:border-primary-800${categoryStyle ? ` ${categoryStyle.row}` : ''}`;
     const cell = document.createElement('td');
     cell.className = 'block w-full min-w-0 p-3';
     const summaryGrid = document.createElement('div');
@@ -9178,8 +9185,14 @@ function createPressureDropTargetFlowTable(rows, selectedKeys, onSelect) {
     const displaySize = getPressureDropComparisonSizeLabel(entry);
     appendPressureDropSizeLabel(sizeText, displaySize);
     meta.append(document.createTextNode(`${entry.manufacturer} · `), sizeText);
+    if (categoryStyle) {
+      const categoryLabel = document.createElement('span');
+      categoryLabel.className = categoryStyle.meta;
+      categoryLabel.textContent = categoryStyle.label;
+      meta.append(document.createTextNode(' · '), categoryLabel);
+    }
     const name = document.createElement('p');
-    name.className = 'mt-0.5 break-words text-sm font-semibold text-primary-900 dark:text-white';
+    name.className = `mt-0.5 break-words text-sm font-semibold ${categoryStyle ? categoryStyle.name : 'text-primary-900 dark:text-white'}`;
     name.textContent = getPressureDropTargetFlowDisplayName(entry);
     name.title = entry.model;
     identityCell.append(meta, name);
