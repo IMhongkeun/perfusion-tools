@@ -105,7 +105,7 @@ const medicalPage = nodes.find((node) => node['@type'] === 'MedicalWebPage');
 const webApp = nodes.find((node) => node['@type'] === 'WebApplication');
 const breadcrumb = nodes.find((node) => node['@type'] === 'BreadcrumbList');
 assert(medicalPage && webApp && faqLd && breadcrumb, 'Required GDP structured-data nodes should remain present.');
-assert.strictEqual(medicalPage.dateModified, '2026-07-26', 'MedicalWebPage dateModified should match the content update.');
+assert.strictEqual(medicalPage.dateModified, '2026-12-11', 'MedicalWebPage dateModified should match the content update.');
 assert.strictEqual(medicalPage.url, 'https://perfusiontools.com/gdp/', 'MedicalWebPage URL should remain canonical.');
 assert.strictEqual(webApp.name, 'Goal-Directed Perfusion DO2i Calculator', 'WebApplication name should remain unchanged.');
 assert.strictEqual(webApp.url, 'https://perfusiontools.com/gdp/', 'WebApplication URL should remain unchanged.');

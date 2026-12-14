@@ -65,7 +65,7 @@ function run() {
 
   const medicalWebPage = getJsonLdBlocks(html).flatMap((block) => block['@graph'] || []).find((entry) => entry['@type'] === 'MedicalWebPage');
   assert(medicalWebPage, 'MedicalWebPage JSON-LD should exist');
-  assert.strictEqual(medicalWebPage.dateModified, '2026-07-25', 'MedicalWebPage dateModified should reflect the content update');
+  assert.strictEqual(medicalWebPage.dateModified, '2026-12-13', 'MedicalWebPage dateModified should reflect the content update');
 
   const clinicalInterpretation = primingHtml.match(/6\. Clinical interpretation<\/h3>([\s\S]*?)7\. Practical limitations/);
   assert(clinicalInterpretation, 'Priming Volume Clinical interpretation section should exist');
