@@ -500,6 +500,7 @@ assert(initSource.includes("make('strong', 'cs-cann-flow-strong'"), 'Live flow i
 assert(initSource.includes("${found.option.label} (${dp})`"), 'ΔP shown in brackets after the cannula');
 // Left axillary artery is not offered as an arterial site.
 assert(!mainJs.includes("id: 'laxa'"), 'Left axillary artery removed from arterial sites');
+assert(html.includes('Want to compare several cannulas side by side? Compare up to four pressure–flow curves on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page.'), 'Step 4 links to the cannula comparison page');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
