@@ -242,7 +242,17 @@ for (const file of ['index.html', ...topLevelPages]) {
   const html = fs.readFileSync(path.join(repoRoot, file), 'utf8');
   assert(!/https:\/\/perfusiontools\.com\/[a-z-]+#/.test(html), `${file} JSON-LD ids should use the trailing-slash URL.`);
   assert(!html.includes('"url":"https://perfusiontools.com"'), `${file} site urls should end with a slash.`);
+  // A visible "Last reviewed" date must match the page's structured-data dateModified.
+  const reviewed = html.match(/<p id="page-last-reviewed"[^>]*>Last reviewed: <time datetime="(\d{4}-\d{2}-\d{2})">\1<\/time><\/p>/);
+  if (reviewed) {
+    const modified = [...html.matchAll(/"dateModified":"(\d{4}-\d{2}-\d{2})"/g)].map(match => match[1]);
+    assert(modified.length > 0 && modified.every(date => date === reviewed[1]),
+      `${file} JSON-LD dateModified should equal the visible Last reviewed date ${reviewed[1]}.`);
+  }
 }
+const heparinHtml = fs.readFileSync(path.join(repoRoot, 'heparin', 'index.html'), 'utf8');
+assert(heparinHtml.includes('Last reviewed: <time datetime="2026-12-13">2026-12-13</time>'),
+  'Heparin shows the date it was last reviewed (2026-12-13).');
 
 
 
