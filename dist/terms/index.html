@@ -19,30 +19,6 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#9fb3c8', 400: '#829ab1',
-              500: '#627d98', 600: '#486581', 700: '#334e68', 800: '#243b53', 900: '#0f172a', 950: '#020617'
-            },
-            accent: { 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2' }
-          },
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          boxShadow: {
-            card: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-            glow: '0 0 15px rgba(34, 211, 238, 0.3)'
-          }
-        }
-      }
-    };
-  </script>
   <style>
     /* Custom Base Styles */
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
@@ -365,6 +341,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"WebPage","@id":"https://perfusiontools.com/terms/#webpage","url":"https://perfusiontools.com/terms/","name":"Terms of Use | Perfusion Tools","isPartOf":{"@id":"https://perfusiontools.com/#website"},"publisher":{"@id":"https://perfusiontools.com/#organization"},"description":"Terms of use for PerfusionTools: educational use by healthcare professionals, not a medical device, and no substitute for clinical judgment or institutional protocols."}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
+  <link rel="stylesheet" href="/tailwind.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-primary-950 dark:text-slate-100 pb-[var(--bottom-nav-height)] md:pb-0 flex flex-col" data-clarity-mask="true">
   <header class="fixed top-0 w-full z-40 bg-white/95 dark:bg-primary-900/95 backdrop-blur border-b border-slate-200 dark:border-primary-800 text-primary-900 dark:text-white shadow-md">

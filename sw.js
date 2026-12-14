@@ -26,8 +26,9 @@
 // Replaced with a content hash in dist/sw.js by `npm run build`.
 const buildVersion = '__PERFUSIONTOOLS_BUILD_VERSION__';
 const versionCacheName = `perfusiontools-${buildVersion}`;
-// Third-party style/font assets do not change with our deploys.
-const externalCacheName = 'perfusiontools-external-v1';
+// Third-party font assets do not change with our deploys.
+// v2: drops the v1 copy of the retired Tailwind Play CDN script.
+const externalCacheName = 'perfusiontools-external-v2';
 const metaPath = '/__pwa-meta.json';
 
 const precacheUrls = [
@@ -54,6 +55,7 @@ const precacheUrls = [
   '/analytics.js',
   '/pwa.js',
   '/mobile.css',
+  '/tailwind.css',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/data/cannula-pressure-drop.json',
@@ -61,9 +63,10 @@ const precacheUrls = [
   '/icons/apple-touch-icon.png'
 ];
 
-// Tailwind is loaded from its CDN on every page; without it offline pages lose styling.
-const externalPrecacheUrls = ['https://cdn.tailwindcss.com'];
-const cacheableExternalHosts = new Set(['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
+// Tailwind is now built into /tailwind.css and precached with the release above.
+// Nothing external needs precaching; fonts are still cached at runtime.
+const externalPrecacheUrls = [];
+const cacheableExternalHosts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 const bypassPathPrefixes = ['/api/', '/admin/'];
 const offlineCopyHeader = 'X-PerfusionTools-Offline-Copy';
 const offlineCopyMarker = '<meta name="perfusiontools-offline-copy" content="1" />';

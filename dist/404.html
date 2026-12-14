@@ -17,24 +17,7 @@
       // Storage can be unavailable (private mode, blocked cookies); the light theme is fine.
     }
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#9fb3c8', 400: '#829ab1',
-              500: '#627d98', 600: '#486581', 700: '#334e68', 800: '#243b53', 900: '#0f172a', 950: '#020617'
-            },
-            accent: { 400: '#22d3ee', 500: '#06b6d4', 600: '#0891b2' }
-          },
-          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
-        }
-      }
-    };
-  </script>
+  <link rel="stylesheet" href="/tailwind.css" />
 </head>
 <body class="bg-slate-50 dark:bg-primary-950 text-slate-800 dark:text-slate-200 font-sans antialiased">
   <header class="border-b border-slate-200 dark:border-primary-800 bg-white dark:bg-primary-900">
