@@ -492,6 +492,8 @@ assert(initSource.includes("top = Math.max(top, stickyTop + summaryRect.height +
 // "?" beside Dosing weight explains TBW, IBW, ABW and Auto with the same rules as the Heparin Management page.
 assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-controls="cs-hep-weight-help"') && html.includes('IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40'), 'Dosing weight help is present');
 assert(initSource.includes("toggleHidden('cs-hep-weight-help', !open);"), 'Dosing weight help toggles');
+// Pediatric patient types show their age range.
+assert(html.includes('<option value="child">Child (1–12 years)</option>') && html.includes('<option value="infant">Infant (1–12 months)</option>') && html.includes('<option value="neonate">Neonate (0–28 days)</option>'), 'Patient types show age ranges');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
