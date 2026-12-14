@@ -11006,8 +11006,25 @@ const CPB_SETUP_PATIENT_LABELS = { adult_m: 'Adult M', adult_f: 'Adult F', child
 const CPB_SETUP_CASE_STORAGE_KEY = 'perfusiontools.cpbSetup.case.v1';
 const CPB_SETUP_CASE_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
 const CPB_SETUP_CASE_FIELDS = ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef',
-  'cs-prime-rbc-units', 'cs-prime-replace-crystalloid', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+  'cs-prime-rbc-units', 'cs-prime-replace-crystalloid', 'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
   'cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref'];
+
+// Preserve the difference between an empty optional input and an invalid numeric entry.
+function readCpbSetupHctNumber(input) {
+  if (!input) return null;
+  if (input.validity?.badInput) return NaN;
+  const raw = String(input.value ?? '').trim();
+  if (raw === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : NaN;
+}
+
+function computeCpbSetupNetIoChange(added, removed) {
+  const addedMl = added ?? 0;
+  const removedMl = removed ?? 0;
+  if (!Number.isFinite(addedMl) || addedMl < 0 || !Number.isFinite(removedMl) || removedMl < 0) return NaN;
+  return addedMl - removedMl;
+}
 
 function getCpbSetupCaseStorage() {
   try {
@@ -11030,6 +11047,16 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     CPB_SETUP_CASE_FIELDS.forEach(id => {
       if (typeof parsed.fields[id] === 'string') fields[id] = parsed.fields[id].slice(0, 32);
     });
+    // Migrate the old signed net I/O only when neither new field was saved.
+    const legacyNetIo = parsed.fields['cs-net-io'];
+    if (fields['cs-net-io-added'] === undefined && fields['cs-net-io-removed'] === undefined
+      && typeof legacyNetIo === 'string' && legacyNetIo.trim() !== '') {
+      const net = Number(legacyNetIo);
+      if (Number.isFinite(net)) {
+        fields['cs-net-io-added'] = String(Math.max(0, net));
+        fields['cs-net-io-removed'] = String(Math.max(0, -net));
+      }
+    }
     const live = {};
     ['flow', 'hb', 'pao2'].forEach(key => {
       if (parsed.live && (parsed.live[key] === null || Number.isFinite(parsed.live[key]))) live[key] = parsed.live[key];
@@ -11076,7 +11103,9 @@ function computeCpbSetupPlan({ patientType, heightCm, weightKg, bsaMethod, preCp
   let transfusedRbcVolumeMl = null;
   let rbcExceedsPrime = false;
   let hctMessage = '';
-  if (weightKg > 0 && preCpbHct > 0 && primeVolumeMl === null) {
+  if ([preCpbHct, primeVolumeMl, primeRbcUnits, ebvCoefValue].some(Number.isNaN)) {
+    hctMessage = 'Check the numeric inputs for predicted Hct.';
+  } else if (weightKg > 0 && preCpbHct > 0 && primeVolumeMl === null) {
     hctMessage = 'Enter the prime volume (mL).';
   } else if (weightKg > 0 && preCpbHct > 0) {
     const result = calculatePreCpbHct({
@@ -11957,6 +11986,10 @@ function initCpbSetupPage() {
   const hasCaseInput = () => ['cs-height', 'cs-weight', 'cs-pre-hct', 'cs-cur-hct', 'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some(id => String(el(id)?.value ?? '').trim() !== '')
     || Boolean(cannula.art) || cannula.ven.length > 0;
   const saveCase = () => {
+    if ([...CPB_SETUP_CASE_FIELDS, 'cs-rbc-vol', 'cs-rbc-hct'].some(id => el(id)?.validity?.badInput)) {
+      setText('cs-case-status', 'Invalid numeric entry: changes are not saved until corrected. The last saved case may be restored.');
+      return;
+    }
     if (!hasCaseInput()) {
       clearCpbSetupCase();
       caseState.startedAt = null;
@@ -12079,13 +12112,14 @@ function initCpbSetupPage() {
     const heightCm = numberValue('cs-height');
     const weightKg = numberValue('cs-weight');
     const bsaMethod = el('cs-bsa-method')?.value || 'Mosteller';
-    const preCpbHct = numberValue('cs-pre-hct');
+    const hctNumberValue = (id) => readCpbSetupHctNumber(el(id));
+    const preCpbHct = hctNumberValue('cs-pre-hct');
     // A blank prime is missing (as on the Predicted Hematocrit page); an entered 0 is allowed.
-    const primeVolumeMl = numberValue('cs-prime');
+    const primeVolumeMl = hctNumberValue('cs-prime');
     const ebvInput = el('cs-ebv-coef');
     if (ebvInput) ebvInput.placeholder = String(defaultEbvCoef(patientType));
-    const ebvCoefValue = numberValue('cs-ebv-coef') ?? defaultEbvCoef(patientType);
-    const primeRbcUnits = numberValue('cs-prime-rbc-units') ?? 0;
+    const ebvCoefValue = hctNumberValue('cs-ebv-coef') ?? defaultEbvCoef(patientType);
+    const primeRbcUnits = hctNumberValue('cs-prime-rbc-units') ?? 0;
     const replaceCrystalloidInPrime = Boolean(el('cs-prime-replace-crystalloid')?.checked);
     const targetDo2i = numberValue('cs-target-do2i');
     const sao2 = numberValue('cs-sao2');
@@ -12143,18 +12177,23 @@ function initCpbSetupPage() {
       setText('cs-summary-hct', 'Enter pre-CPB Hct');
     }
 
-    const currentHct = numberValue('cs-cur-hct');
+    const currentHct = hctNumberValue('cs-cur-hct');
+    const netIoChange = computeCpbSetupNetIoChange(hctNumberValue('cs-net-io-added'), hctNumberValue('cs-net-io-removed'));
+    const plannedRbcUnits = hctNumberValue('cs-add-rbc-units') ?? 0;
+    const plannedFluid = hctNumberValue('cs-add-fluid') ?? 0;
+    const additionalUfRemoved = hctNumberValue('cs-uf-removed') ?? 0;
     const currentHctInput = el('cs-cur-hct');
     if (currentHctInput) currentHctInput.placeholder = plan.hct !== null ? plan.hct.toFixed(1) : '';
     const whatIfHct = currentHct ?? plan.hct;
-    if (primeVolumeMl === null) {
+    if ([primeVolumeMl, primeRbcUnits, ebvCoefValue, currentHct, netIoChange, plannedRbcUnits, plannedFluid, additionalUfRemoved].some(Number.isNaN)) {
+      showResult('cs-whatif-result', null, 'Check numeric entries. Added and Removed must be 0 mL or greater.');
+    } else if (primeVolumeMl === null) {
       showResult('cs-whatif-result', null, 'Enter the prime volume (mL) first.');
     } else if (primeVolumeMl < 0 || primeRbcUnits < 0) {
       // Checked on the raw entries: the RBC-inclusive baseline below would otherwise clamp a negative prime into a valid volume.
       showResult('cs-whatif-result', null, 'Prime volume and RBC units in the prime cannot be negative.');
     } else if (weightKg > 0 && whatIfHct > 0) {
       const matchRbcWithHf = Boolean(el('cs-whatif-match-rbc-hf')?.checked);
-      const additionalUfRemoved = numberValue('cs-uf-removed') ?? 0;
       const whatIfPrimeVolume = replaceCrystalloidInPrime
         ? Math.max(primeVolumeMl, primeRbcUnits * (rbc.volume || 0))
         : primeVolumeMl + primeRbcUnits * (rbc.volume || 0);
@@ -12162,13 +12201,13 @@ function initCpbSetupPage() {
         // The circuit volume at CPB start includes RBC product added to the prime (or fixed prime if crystalloid was replaced);
         // its cells are already reflected in the current Hct, so only the starting circuit volume is used here.
         patientType, weightKg, ebvCoefValue, primeVolume: whatIfPrimeVolume,
-        netIoChange: numberValue('cs-net-io') ?? 0, currentHct: whatIfHct,
-        addedCrystalloid: numberValue('cs-add-fluid') ?? 0, rbcUnits: numberValue('cs-add-rbc-units') ?? 0,
+        netIoChange, currentHct: whatIfHct,
+        addedCrystalloid: plannedFluid, rbcUnits: plannedRbcUnits,
         // When no RBC product is used, an incomplete RBC spec must not block the fluid/UF estimate.
         rbcUnitVol: rbc.volume || CPB_SETUP_SITE_DEFAULTS.rbcUnitVolumeMl, rbcUnitHct: rbc.hct || CPB_SETUP_SITE_DEFAULTS.rbcUnitHctPercent, ultrafiltrationRemoved: additionalUfRemoved,
         matchRbcWithHf
       });
-      const usesRbcProduct = (numberValue('cs-add-rbc-units') ?? 0) > 0 || primeRbcUnits > 0;
+      const usesRbcProduct = plannedRbcUnits > 0 || primeRbcUnits > 0;
       if (usesRbcProduct && !rbcValid) {
         showResult('cs-whatif-result', null, 'Enter the RBC unit volume and Hct first.');
       } else if (Number.isFinite(whatIf.predictedHct)) {
@@ -12272,7 +12311,7 @@ function initCpbSetupPage() {
     button.addEventListener('click', () => openStep(button.getAttribute('data-cs-toggle'), false, button));
   });
   ['cs-pttype', 'cs-height', 'cs-weight', 'cs-bsa-method', 'cs-pre-hct', 'cs-prime', 'cs-ebv-coef', 'cs-prime-rbc-units', 'cs-prime-replace-crystalloid',
-    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
+    'cs-cur-hct', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed', 'cs-whatif-match-rbc-hf', 'cs-target-do2i', 'cs-sao2', 'cs-pao2',
     'cs-hep-dose', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-ratio', 'cs-prot-custom-ref'].forEach(id => {
     const input = el(id);
     if (input) {
@@ -12353,7 +12392,7 @@ function initCpbSetupPage() {
       setValue('cs-prime-replace-crystalloid', false);
       setValue('cs-whatif-match-rbc-hf', true);
       // Blank (placeholder 0) is calculated as 0, so there is no 0 to delete before typing.
-      ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io'].forEach(id => setValue(id, ''));
+      ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed'].forEach(id => setValue(id, ''));
       setValue('cs-pttype', 'adult_m');
       applyProtocolDefaults();
       clearCpbSetupCase();

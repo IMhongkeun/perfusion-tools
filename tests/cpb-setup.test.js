@@ -106,6 +106,27 @@ assert(initSource.indexOf('primeVolumeMl < 0 || primeRbcUnits < 0') > 0
   && initSource.indexOf('primeVolumeMl < 0 || primeRbcUnits < 0') < initSource.indexOf('Math.max(primeVolumeMl'),
   'Negative prime entries are rejected before the during-CPB baseline can clamp them');
 
+// Empty optional entries are distinct from malformed numeric fields.
+const hctInputContext = {};
+vm.createContext(hctInputContext);
+vm.runInContext(['readCpbSetupHctNumber', 'computeCpbSetupNetIoChange'].map(extract).join('\n')
+  + '\nthis.api = { readCpbSetupHctNumber, computeCpbSetupNetIoChange };', hctInputContext);
+const hctInputs = hctInputContext.api;
+assert.strictEqual(hctInputs.readCpbSetupHctNumber({ value: '', validity: { badInput: false } }), null);
+assert(Number.isNaN(hctInputs.readCpbSetupHctNumber({ value: '', validity: { badInput: true } })));
+assert(Number.isNaN(hctInputs.readCpbSetupHctNumber({ value: 'not a number' })));
+assert.strictEqual(hctInputs.computeCpbSetupNetIoChange(null, null), 0);
+assert.strictEqual(hctInputs.computeCpbSetupNetIoChange(500, 200), 300);
+assert.strictEqual(hctInputs.computeCpbSetupNetIoChange(200, 500), -300);
+assert(Number.isNaN(hctInputs.computeCpbSetupNetIoChange(NaN, 0)));
+assert(Number.isNaN(hctInputs.computeCpbSetupNetIoChange(0, -1)));
+assert(initSource.includes("const primeRbcUnits = hctNumberValue('cs-prime-rbc-units') ?? 0;"));
+assert(initSource.includes("const currentHct = hctNumberValue('cs-cur-hct');"));
+assert(initSource.includes("const netIoChange = computeCpbSetupNetIoChange("));
+assert(initSource.includes("].some(Number.isNaN)) {\n      showResult('cs-whatif-result', null,"));
+assert(initSource.includes("Invalid numeric entry: changes are not saved until corrected."));
+assert(!html.includes('id="cs-net-io"'));
+
 // --- Calculations reuse the site's formulas ---
 const context = { Math, Number, console };
 vm.createContext(context);
@@ -212,6 +233,17 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0 + 25 * hour, fakeStorage), null, 
 assert(!store.has(caseApi.CPB_SETUP_CASE_STORAGE_KEY), 'The expired case is removed');
 store.set(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: t0, fields: { 'cs-height': '170', patientName: 'X', 'cs-weight': 72 } }));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).fields)), { 'cs-height': '170' }, 'Only known page fields (as text) are restored');
+for (const [legacy, added, removed] of [['350', '350', '0'], ['-350', '0', '350'], ['0', '0', '0']]) {
+  fakeStorage.setItem(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: t0, fields: { 'cs-net-io': legacy } }));
+  const migrated = caseApi.readCpbSetupCase(t0, fakeStorage).fields;
+  assert.strictEqual(migrated['cs-net-io-added'], added);
+  assert.strictEqual(migrated['cs-net-io-removed'], removed);
+  assert.strictEqual(migrated['cs-net-io'], undefined);
+}
+fakeStorage.setItem(caseApi.CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: t0, fields: { 'cs-net-io': '-350', 'cs-net-io-added': '500', 'cs-net-io-removed': '200' } }));
+const currentFields = caseApi.readCpbSetupCase(t0, fakeStorage).fields;
+assert.strictEqual(currentFields['cs-net-io-added'], '500');
+assert.strictEqual(currentFields['cs-net-io-removed'], '200');
 caseApi.clearCpbSetupCase(fakeStorage);
 assert(!store.has(caseApi.CPB_SETUP_CASE_STORAGE_KEY));
 store.set(caseApi.CPB_SETUP_CASE_STORAGE_KEY, '{broken');
@@ -411,7 +443,7 @@ for (const page of [html, read('heparin/index.html')]) {
 }
 assert(initSource.includes('const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;') && initSource.includes("revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);"), 'An opened step is scrolled to the middle of the screen');
 assert(html.includes('.cs-cann-layout .cs-cann-fig { display: none; }') && html.includes('.cs-cann-layout .cs-cann-fig { display: flex; }'), 'Phones pick cannulation sites with buttons only');
-for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io']) {
+for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed']) {
   assert(new RegExp(`id="${id}"[^>]*placeholder="0"`).test(html) && !new RegExp(`id="${id}"[^>]*value="0"`).test(html), `${id} starts blank (shown as 0)`);
 }
 assert(html.includes('.cs-step-head[aria-expanded="true"] .cs-step-summary { display: none; }'), 'Open steps do not repeat their result in the header');
