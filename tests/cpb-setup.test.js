@@ -498,6 +498,8 @@ assert(html.includes('<option value="child">Child (1–12 years)</option>') && h
 assert(html.includes('<input id="cs-cann-live-flow" type="range" min="0.1" max="8" step="0.05" />') && initSource.includes("'cs-cann-live-flow': 'flow'"), 'Step 4 flow slider edits the shared live flow');
 assert(initSource.includes("make('strong', 'cs-cann-flow-strong'"), 'Live flow in step 4 is bold');
 assert(initSource.includes("${found.option.label} (${dp})`"), 'ΔP shown in brackets after the cannula');
+// Left axillary artery is not offered as an arterial site.
+assert(!mainJs.includes("id: 'laxa'"), 'Left axillary artery removed from arterial sites');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');

@@ -11144,7 +11144,6 @@ const CPB_SETUP_ARTERIAL_SITES = [
   { id: 'arch', label: 'Arch graft side branch (TAR)', short: 'Arch graft', x: 165, y: 99, kinds: ['art-aortic'], access: ['graft'] },
   { id: 'innom', label: 'Innominate artery', short: 'Innominate a.', x: 145, y: 101, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
   { id: 'raxa', label: 'Right axillary artery', short: 'Rt axillary a.', x: 102, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
-  { id: 'laxa', label: 'Left axillary artery', short: 'Lt axillary a.', x: 200, y: 100, kinds: ['art-aortic', 'art-ped-aortic'], access: ['direct', 'graft'] },
   { id: 'rfa', label: 'Right femoral artery', short: 'Rt femoral a.', x: 124, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] },
   { id: 'lfa', label: 'Left femoral artery', short: 'Lt femoral a.', x: 180, y: 392, kinds: ['art-femoral', 'art-ped-femoral'], access: ['direct', 'graft'] }
 ];
