@@ -224,6 +224,26 @@ assert(notFoundHtml.includes('href="/"'), 'The 404 page must link back to the ho
 assert(!rootSitemap.includes('404'), 'The 404 page must not be listed in the sitemap.');
 assert(indexHtml.includes('id="about-perfusiontools-heading"'), 'Home should describe the site in static HTML.');
 
+// Home ships one static h1: the visible hero. The shared route heading (hidden on Home) is a <p>
+// that main.js exposes as a level-1 heading only when a legacy route shows another view.
+assert.strictEqual((indexHtml.match(/<h1\b/g) || []).length, 1, 'Home should have exactly one static h1.');
+assert(/<h1 class="pt-hero-title">/.test(indexHtml), 'The visible hero title should be the Home h1.');
+assert(/<p id="page-heading" /.test(indexHtml), 'The hidden Home route heading should not be a second h1.');
+const mainJsSource = fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8');
+assert(mainJsSource.includes("routeHeading.setAttribute('aria-level', '1');"), 'Legacy Home-document routes should keep a level-1 heading.');
+
+// Structured-data ids and site urls use the same trailing-slash form as the canonicals.
+const topLevelPages = fs.readdirSync(repoRoot, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && !['dist', 'node_modules', 'next-examples', '.git'].includes(entry.name))
+  .map(entry => `${entry.name}/index.html`)
+  .filter(file => fs.existsSync(path.join(repoRoot, file)));
+assert(topLevelPages.length >= 15, 'Expected the calculator and information pages to be checked.');
+for (const file of ['index.html', ...topLevelPages]) {
+  const html = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+  assert(!/https:\/\/perfusiontools\.com\/[a-z-]+#/.test(html), `${file} JSON-LD ids should use the trailing-slash URL.`);
+  assert(!html.includes('"url":"https://perfusiontools.com"'), `${file} site urls should end with a slash.`);
+}
+
 
 
 console.log('All sitemap indexability tests passed.');

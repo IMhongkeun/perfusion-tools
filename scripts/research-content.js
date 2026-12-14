@@ -34,6 +34,10 @@ function validateIssues(issues) {
       throw new Error(`Incomplete research issue: ${issue.date}`);
     }
     if (typeof issue.summaryHtml !== 'string') throw new Error(`Missing issue summary: ${issue.date}`);
+    if (issue.shortTitle !== undefined && (typeof issue.shortTitle !== 'string' || !issue.shortTitle.trim() ||
+        issue.shortTitle !== issue.shortTitle.trim() || issueDocumentTitle(issue).length > maxDocumentTitleLength)) {
+      throw new Error(`shortTitle must be trimmed text that keeps the page title within ${maxDocumentTitleLength} characters: ${issue.date}`);
+    }
     if (issue.dateModified && (!isIssueDate(issue.dateModified) || issue.dateModified < issue.date)) {
       throw new Error(`Invalid research modification date: ${issue.date}`);
     }
@@ -62,6 +66,13 @@ function loadIssues(root = path.resolve(__dirname, '..')) {
 
 function issuePath(issue) { return `/research/${issue.date}/`; }
 function issueTitle(issue) { return `Weekly CPB & ECMO Research — ${issue.topics} | ${issue.date}`; }
+// Document <title>, social titles and Article headline. The full issueTitle (82–125 characters)
+// is truncated in search results, so issues carry a shortTitle and the visible H1 keeps the full title.
+// Issues without a shortTitle fall back to the full title so a new issue never blocks the build.
+const maxDocumentTitleLength = 60;
+function issueDocumentTitle(issue) {
+  return issue.shortTitle ? `${issue.shortTitle} | Research ${issue.date}` : issueTitle(issue);
+}
 function issueDescription(issue) {
   return `CPB and ECMO research briefing for ${issue.date}: ${issue.topics}. Study findings, perfusionist briefings, limitations and original references.`;
 }
@@ -86,4 +97,4 @@ function validateToolLinks(links, issues, root) {
 }
 
 module.exports = { siteUrl, editorial, isIssueDate, entryCitation, validateIssues, loadIssues, issuePath,
-  issueTitle, issueDescription, validateToolLinks };
+  issueTitle, issueDocumentTitle, maxDocumentTitleLength, issueDescription, validateToolLinks };

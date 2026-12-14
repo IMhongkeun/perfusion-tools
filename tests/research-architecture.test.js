@@ -7,7 +7,8 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const { loadIssues, validateIssues, validateToolLinks, entryCitation, issuePath, issueTitle, issueDescription } = require('../scripts/research-content');
+const { loadIssues, validateIssues, validateToolLinks, entryCitation, issuePath, issueTitle, issueDocumentTitle,
+  maxDocumentTitleLength, issueDescription } = require('../scripts/research-content');
 const { renderResearch } = require('../scripts/generate-research');
 
 const root = path.resolve(__dirname, '..');
@@ -91,18 +92,22 @@ for (let index = 0; index < issues.length; index++) {
   const url = `https://perfusiontools.com${route}`;
   assert.equal(html, read(`${route.slice(1)}index.html`));
   assert.equal(html, read(`dist${route}index.html`));
-  assert(html.includes(`<title>${escapeHtml(issueTitle(issue))}</title>`));
+  // Search titles stay short; the visible H1 keeps the full descriptive issue title.
+  assert(issue.shortTitle, `${issue.date} needs a shortTitle for its search title.`);
+  assert(issueDocumentTitle(issue).length <= maxDocumentTitleLength, `${issue.date} title must fit search results.`);
+  assert(html.includes(`<title>${escapeHtml(issueDocumentTitle(issue))}</title>`));
+  assert(html.includes(`<meta property="og:title" content="${escapeHtml(issueDocumentTitle(issue))}" />`));
   assert(html.includes(`<link rel="canonical" href="${url}" />`));
   assert(html.includes(`<meta property="og:url" content="${url}" />`));
   assert(html.includes('<meta property="og:type" content="article" />'));
   assert(html.includes(`content="${escapeHtml(issueDescription(issue))}"`));
   assert(html.includes(`<h1 id="page-heading"`) && html.includes(escapeHtml(issueTitle(issue))));
   assert(html.includes(`<time datetime="${issue.date}">${issue.date}</time>`));
-  titles.add(issueTitle(issue));
+  titles.add(issueDocumentTitle(issue));
   descriptions.add(issueDescription(issue));
   const article = schema(html).find(item => item['@type'] === 'Article');
   assert(article);
-  assert.equal(article.headline, issueTitle(issue));
+  assert.equal(article.headline, issueDocumentTitle(issue));
   assert.equal(article.description, issueDescription(issue));
   assert.equal(article.url, url);
   assert.equal(article.datePublished, issue.date);
@@ -164,6 +169,11 @@ assert.throws(() => validateToolLinks({ gdp: { ...links.gdp, entries: [{ issue: 
 assert.throws(() => validateIssues([...issues, issues[0]]), /duplicate/);
 assert.throws(() => validateIssues([{ ...issues[0], entries: [] }]), /Incomplete/);
 assert.throws(() => validateIssues([{ ...issues[0], date: '2026-02-30' }]), /Invalid/);
+assert.throws(() => validateIssues([{ ...issues[0], shortTitle: 'A'.repeat(maxDocumentTitleLength) }]), /shortTitle/);
+assert.throws(() => validateIssues([{ ...issues[0], shortTitle: ' Padded title' }]), /shortTitle/);
+// An issue without shortTitle still builds, falling back to the full title.
+const { shortTitle: omittedShortTitle, ...issueWithoutShortTitle } = issues[0];
+assert.equal(issueDocumentTitle(validateIssues([issueWithoutShortTitle])[0]), issueTitle(issueWithoutShortTitle));
 const doiEntry = { id: 'doi-10.1007-s00431-026-07688-7', doi: '10.1007/s00431-026-07688-7', title: 'DOI-only reference test',
   html: '<a href="https://doi.org/10.1007/s00431-026-07688-7">Original</a>' };
 const doiIssue = { ...issues[0], date: fixtureDate, entries: [doiEntry] };

@@ -12600,6 +12600,18 @@ function route() {
   else if (path.includes('contact')) { showSection('view-contact'); key = 'contact'; }
   else { showSection('view-home'); key = 'home'; }
   document.body.classList.toggle('pt-home-active', key === 'home');
+  // The Home document ships one static <h1> (the visible hero). Its shared route heading is a <p>,
+  // hidden on Home; when a legacy route shows another view in this document, expose it as the h1.
+  const routeHeading = el('page-heading');
+  if (routeHeading && routeHeading.tagName === 'P') {
+    if (key === 'home') {
+      routeHeading.removeAttribute('role');
+      routeHeading.removeAttribute('aria-level');
+    } else {
+      routeHeading.setAttribute('role', 'heading');
+      routeHeading.setAttribute('aria-level', '1');
+    }
+  }
 
   // A session that started on an informational route populates Home on first visit.
   if (key === 'home') renderInitialHomeDiscovery(true);
