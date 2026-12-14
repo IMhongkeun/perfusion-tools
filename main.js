@@ -12078,7 +12078,17 @@ function initCpbSetupPage() {
   const revealStep = (section) => {
     if (!section || typeof section.getBoundingClientRect !== 'function' || typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
     const header = document.querySelector('body > header');
-    const top = (header ? Math.max(0, header.getBoundingClientRect().bottom) : 0) + 8;
+    let top = (header ? Math.max(0, header.getBoundingClientRect().bottom) : 0) + 8;
+    // On mobile/tablet the summary is sticky above the steps; keep the opened step below it.
+    // On desktop it sits in its own column beside the steps, so it does not overlap.
+    const summary = el('cs-summary');
+    if (summary && typeof summary.getBoundingClientRect === 'function' && getComputedStyle(summary).position === 'sticky') {
+      const summaryRect = summary.getBoundingClientRect();
+      const sectionRect = section.getBoundingClientRect();
+      const overlapsHorizontally = summaryRect.left < sectionRect.right && summaryRect.right > sectionRect.left;
+      const stickyTop = parseFloat(getComputedStyle(summary).top);
+      if (overlapsHorizontally && Number.isFinite(stickyTop)) top = Math.max(top, stickyTop + summaryRect.height + 8);
+    }
     const nav = document.querySelector('[data-mobile-calculator-nav]');
     const navTop = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : window.innerHeight;
     const bottom = Math.min(window.innerHeight, navTop) - 8;

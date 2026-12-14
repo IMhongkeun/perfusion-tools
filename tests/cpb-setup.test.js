@@ -488,6 +488,7 @@ assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includ
 // Mobile summary stays in view under the header while the steps scroll; the long defaults note sits below the steps.
 assert(/@media \(max-width: 1023px\) \{ #cs-summary \{ position: sticky; top: calc\(var\(--header-height\) \+ 8px\);[^}]*overflow-y: auto;/.test(html), 'Mobile summary is sticky and scrolls inside itself');
 assert(html.indexOf('Saved institution defaults (prime') > html.indexOf('id="cs-steps"') && html.indexOf('Saved institution defaults (prime') < html.indexOf('id="cs-institution-defaults"'), 'Defaults note sits just above Institution defaults');
+assert(initSource.includes("top = Math.max(top, stickyTop + summaryRect.height + 8);"), 'Opening a step keeps it below the sticky mobile summary');
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
