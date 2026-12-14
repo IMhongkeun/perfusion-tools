@@ -469,7 +469,7 @@ assert(html.includes('aria-describedby="cs-sao2-warning"'), 'SaO2 input referenc
 assert(initSource.includes("showInputWarning('cs-sao2-warning', sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');"), 'SaO2 above 100% warns instead of silently clamping');
 assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
 assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
-assert(html.includes('Save or reset them in Institution defaults below the steps.'));
+assert(html.includes('Save or reset them in Institution defaults below.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
 for (const id of ['cs-hep-dose', 'cs-hep-strategy', 'cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-basis', 'cs-prot-ratio', 'cs-prot-custom-ref']) {
@@ -485,6 +485,11 @@ assert(initSource.includes('if (hepDoseFollowsDefault && numberValue(\'cs-hep-do
 assert(initSource.includes("doseInput.addEventListener('input', () => { hepDoseFollowsDefault = false; });"), 'A typed dose is kept');
 // Mobile summary starts folded; desktop always shows it.
 assert(html.includes('<aside id="cs-summary" data-folded="true"') && html.includes('@media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }'));
+// Mobile summary stays in view under the header while the steps scroll; the long defaults note sits below the steps.
+assert(/@media \(max-width: 1023px\) \{ #cs-summary \{ position: sticky; top: calc\(var\(--header-height\) \+ 8px\);[^}]*overflow-y: auto;/.test(html), 'Mobile summary is sticky and scrolls inside itself');
+assert(html.indexOf('Saved institution defaults (prime') > html.indexOf('id="cs-steps"') && html.indexOf('Saved institution defaults (prime') < html.indexOf('id="cs-institution-defaults"'), 'Defaults note sits just above Institution defaults');
+// The folded Cannulation line also names the chosen venous cannula(s).
+assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
 // Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');

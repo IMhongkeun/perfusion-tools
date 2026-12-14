@@ -380,6 +380,8 @@
     .cs-summary-toggle[aria-expanded="true"] .cs-summary-mini { display: none; }
     .cs-summary-toggle:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; border-radius: .25rem; }
     @media (max-width: 1023px) { #cs-summary[data-folded="true"] #cs-summary-body { display: none; } }
+    /* Mobile/tablet: keep the summary in view under the site header while scrolling the steps; an expanded summary scrolls inside itself. */
+    @media (max-width: 1023px) { #cs-summary { position: sticky; top: calc(var(--header-height) + 8px); z-index: 20; max-height: calc(100vh - var(--header-height) - var(--bottom-nav-height, 64px) - 24px); max-height: calc(100dvh - var(--header-height) - var(--bottom-nav-height, 64px) - 24px); overflow-y: auto; box-shadow: 0 6px 16px rgb(15 23 42 / 25%); } }
     @media (min-width: 1024px) { .cs-summary-toggle { cursor: default; } .cs-summary-mini, .cs-summary-chev { display: none; } }
     #cs-print { display: none; }
     /* Print shows only the summary text: the page script moves #cs-print to <body> before printing. */
@@ -574,7 +576,6 @@
           </div>
         </header>
         <p id="cs-case-status" class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">This browser saves case values locally. New case clears them. A case can be restored for 24 h after its last save.</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below the steps. Only the numbers on this page are kept, with no names or identifiers.</p>
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <aside id="cs-summary" data-folded="true" aria-label="Setup summary" class="cs-summary order-first lg:order-last lg:sticky lg:top-[calc(var(--header-height)+16px)] rounded-2xl p-4 text-slate-100 space-y-3">
@@ -887,6 +888,7 @@
               </div>
             </section>
 
+            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
             <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">

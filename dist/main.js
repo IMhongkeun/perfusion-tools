@@ -11797,7 +11797,12 @@ function initCpbSetupPage() {
     const artPick = artSite ? describePick(artSite, hasFlow ? flowLmin : null) : null;
     const venPicks = venSites.map(site => ({ site, share: shares[site.id], pick: describePick(site, hasFlow ? flowLmin * shares[site.id] : null) }));
     const artLine = artSite ? `${artSite.short} · ${artPick ? artPick.short : 'cannula not chosen'}` : 'Arterial not set';
-    setText('cs-summary-cannula', artSite || venSites.length ? `${artLine} | ${config}` : 'Choose arterial and venous sites');
+    // Venous side: the configuration, then each chosen venous cannula (named by site when there is more than one).
+    const venDetail = venPicks.filter(item => item.pick)
+      .map(item => (venPicks.length > 1 ? `${item.site.short} ${item.pick.short}` : item.pick.short))
+      .join('; ');
+    const venLine = venDetail ? `${config} · ${venDetail}` : config;
+    setText('cs-summary-cannula', artSite || venSites.length ? `${artLine} | ${venLine}` : 'Choose arterial and venous sites');
     const sumHost = el('cs-sum-cannula');
     if (sumHost && typeof document !== 'undefined') {
       if (!artSite && !venSites.length) {
