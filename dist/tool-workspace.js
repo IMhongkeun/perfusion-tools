@@ -351,7 +351,18 @@
     const controls = document.createElement('div');
     controls.className = 'pt-header-controls';
     headerRow.insertBefore(controls, themeButton);
-    controls.appendChild(star);
+    // The page's own star sits at the top-right of its title, so it is not read as the
+    // header's saved-tools list (bookmark icon). Pages without #page-heading keep it in the header.
+    const heading = typeof document.querySelector === 'function' ? document.querySelector('#page-heading') : null;
+    if (heading && heading.parentElement) {
+      const titleRow = document.createElement('div');
+      titleRow.className = 'pt-title-row';
+      heading.parentElement.insertBefore(titleRow, heading);
+      titleRow.append(heading, star);
+      star.classList.add('pt-title-favorite');
+    } else {
+      controls.appendChild(star);
+    }
     headerStar = star;
     updateHeaderStar();
 

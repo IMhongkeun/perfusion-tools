@@ -24,7 +24,7 @@
 'use strict';
 
 // Replaced with a content hash in dist/sw.js by `npm run build`.
-const buildVersion = '0d004dd73d7c';
+const buildVersion = '2d0057c5547d';
 const versionCacheName = `perfusiontools-${buildVersion}`;
 // Third-party font assets do not change with our deploys.
 // v2: drops the v1 copy of the retired Tailwind Play CDN script.
