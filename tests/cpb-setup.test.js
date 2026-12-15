@@ -488,6 +488,9 @@ assert(html.includes('aria-describedby="cs-sao2-warning"'), 'SaO2 input referenc
 assert(initSource.includes("showInputWarning('cs-sao2-warning', sao2 > 100 ? 'SaO₂ above 100% is calculated as 100%.' : '');"), 'SaO2 above 100% warns instead of silently clamping');
 assert(initSource.includes("toggleHidden('cs-sum-protamine-check', !negative.length);") && initSource.includes("if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');"), 'Summary panel and folded line flag warnings');
 assert(initSource.includes("${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio}"), 'Protamine summary names the UFH used and flags negative entries');
+assert(html.includes('>Based on planned UFH · actual dose not confirmed</div>')
+  && initSource.includes("toggleHidden('cs-sum-protamine-plan', !(prot.mg !== null && givenIsPlan && basis !== 'custom'));"),
+  'Summary tile says when protamine is based on the planned, not the entered, UFH');
 assert(html.includes('Save or reset them in Institution defaults below.'));
 assert(initSource.includes("setValue('cs-hep-prime', '');") && initSource.includes('primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits)'),
   'A saved prime heparin is offered (Include in this case), never filled in, as on the Heparin page');
