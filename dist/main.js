@@ -12008,6 +12008,8 @@ function initCpbSetupPage() {
     toggleHidden('cs-prot-high-warn', !(prot.mg !== null && prot.mg >= 400));
     setText('cs-sum-protamine', prot.mg !== null ? prot.mg.toFixed(1) : '–');
     setText('cs-sum-protamine-note', prot.mg !== null ? `≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL · ${basisInfo.short} · ${ratio}` : '');
+    // The plan stands in for the initial UFH until an amount is entered: the summary tile says so too.
+    toggleHidden('cs-sum-protamine-plan', !(prot.mg !== null && givenIsPlan && basis !== 'custom'));
     toggleHidden('cs-sum-protamine-check', !negative.length);
   };
 
