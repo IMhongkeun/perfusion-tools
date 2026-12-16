@@ -392,15 +392,17 @@
       #cs-print { display: block !important; margin: 0; white-space: pre-wrap; font: 11pt/1.45 system-ui, sans-serif; color: #000; }
     }
     /* Phones: the body drawing is too small to tap, so sites are picked with the buttons only. */
-    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "sites" "blocks"; }
+    .cs-cann-layout { display: grid; gap: .75rem 1rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "sites"; }
     .cs-cann-layout .cs-cann-fig { display: none; }
     @media (min-width: 640px) {
-      .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "fig sites" "blocks blocks"; align-items: start; }
+      .cs-cann-layout { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "fig sites"; align-items: start; }
       .cs-cann-layout .cs-cann-fig { display: flex; }
     }
     .cs-cann-fig { grid-area: fig; display: flex; flex-direction: column; gap: .4rem; }
     .cs-cann-sites { grid-area: sites; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
-    .cs-cann-blocks { grid-area: blocks; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+    /* Each side's cannula list opens directly under its own site buttons. */
+    .cs-cann-blocks { display: flex; flex-direction: column; gap: .6rem; min-width: 0; margin-top: .25rem; container-type: inline-size; }
+    .cs-cann-blocks:empty { display: none; }
     .cs-anatomy { position: relative; width: 100%; aspect-ratio: 300 / 460; background: #f8fafc; border-radius: .75rem; }
     .dark .cs-anatomy { background: #13233a; }
     .cs-anatomy-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -458,6 +460,8 @@
     .cs-cann-group { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); align-items: start; gap: .5rem; padding: .3rem 0; border-bottom: 1px solid #f1f5f9; }
     .dark .cs-cann-group { border-color: #1e293b; }
     @media (max-width: 480px) { .cs-cann-group { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
+    /* Beside the body drawing the list can be narrow on desktop too: put the sizes under the cannula name. */
+    @container (max-width: 360px) { .cs-cann-group { grid-template-columns: minmax(0, 1fr); gap: .25rem; } }
     .cs-cann-group-name { font-size: .75rem; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
     .dark .cs-cann-group-name { color: #fff; }
     .cs-cann-group-meta { display: block; font-size: .65rem; font-weight: 400; color: #64748b; }
@@ -804,6 +808,7 @@
                     <div class="cs-site-group">
                       <div class="cs-site-group-head"><h3 class="cs-art-title">Arterial site</h3><span class="cs-note">pick one</span></div>
                       <div id="cs-art-chips" class="cs-chip-row"></div>
+                      <div id="cs-art-block" class="cs-cann-blocks"></div>
                     </div>
                     <div class="cs-site-group">
                       <div class="cs-site-group-head"><h3 class="cs-ven-title">Venous drainage</h3><span id="cs-ven-config" class="cs-note">one or more</span></div>
@@ -817,10 +822,7 @@
                       <p id="cs-split-flows" class="cs-note"></p>
                     </div>
                     <p id="cs-ven-share-note" class="cs-note hidden">Without an SVC or Rt IJV cannula plus a lower one, the selected cannulas share the flow equally.</p>
-                  </div>
-                  <div class="cs-cann-blocks">
-                    <div id="cs-art-block"></div>
-                    <div id="cs-ven-blocks"></div>
+                    <div id="cs-ven-blocks" class="cs-cann-blocks"></div>
                     <p id="cs-cann-status" class="cs-note" aria-live="polite"></p>
                   </div>
                 </div>
