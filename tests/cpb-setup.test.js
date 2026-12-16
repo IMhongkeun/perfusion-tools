@@ -463,6 +463,9 @@ for (const page of [html, read('heparin/index.html')]) {
 }
 assert(initSource.includes('const targetTop = rect.height <= room ? top + (room - rect.height) / 2 : top;') && initSource.includes("revealStep(section); }, prefersReducedMotion() ? 0 : CS_SLIDE_MS + 80);"), 'An opened step is scrolled to the middle of the screen');
 assert(html.includes('.cs-cann-layout .cs-cann-fig { display: none; }') && html.includes('.cs-cann-layout .cs-cann-fig { display: flex; }'), 'Phones pick cannulation sites with buttons only');
+// Each cannula list opens under its own site buttons: arterial list before the venous sites, venous list after them.
+const cannulaLayoutOrder = ['cs-art-chips', 'cs-art-block', 'cs-ven-chips', 'cs-ven-split', 'cs-ven-blocks', 'cs-cann-status'].map(id => html.indexOf(`id="${id}"`));
+assert(cannulaLayoutOrder.every((position, index) => position > 0 && (index === 0 || position > cannulaLayoutOrder[index - 1])), 'Cannula lists sit under their own site buttons');
 for (const id of ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed']) {
   assert(new RegExp(`id="${id}"[^>]*placeholder="0"`).test(html) && !new RegExp(`id="${id}"[^>]*value="0"`).test(html), `${id} starts blank (shown as 0)`);
 }
