@@ -600,7 +600,7 @@
             <div id="cs-summary-body" class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">BSA</div><div class="text-xl font-bold text-white"><span id="cs-sum-bsa">–</span> <span class="text-xs font-medium text-sky-100">m²</span></div></div>
-              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-sky-100">%</span></div><div id="cs-sum-hb" class="text-[11px] text-sky-100/80"></div></div>
+              <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Predicted Hct on CPB</div><div class="text-xl font-bold text-white"><span id="cs-sum-hct">–</span><span class="text-xs font-medium text-sky-100">%</span></div><div id="cs-sum-hb" class="text-[11px] text-sky-100/80"></div><div id="cs-sum-cur-hct" class="text-[11px] font-semibold text-white"></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Planned flow</div><div class="text-xl font-bold text-white"><span id="cs-sum-flow">–</span> <span class="text-xs font-medium text-sky-100">L/min</span></div><div id="cs-sum-target" class="text-[11px] text-sky-100/80"></div></div>
               <div class="cs-tile rounded-xl p-3"><div class="text-[11px] text-sky-100/80">Live DO₂i</div><div id="cs-sum-do2" class="text-xl font-bold text-white">–</div><div id="cs-sum-live" class="text-[11px] text-sky-100/80"></div></div>
             </div>
@@ -621,6 +621,14 @@
           </aside>
 
           <div id="cs-steps" class="space-y-3">
+            <div id="cs-ufh-review" class="cs-hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100" role="alert">
+              <p id="cs-ufh-review-text" class="cs-hidden font-semibold"></p>
+              <p class="mt-1 text-xs">For a different patient, use New case: it also clears the cannulas and the other entries.</p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button type="button" id="cs-ufh-review-clear" class="cs-site-chip">Clear UFH entries</button>
+                <button type="button" id="cs-ufh-review-keep" class="cs-site-chip">Same patient, keep them</button>
+              </div>
+            </div>
             <section class="cs-step" data-cs-section="patient">
               <button type="button" class="cs-step-head" data-cs-toggle="patient" aria-expanded="true" aria-controls="cs-body-patient">
                 <span class="cs-step-num">1</span>
@@ -669,6 +677,7 @@
                   <label class="cs-field">RBC units in prime<input id="cs-prime-rbc-units" type="number" inputmode="numeric" step="1" min="0" placeholder="0" /></label>
                 </div>
                 <p id="cs-pre-hct-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
+                <p id="cs-prime-rbc-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                   <span>RBC unit <span id="cs-rbc-unit-text"></span></span>
                   <span id="cs-rbc-unit-tag" class="rounded-full px-2 py-0.5"></span>
@@ -696,7 +705,8 @@
                       <label class="cs-field">Removed (mL)<input id="cs-net-io-removed" type="number" inputmode="numeric" step="50" min="0" placeholder="0" /></label>
                     </div>
                     <p class="text-xs text-slate-600 dark:text-slate-300">From your pump I/O record, not reservoir level. Current Hct reflects prior dilution, transfusion and HF/UF.</p>
-                    <label class="cs-field">Current Hct (%)<input id="cs-cur-hct" type="number" inputmode="decimal" step="0.1" min="0" /></label>
+                    <label class="cs-field">Current Hct (%)<input id="cs-cur-hct" type="number" inputmode="decimal" step="0.1" min="0" aria-describedby="cs-cur-hct-warning" /></label>
+                    <p id="cs-cur-hct-warning" class="hidden text-xs text-amber-700 dark:text-amber-300" aria-live="polite"></p>
                     <p class="text-xs font-semibold">Planned changes (next)</p>
                     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                       <label class="cs-field">RBC units<input id="cs-add-rbc-units" type="number" inputmode="numeric" step="1" min="0" placeholder="0" /></label>
@@ -733,9 +743,9 @@
                     <button type="button" id="cs-live-reset" class="cs-link text-xs">Reset to plan</button>
                   </div>
                   <div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
-                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-flow">Flow (L/min)</label><output id="cs-live-flow-value" for="cs-live-flow">–</output></div><input id="cs-live-flow" type="range" min="0.1" max="8" step="0.05" /></div>
-                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-hb">Hb (g/dL)</label><output id="cs-live-hb-value" for="cs-live-hb">–</output></div><input id="cs-live-hb" type="range" min="4" max="16" step="0.1" /></div>
-                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-pao2">PaO₂ (mmHg)</label><output id="cs-live-pao2-value" for="cs-live-pao2">–</output></div><input id="cs-live-pao2" type="range" min="50" max="600" step="5" /></div>
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-flow">Flow (L/min)</label><output id="cs-live-flow-value" for="cs-live-flow">–</output></div><input id="cs-live-flow" type="range" min="0.1" max="8" step="0.05" /><span id="cs-live-flow-source" class="cs-note"></span></div>
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-hb">Hb (g/dL)</label><output id="cs-live-hb-value" for="cs-live-hb">–</output></div><input id="cs-live-hb" type="range" min="4" max="16" step="0.1" /><span id="cs-live-hb-source" class="cs-note"></span></div>
+                    <div class="cs-slider"><div class="cs-slider-head"><label for="cs-live-pao2">PaO₂ (mmHg)</label><output id="cs-live-pao2-value" for="cs-live-pao2">–</output></div><input id="cs-live-pao2" type="range" min="50" max="600" step="5" /><span id="cs-live-pao2-source" class="cs-note"></span></div>
                   </div>
                   <div class="relative h-2.5 rounded-full bg-slate-200 dark:bg-primary-700" aria-hidden="true">
                     <div id="cs-do2-bar" class="absolute inset-y-0 left-0 rounded-full bg-amber-500" style="width: 0%"></div>
@@ -850,7 +860,7 @@
                   <div id="cs-hep-weight-help" class="cs-hidden rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-slate-700 dark:border-primary-700 dark:bg-primary-900/60 dark:text-slate-200">
                     <ul class="space-y-1">
                       <li><strong>TBW</strong> (total body weight): the weight on the scale.</li>
-                      <li><strong>IBW</strong> (ideal body weight, Devine): the expected weight for height and sex. Ignores extra weight, so it gives the lowest dose.</li>
+                      <li><strong>IBW</strong> (ideal body weight, Devine): the expected weight for height and sex. Ignores extra weight, so it gives the lowest dose in obesity.</li>
                       <li><strong>ABW</strong> (adjusted body weight): IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40. A middle ground in obesity.</li>
                       <li><strong>Auto</strong>: BMI &lt; 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI ≥ 40 → ABW (0.3).</li>
                     </ul>
@@ -912,7 +922,7 @@
               </div>
             </section>
 
-            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime for adult cases, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
             <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">
@@ -920,7 +930,7 @@
               <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
 <li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
 <li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
-<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose.</li>
+<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose in obesity.</li>
 <li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), or 0.3 when BMI is 40 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
 <li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI 40 or more → ABW (0.3).</li>
 <li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>

@@ -76,7 +76,7 @@ for (const [page, warningIds] of Object.entries(pageWarnings)) {
   }
 }
 
-// Heparin keeps ignoring negative entries, but now says so next to each field.
+// Heparin excludes negative entries, says so next to each field and withholds the totals that use them.
 const heparinSource = sliceBetween('const readOptionalNumber = (id) => {', 'const protamineBasis');
 assert(heparinSource.includes('return Number.isFinite(value) && value >= 0 ? value : null;'), 'Negative heparin entries remain excluded from totals.');
 assert(heparinSource.includes("isNegativeInput('hep2-prime-heparin')"));
@@ -152,6 +152,18 @@ function loadHeparinRuntime() {
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-protamine-mg').textContent, '232.0 mg', 'Total basis uses the entered given dose: 29,000 / 100 x 0.8.');
   assert.strictEqual(get('hep2-protamine-rounded').textContent, '230 mg = 23 mL');
+  // A negative amount is a typing error: no protamine dose is shown for a total that would use it.
+  get('hep2-additional-ufh').value = '-1';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '-', 'A negative additional dose withholds the total-UFH protamine.');
+  assert.strictEqual(get('hep2-protamine-rounded').textContent, '-');
+  assert.strictEqual(get('hep2-systemic-ufh').textContent, 'Correct additional UFH');
+  get('hep2-protamine-basis').value = 'initial';
+  api.updateHeparinUI();
+  assert.strictEqual(get('hep2-protamine-mg').textContent, '160.0 mg', 'The initial basis does not use the negative entry.');
+  get('hep2-protamine-basis').value = 'total';
+  get('hep2-additional-ufh').value = '5000';
+  api.updateHeparinUI();
   get('hep2-weight').value = '80';
   api.updateHeparinUI();
   assert.strictEqual(get('hep2-initial-ufh-given').value, '20000', 'A changed plan never overwrites the entered given dose.');

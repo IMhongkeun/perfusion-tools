@@ -2350,15 +2350,15 @@ function updateHeparinUI() {
   const additionalUfh = readOptionalNumber('hep2-additional-ufh') ?? 0;
   const primeHeparin = readOptionalNumber('hep2-prime-heparin') ?? 0;
   const customUfhReference = readOptionalNumber('hep2-custom-ufh');
-  // readOptionalNumber ignores negative values; tell the user instead of changing the total silently.
+  // A negative amount is always a typing error: say so, and withhold the totals and protamine that would use it.
   const isNegativeInput = (id) => {
     const node = el(id);
     if (!node || node.value === '') return false;
     return parseFloat(node.value) < 0;
   };
-  showInputWarning('hep2-initial-ufh-given-negative-warning', isNegativeInput('hep2-initial-ufh-given') ? 'Negative values are not used.' : '');
-  showInputWarning('hep2-additional-ufh-negative-warning', isNegativeInput('hep2-additional-ufh') ? 'Negative values are not used. Calculated as 0 U.' : '');
-  showInputWarning('hep2-prime-heparin-negative-warning', isNegativeInput('hep2-prime-heparin') ? 'Negative values are not used. Calculated as 0 U.' : '');
+  showInputWarning('hep2-initial-ufh-given-negative-warning', isNegativeInput('hep2-initial-ufh-given') ? 'Negative value: enter the dose actually given.' : '');
+  showInputWarning('hep2-additional-ufh-negative-warning', isNegativeInput('hep2-additional-ufh') ? 'Negative value: enter 0 if none. Totals that use it are not calculated.' : '');
+  showInputWarning('hep2-prime-heparin-negative-warning', isNegativeInput('hep2-prime-heparin') ? 'Negative value: enter 0 if none. Totals that use it are not calculated.' : '');
   showInputWarning('hep2-custom-ufh-negative-warning', isNegativeInput('hep2-custom-ufh') ? 'Negative values are not used. Enter a positive UFH reference.' : '');
   const protamineBasis = el('hep2-protamine-basis')?.value || 'total';
   const protamineMode = el('hep2-protamine-ratio-mode')?.value || '0.8';
@@ -2491,18 +2491,22 @@ function updateHeparinUI() {
   // Formula: cumulative systemic UFH = initial patient bolus + additional systemic UFH during CPB.
   // Circuit prime heparin is intentionally excluded from this resistance cue because it may not be systemic.
   // Without the initial dose given, cumulative exposure is unknown, so no total or cue is shown.
-  const cumulativeSystemicUfh = hasInitialUfhGiven ? initialUfhGiven + additionalUfh : null;
-  const cumulativeSystemicPerKg = hasInitialUfhGiven ? cumulativeSystemicUfh / plan.dosingWeight : null;
-  setText('hep2-systemic-ufh', hasInitialUfhGiven ? `${Math.round(cumulativeSystemicUfh).toLocaleString()} U` : 'Enter initial UFH given');
-  setText('hep2-systemic-ufh-kg', hasInitialUfhGiven ? `${cumulativeSystemicPerKg.toFixed(1)} U/kg` : '-');
+  const additionalUfhNegative = isNegativeInput('hep2-additional-ufh');
+  const hasSystemicTotal = hasInitialUfhGiven && !additionalUfhNegative;
+  const cumulativeSystemicUfh = hasSystemicTotal ? initialUfhGiven + additionalUfh : null;
+  const cumulativeSystemicPerKg = hasSystemicTotal ? cumulativeSystemicUfh / plan.dosingWeight : null;
+  const systemicPrompt = additionalUfhNegative ? 'Correct additional UFH' : 'Enter initial UFH given';
+  setText('hep2-systemic-ufh', hasSystemicTotal ? `${Math.round(cumulativeSystemicUfh).toLocaleString()} U` : systemicPrompt);
+  setText('hep2-systemic-ufh-kg', hasSystemicTotal ? `${cumulativeSystemicPerKg.toFixed(1)} U/kg` : '-');
 
   const resistanceCue = el('hep2-resistance-cue');
-  if (resistanceCue) resistanceCue.classList.toggle('hidden', !hasInitialUfhGiven || cumulativeSystemicPerKg < 500);
+  if (resistanceCue) resistanceCue.classList.toggle('hidden', !hasSystemicTotal || cumulativeSystemicPerKg < 500);
 
   // Protamine estimate formula: protamine mg = UFH reference amount / 100 × selected ratio.
   // The basis selector controls which UFH reference amount is used.
   // Total and initial bases need the initial dose actually given; the custom basis does not.
-  const totalUfh = hasInitialUfhGiven ? initialUfhGiven + additionalUfh + primeHeparin : null;
+  const hasNegativeExtraUfh = additionalUfhNegative || isNegativeInput('hep2-prime-heparin');
+  const totalUfh = hasInitialUfhGiven && !hasNegativeExtraUfh ? initialUfhGiven + additionalUfh + primeHeparin : null;
   let ufhReference = totalUfh;
   let ufhReferenceLabel = 'total UFH administered';
   if (protamineBasis === 'initial') {
@@ -2524,6 +2528,7 @@ function updateHeparinUI() {
   const planNote = givenIsPlan && protamineBasis !== 'custom' ? ', initial = planned bolus' : '';
   if (hasUfhReference) ufhReferenceText = `${Math.round(ufhReference).toLocaleString()} U (${ufhReferenceLabel}${planNote})`;
   else if (needsInitialUfhGiven) ufhReferenceText = 'Enter initial UFH given';
+  else if (protamineBasis === 'total' && hasNegativeExtraUfh) ufhReferenceText = 'Correct the negative UFH entry';
   setText('hep2-ufh-reference-used', ufhReferenceText);
   setText('hep2-selected-basis', ufhReferenceLabel);
   setText('hep2-selected-ratio', protamineValid ? `${protamineRatio.toFixed(2)} mg / 100 U heparin` : '-');
@@ -3123,7 +3128,7 @@ function renderInstitutionDefaultsBar(config, message = '') {
         ${savedEntries.length ? `<button type="button" data-defaults-reset class="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 dark:border-primary-700 bg-white dark:bg-primary-900 px-3 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:border-accent-500">${RESET_ICON_SVG}<span>Reset to site defaults</span></button>` : ''}
       </div>
       ${config.note ? `<p class="text-slate-600 dark:text-slate-300">${escapeInstitutionDefaultsText(config.note)}</p>` : ''}
-      <p class="text-slate-500 dark:text-slate-400">Saved only in this browser on this device. Patient values are never saved.</p>
+      <p class="text-slate-500 dark:text-slate-400">Saved only in this browser on this device. These defaults never include patient values.</p>
       <p data-defaults-message class="font-medium text-accent-700 dark:text-accent-400" aria-live="polite">${escapeInstitutionDefaultsText(message)}</p>
     </div>`;
 
@@ -11095,7 +11100,10 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     const cannula = sanitizeCpbSetupCannulaState(parsed.cannula);
     // givenManual: true when the initial UFH given was typed (not following the step 5 plan); null in older cases.
     const givenManual = typeof parsed.givenManual === 'boolean' ? parsed.givenManual : null;
-    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula, givenManual };
+    // Patient type the UFH entries were made for, while they still need review after a type change.
+    const ufhReviewFrom = Object.prototype.hasOwnProperty.call(CPB_SETUP_PATIENT_LABELS, parsed.ufhReviewFrom) ? parsed.ufhReviewFrom : null;
+    const ufhReviewEntries = typeof parsed.ufhReviewEntries === 'string' ? parsed.ufhReviewEntries.slice(0, 160) : '';
+    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula, givenManual, ufhReviewFrom, ufhReviewEntries };
   } catch (_) {
     return null;
   }
@@ -11106,7 +11114,8 @@ function writeCpbSetupCase(caseData, now = Date.now(), storage = getCpbSetupCase
   try {
     storage.setItem(CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({
       version: 1, startedAt: caseData.startedAt || now, savedAt: now,
-      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula, givenManual: caseData.givenManual === true
+      fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula, givenManual: caseData.givenManual === true,
+      ufhReviewFrom: caseData.ufhReviewFrom || null, ufhReviewEntries: caseData.ufhReviewEntries || ''
     }));
     return true;
   } catch (_) {
@@ -11160,7 +11169,36 @@ function computeCpbSetupLiveDo2({ flowLmin, hb, sao2, pao2, bsa, targetDo2i }) {
   const cao2 = calcCaO2(hb, sao2, pao2);
   const do2i = calcDO2i(flowLmin, bsa, cao2);
   const flowForTarget = targetDo2i > 0 ? calcRequiredFlowLmin(targetDo2i, bsa, cao2) : null;
-  return { do2i, flowForTarget, atTarget: targetDo2i > 0 ? do2i >= targetDo2i : null };
+  // Compare the displayed integers, as the GDP page does, so "280" is never shown as below a target of 280.
+  return { do2i, flowForTarget, atTarget: targetDo2i > 0 ? Math.round(do2i) >= Math.round(targetDo2i) : null };
+}
+
+const isCpbSetupPediatricType = (type) => ['child', 'infant', 'neonate'].includes(type);
+
+// Adult male and female share one group (same size range and prime); each pediatric type is its own.
+function getCpbSetupPatientGroup(type) {
+  return isCpbSetupPediatricType(type) ? type : 'adult';
+}
+
+// The live flow starts at the planned flow rounded up, so it begins at or above target: to 0.1 L/min for an
+// adult, and to 0.01 L/min for a child, where 0.1 L/min can be a large share of the flow.
+function computeCpbSetupStartFlow(plannedFlow, patientType) {
+  if (!(plannedFlow > 0)) return null;
+  const stepsPerLiter = isCpbSetupPediatricType(patientType) ? 100 : 10;
+  return Math.ceil(plannedFlow * stepsPerLiter - 1e-9) / stepsPerLiter;
+}
+
+// Flow slider scale. A pediatric slider ends near 2.5 times the planned flow so 0.01 L/min steps can be set by touch.
+function getCpbSetupFlowScale(plannedFlow, patientType) {
+  if (!isCpbSetupPediatricType(patientType)) return { min: 0.1, max: 8, step: 0.05 };
+  return { min: 0.1, max: plannedFlow > 0 ? Math.max(1, Math.ceil(plannedFlow * 2.5)) : 8, step: 0.01 };
+}
+
+// One line for the copied or printed summary: what the UFH total is made of.
+function describeCpbSetupUfhGiven({ initialGiven, additional, prime, initialIsPlan }) {
+  const amount = (value) => (value < 0 ? 'invalid entry' : `${Math.round(value ?? 0).toLocaleString('en-US')} U`);
+  const initial = initialGiven === null ? 'not entered' : `${amount(initialGiven)}${initialIsPlan ? ' (planned, not entered)' : ''}`;
+  return `initial ${initial} · additional ${amount(additional)} · circuit prime ${amount(prime)}`;
 }
 
 // --- Step 4: cannulation ---
@@ -11392,12 +11430,13 @@ const CPB_SETUP_PROTAMINE_BASES = [
 
 // Same formula as the Heparin Management page: protamine mg = UFH reference ÷ 100 × ratio, also shown
 // rounded for drawing up as on the Heparin Management page: nearest 10 mg (= 1 mL at 10 mg/mL), or 1 mg below 50 mg. Total and initial references need the initial UFH actually given (not the plan);
-// a blank or negative additional or prime amount counts as 0.
+// a blank additional or prime amount counts as 0, and a negative one withholds the total because it is a typing error.
 function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additional, prime, customReference }) {
   const given = initialGiven > 0 ? initialGiven : null;
-  const extra = (additional > 0 ? additional : 0) + (prime > 0 ? prime : 0);
+  const extraNegative = additional < 0 || prime < 0;
+  const extra = (additional ?? 0) + (prime ?? 0);
   const references = {
-    total: given !== null ? given + extra : null,
+    total: given !== null && !extraNegative ? given + extra : null,
     initial: given,
     custom: customReference > 0 ? customReference : null
   };
@@ -11409,12 +11448,13 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
     references, byBasis, ratioValid, reference: references[basis] ?? null, mg,
     rounded: mg !== null ? roundProtamineForDrawUp(mg).mg : null,
     roundedMl: mg !== null ? roundProtamineForDrawUp(mg).ml : null,
-    needsGiven: basis !== 'custom' && given === null
+    needsGiven: basis !== 'custom' && given === null,
+    negativeExtra: basis === 'total' && extraNegative
   };
 }
 
 // Page warnings repeated at the top of a copied or printed summary when they are showing.
-const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-sao2-warning', 'cs-hep-high',
+const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-ufh-review-text', 'cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-prime-rbc-warning', 'cs-cur-hct-warning', 'cs-sao2-warning', 'cs-hep-high',
   'cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn'];
 
 // Institution defaults the CPB setup page uses (and can save from its Institution defaults box).
@@ -11453,11 +11493,15 @@ function initCpbSetupPage() {
   };
   showDefaultsChip();
 
+  const isPediatricType = isCpbSetupPediatricType;
   // Saved institution defaults (else site defaults) for the protocol fields; New case returns to these.
   // keepCaseValues (Reset to site defaults during a case): leave the dosing-weight choice and the
   // circuit prime heparin already given alone, since they are case values, not saved defaults.
   const applyProtocolDefaults = ({ keepCaseValues = false } = {}) => {
-    setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
+    // The prime default is for adult circuits. For a child the field starts blank and must be entered.
+    const pediatric = isPediatricType(el('cs-pttype')?.value);
+    if (!pediatric) setValue('cs-prime', saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl);
+    else if (!keepCaseValues) setValue('cs-prime', '');
     setValue('cs-target-do2i', saved.targetDo2i ?? CPB_SETUP_SITE_DEFAULTS.targetDo2i);
     setValue('cs-bsa-method', saved.gdpBsaMethod ?? CPB_SETUP_SITE_DEFAULTS.bsaMethod);
     setValue('cs-hep-dose', saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG);
@@ -11480,6 +11524,7 @@ function initCpbSetupPage() {
 
   // undefined = follow the plan; null = the user cleared the field (no value, no result).
   const live = { flow: undefined, hb: undefined, pao2: undefined };
+  let flowScaleKey = '';
   const resetLive = () => { live.flow = undefined; live.hb = undefined; live.pao2 = undefined; };
 
   // Restore the case kept on this device, if any (case values win over defaults).
@@ -11881,7 +11926,6 @@ function initCpbSetupPage() {
   };
   const pressChips = (chips, isOn) => chips.forEach(({ value, node }) => node.setAttribute('aria-pressed', String(isOn(value))));
   // The dose follows the patient type's default (adult: saved or 300 U/kg, child: 400 U/kg) until the user picks one.
-  const isPediatricType = (type) => ['child', 'infant', 'neonate'].includes(type);
   const defaultHeparinDose = (type) => (isPediatricType(type) ? CPB_SETUP_PEDIATRIC_HEPARIN_DOSE : (saved.heparinDoseUnitsPerKg ?? HEPARIN_SITE_DEFAULT_DOSE_UNITS_PER_KG));
   // A restored case keeps its dose only if it actually stored one (cases saved before this step had none).
   // A case saved before the heparin step has no dose field and follows the default; a dose the user
@@ -11908,6 +11952,61 @@ function initCpbSetupPage() {
   const primeIncludeButton = el('cs-hep-prime-include');
   if (primeIncludeButton) primeIncludeButton.addEventListener('click', () => { if (saved.circuitPrimeHeparinUnits !== undefined) { setValue('cs-hep-prime', saved.circuitPrimeHeparinUnits); render(); } });
   if (usePlan) usePlan.addEventListener('click', () => { if (plannedBolus) { hepGivenFollowsPlan = true; setValue('cs-hep-given', plannedBolus); render(); } });
+
+  // --- Patient type change during a case ---
+  let lastPatientType = el('cs-pttype')?.value || 'adult_m';
+  let ufhReviewFrom = storedCase ? storedCase.ufhReviewFrom : null;
+  // The UFH entries as they were at that change, to tell later whether they were edited since.
+  let ufhReviewEntries = storedCase ? storedCase.ufhReviewEntries : '';
+  const duringCpbEntryIds = ['cs-cur-hct', 'cs-net-io-added', 'cs-net-io-removed', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed'];
+  const ufhEntryIds = ['cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-custom-ref'];
+  // An initial amount that only follows the plan is not an entry.
+  const readUfhEntries = () => ufhEntryIds.map(id => (id === 'cs-hep-given' && hepGivenFollowsPlan ? '' : String(el(id)?.value ?? '').trim()));
+  const hasUfhEntries = () => readUfhEntries().some(entry => entry !== '');
+  // Live values and the prime belong to the previous patient size, so they go back to the plan or default.
+  // The During CPB entries are cleared too: that section is usually folded, and its current Hct drives live Hb.
+  // Recorded UFH is never deleted on its own: it is flagged until the user keeps or clears it.
+  const handlePatientTypeChange = (patientType) => {
+    const previousType = lastPatientType;
+    lastPatientType = patientType;
+    if (getCpbSetupPatientGroup(previousType) === getCpbSetupPatientGroup(patientType)) return;
+    resetLive();
+    duringCpbEntryIds.forEach(id => setValue(id, ''));
+    if (isPediatricType(previousType) !== isPediatricType(patientType)) {
+      setValue('cs-prime', isPediatricType(patientType) ? '' : (saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl));
+    }
+    const currentEntries = readUfhEntries().join('|');
+    const backToEntryGroup = ufhReviewFrom !== null && getCpbSetupPatientGroup(ufhReviewFrom) === getCpbSetupPatientGroup(patientType);
+    if (backToEntryGroup && currentEntries === ufhReviewEntries) {
+      // Back to the type these same amounts were entered for: nothing left to review.
+      ufhReviewFrom = null;
+      return;
+    }
+    // Amounts edited since the change may belong to the type just left, so the review stays open.
+    if (ufhReviewFrom === null || backToEntryGroup) {
+      ufhReviewFrom = previousType;
+      ufhReviewEntries = currentEntries;
+    }
+  };
+  const renderUfhReview = (patientType) => {
+    if (!hasUfhEntries()) ufhReviewFrom = null;
+    const label = (type) => CPB_SETUP_PATIENT_LABELS[type] || type;
+    setText('cs-ufh-review-text', ufhReviewFrom === null ? ''
+      : `Patient type changed from ${label(ufhReviewFrom)} to ${label(patientType)}: the UFH amounts in step 6 were entered before the change. Protamine still uses them.`);
+    toggleHidden('cs-ufh-review-text', ufhReviewFrom === null);
+    toggleHidden('cs-ufh-review', ufhReviewFrom === null);
+  };
+  const ufhReviewKeep = el('cs-ufh-review-keep');
+  if (ufhReviewKeep) ufhReviewKeep.addEventListener('click', () => { ufhReviewFrom = null; render(); });
+  const ufhReviewClear = el('cs-ufh-review-clear');
+  if (ufhReviewClear) {
+    ufhReviewClear.addEventListener('click', () => {
+      ufhEntryIds.forEach(id => setValue(id, ''));
+      hepGivenFollowsPlan = true;
+      ufhReviewFrom = null;
+      render();
+    });
+  }
 
   const renderHeparinProtamine = ({ patientType, heightCm, weightKg, bsaMethod }) => {
     const pediatric = isPediatricType(patientType);
@@ -11972,10 +12071,10 @@ function initCpbSetupPage() {
       basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
       prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')
     });
-    // Negative entries are not used (as on the Heparin Management page): say so instead of changing the result silently.
-    const negative = [['cs-hep-given', 'Initial UFH given', 'not used'], ['cs-hep-additional', 'Additional UFH', 'calculated as 0 U'],
-      ['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U'], ['cs-prot-custom-ref', 'Custom UFH reference', 'not used'], ['cs-prot-ratio', 'Ratio', 'not used']]
-      .filter(([id]) => (numberValue(id) ?? 0) < 0).map(([, label, effect]) => `${label} is negative: ${effect}.`);
+    // A negative entry is a typing error: name it, and give no protamine dose that would use it (as on the Heparin Management page).
+    const negative = [['cs-hep-given', 'Initial UFH given', 'enter the dose given'], ['cs-hep-additional', 'Additional UFH', 'enter 0 if none'],
+      ['cs-hep-prime', 'Circuit prime heparin', 'enter 0 if none'], ['cs-prot-custom-ref', 'Custom UFH reference', 'enter a positive amount'], ['cs-prot-ratio', 'Ratio', 'enter a positive ratio']]
+      .filter(([id]) => (numberValue(id) ?? 0) < 0).map(([, label, fix]) => `${label} is negative: ${fix}.`);
     setText('cs-prot-negative-warn', negative.join(' '));
     toggleHidden('cs-prot-negative-warn', !negative.length);
     const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
@@ -11985,13 +12084,13 @@ function initCpbSetupPage() {
       showResult('cs-prot-result', ['Protamine ', { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`],
         `${fmtUnits(prot.reference)} U (${basisInfo.short}${planNote}) ÷ 100 × ${ratio}`);
       // The summary names the UFH amount used and flags negative entries, so a copied or printed
-      // summary cannot hide an entry that was calculated as 0 U.
+      // summary cannot hide an entry that needs correcting.
       setParts('cs-summary-protamine', [`${negative.length ? 'Check entries · ' : ''}${basisInfo.label} ${fmtUnits(prot.reference)} U${planNote ? ' (initial = plan)' : ''} · ratio ${ratio} → `,
         { value: `${prot.mg.toFixed(1)} mg` }, ` (≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL)`]);
     } else {
-      const need = !prot.ratioValid ? 'Enter a ratio.' : (prot.needsGiven ? 'Enter the initial UFH given (or height, weight and dose for the step 5 plan).' : 'Enter a custom UFH reference.');
+      const need = !prot.ratioValid ? 'Enter a ratio.' : prot.negativeExtra ? 'Not calculated: correct the negative UFH entry.' : (prot.needsGiven ? 'Enter the initial UFH given (or height, weight and dose for the step 5 plan).' : 'Enter a custom UFH reference.');
       showResult('cs-prot-result', null, need);
-      setText('cs-summary-protamine', `${negative.length ? 'Check entries · ' : ''}${prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio'}`);
+      setText('cs-summary-protamine', `${negative.length ? 'Check entries · ' : ''}${prot.negativeExtra ? 'Not calculated' : prot.needsGiven ? 'Enter heparin given' : 'Needs a reference and ratio'}`);
     }
     const compare = el('cs-prot-compare');
     if (compare && typeof document !== 'undefined') {
@@ -12043,7 +12142,7 @@ function initCpbSetupPage() {
       const input = el(id);
       if (input) fields[id] = input.type === 'checkbox' ? (input.checked ? '1' : '0') : String(input.value ?? '');
     });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom, ufhReviewEntries }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -12159,6 +12258,8 @@ function initCpbSetupPage() {
 
   const render = () => {
     const patientType = el('cs-pttype')?.value || 'adult_m';
+    if (patientType !== lastPatientType) handlePatientTypeChange(patientType);
+    renderUfhReview(patientType);
     const heightCm = numberValue('cs-height');
     const weightKg = numberValue('cs-weight');
     const bsaMethod = el('cs-bsa-method')?.value || 'Mosteller';
@@ -12185,6 +12286,10 @@ function initCpbSetupPage() {
       patientType, heightCm, weightKg, bsaMethod, preCpbHct, primeVolumeMl, ebvCoefValue, primeRbcUnits,
       rbcUnitVolumeMl: rbc.volume, rbcUnitHctPercent: rbc.hct, replaceCrystalloidInPrime, targetDo2i, sao2, pao2
     });
+
+    const rbcOverPrimeMl = plan.rbcExceedsPrime ? plan.transfusedRbcVolumeMl - primeVolumeMl : 0;
+    showInputWarning('cs-prime-rbc-warning', rbcOverPrimeMl > 0
+      ? `RBC volume exceeds the total prime by ${Math.round(rbcOverPrimeMl)} mL: Hct is calculated with ${Math.round(plan.effectivePrimeVolumeMl)} mL of prime.` : '');
 
     // Step 1
     const patientLabel = CPB_SETUP_PATIENT_LABELS[patientType] || patientType;
@@ -12233,8 +12338,13 @@ function initCpbSetupPage() {
     const plannedFluid = hctNumberValue('cs-add-fluid') ?? 0;
     const additionalUfRemoved = hctNumberValue('cs-uf-removed') ?? 0;
     const currentHctInput = el('cs-cur-hct');
+    // A blank current Hct is optional. An entered one must be a possible percentage before anything uses it.
+    const currentHctError = currentHct === null ? '' : validateHctPercent(currentHct, 'Current Hct');
+    const hasCurrentHct = currentHct !== null && !currentHctError;
+    showInputWarning('cs-cur-hct-warning', currentHctError ? `${currentHctError} Live Hb does not use it.` : getPlausibleRangeWarning('hematocritPercent', currentHct));
     if (currentHctInput) currentHctInput.placeholder = plan.hct !== null ? plan.hct.toFixed(1) : '';
     const whatIfHct = currentHct ?? plan.hct;
+    let nextHct = null;
     if ([primeVolumeMl, primeRbcUnits, ebvCoefValue, currentHct, netIoChange, plannedRbcUnits, plannedFluid, additionalUfRemoved].some(Number.isNaN)) {
       showResult('cs-whatif-result', null, 'Check numeric entries. Added and Removed must be 0 mL or greater.');
     } else if (primeVolumeMl === null) {
@@ -12262,6 +12372,7 @@ function initCpbSetupPage() {
         showResult('cs-whatif-result', null, 'Enter the RBC unit volume and Hct first.');
       } else if (Number.isFinite(whatIf.predictedHct)) {
         const change = whatIf.predictedHct - whatIfHct;
+        nextHct = whatIf.predictedHct;
         const hfDetail = matchRbcWithHf && whatIf.autoHfRemoved > 0
           ? ` · Total HF ${Math.round(whatIf.totalHfRemoved)} mL (${Math.round(whatIf.autoHfRemoved)} mL RBC-matched${additionalUfRemoved > 0 ? ` + ${Math.round(additionalUfRemoved)} mL` : ''})`
           : '';
@@ -12273,6 +12384,11 @@ function initCpbSetupPage() {
     } else {
       showResult('cs-whatif-result', null, 'Needs weight and a current Hct.');
     }
+    // The large Hct in the summary is the prediction at CPB start; an entered current Hct is shown beside it.
+    const hasPlannedChange = plannedRbcUnits > 0 || plannedFluid > 0 || additionalUfRemoved > 0;
+    const currentHctText = hasCurrentHct
+      ? `Current ${currentHct.toFixed(1)}% (entered)${hasPlannedChange && nextHct !== null ? ` → ${nextHct.toFixed(1)}% after planned changes (estimate)` : ''}` : '';
+    setText('cs-sum-cur-hct', currentHctText);
 
     // Step 3
     if (plan.plannedFlow) {
@@ -12281,10 +12397,21 @@ function initCpbSetupPage() {
     } else {
       showResult('cs-flow-result', null, 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
     }
-    // The live flow starts at the planned flow rounded up to 0.1 L/min, so it begins at or above target.
-    const liveFlow = live.flow !== undefined ? live.flow : (plan.plannedFlow ? Math.ceil(plan.plannedFlow * 10) / 10 : null);
-    const liveHb = live.hb !== undefined ? live.hb : (plan.hb !== null ? Math.round(plan.hb * 10) / 10 : null);
+    const liveFlow = live.flow !== undefined ? live.flow : computeCpbSetupStartFlow(plan.plannedFlow, patientType);
+    // Live Hb follows an entered current Hct, else the predicted Hct, until it is set by hand.
+    // An invalid current Hct gives no Hb, rather than falling back to the prediction unnoticed.
+    const predictedHb = currentHctError ? null : plan.hb;
+    const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : predictedHb;
+    const liveHb = live.hb !== undefined ? live.hb : (followedHb !== null ? Math.round(followedHb * 10) / 10 : null);
     const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
+    // Change the scale only when it differs, so it never moves under a thumb being dragged.
+    const scale = getCpbSetupFlowScale(plan.plannedFlow, patientType);
+    const scaleKey = `${scale.min}|${scale.max}|${scale.step}`;
+    const scaledFlowInput = el('cs-live-flow');
+    if (scaledFlowInput && scaleKey !== flowScaleKey) {
+      flowScaleKey = scaleKey;
+      ['min', 'max', 'step'].forEach(name => { scaledFlowInput[name] = String(scale[name]); });
+    }
     // Sliders follow the plan until moved; a slider is disabled while its value cannot be known yet.
     [['cs-live-flow', liveFlow, 2, 'L/min'], ['cs-live-hb', liveHb, 1, 'g/dL'], ['cs-live-pao2', livePao2, 0, 'mmHg']].forEach(([id, value, digits]) => {
       const input = el(id);
@@ -12301,6 +12428,16 @@ function initCpbSetupPage() {
       }
       setText(`${id}-value`, value === null ? '–' : Number(value).toFixed(digits));
     });
+    // Say which live values the user set and which still follow the plan.
+    const liveSource = (key, planText) => (live[key] !== undefined ? 'Entered' : planText);
+    setText('cs-live-flow-source', liveFlow === null ? '' : liveSource('flow', 'From plan, rounded up'));
+    setText('cs-live-hb-source', liveHb === null ? (currentHctError ? 'Correct the current Hct' : '') : liveSource('hb', hasCurrentHct ? 'From current Hct' : 'From predicted Hct'));
+    setText('cs-live-pao2-source', livePao2 === null ? '' : liveSource('pao2', 'From plan'));
+    const enteredLive = [['flow', 'flow'], ['hb', 'Hb'], ['pao2', 'PaO₂']].filter(([key]) => live[key] !== undefined).map(([, label]) => label);
+    const liveSourceParts = [];
+    if (live.hb === undefined && hasCurrentHct) liveSourceParts.push('Hb from current Hct');
+    if (enteredLive.length) liveSourceParts.push(`entered: ${enteredLive.join(', ')}`);
+    const liveSourceSummary = liveSourceParts.join(' · ') || 'all from plan';
     // Step 4 has its own copy of the live flow slider; both edit the same live flow.
     const stepFlowInput = el('cs-live-flow');
     const cannFlowInput = el('cs-cann-live-flow');
@@ -12308,6 +12445,7 @@ function initCpbSetupPage() {
       cannFlowInput.disabled = stepFlowInput.disabled;
       cannFlowInput.min = stepFlowInput.min;
       cannFlowInput.max = stepFlowInput.max;
+      cannFlowInput.step = stepFlowInput.step;
       if (liveFlow !== null && document.activeElement !== cannFlowInput) cannFlowInput.value = String(liveFlow);
     }
     setText('cs-cann-live-flow-value', liveFlow === null ? '–' : Number(liveFlow).toFixed(2));
@@ -12352,7 +12490,7 @@ function initCpbSetupPage() {
     setText('cs-sum-flow', fixed(plan.plannedFlow, 2));
     setText('cs-sum-target', targetDo2i > 0 ? `DO₂i ${targetDo2i}` : '');
     setText('cs-sum-do2', liveResult ? String(Math.round(liveResult.do2i)) : '–');
-    setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)}` : '');
+    setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)} · ${liveSourceSummary}` : '');
     renderCannulation(liveFlow);
     renderHeparinProtamine({ patientType, heightCm, weightKg, bsaMethod });
     const miniParts = [];
@@ -12453,6 +12591,8 @@ function initCpbSetupPage() {
       setValue('cs-whatif-match-rbc-hf', true);
       // Blank (placeholder 0) is calculated as 0, so there is no 0 to delete before typing.
       ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed'].forEach(id => setValue(id, ''));
+      lastPatientType = 'adult_m';
+      ufhReviewFrom = null;
       setValue('cs-pttype', 'adult_m');
       applyProtocolDefaults();
       clearCpbSetupCase();
@@ -12484,11 +12624,12 @@ function initCpbSetupPage() {
   const cpbDefaultsConfig = {
     containerId: 'cs-institution-defaults',
     keys: CPB_SETUP_DEFAULT_KEYS,
-    note: 'Heparin dose is saved from adult cases only; EBV coefficient and circuit prime heparin only when entered.',
+    note: 'Prime volume and heparin dose are saved from adult cases only; EBV coefficient and circuit prime heparin only when entered.',
     readCurrentValues: () => {
       const result = { values: {}, invalidLabels: [] };
       const patientType = el('cs-pttype')?.value || 'adult_m';
-      collectInstitutionDefaultInput(result, 'primeVolumeMl', el('cs-prime')?.value);
+      // The saved prime starts adult cases, so a pediatric prime never overwrites it.
+      if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'primeVolumeMl', el('cs-prime')?.value);
       // RBC unit values are saved together, and only when both are valid (as the RBC Save button does).
       if (rbc.volume > 0 && rbc.hct > 0) {
         collectInstitutionDefaultInput(result, 'rbcUnitVolumeMl', rbc.volume);
@@ -12538,6 +12679,7 @@ function initCpbSetupPage() {
       ...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),
       `Patient: ${text('cs-summary-patient')}`,
       `Hct: ${text('cs-summary-hct')}`,
+      ...(text('cs-sum-cur-hct') ? [`During CPB: ${text('cs-sum-cur-hct')}`] : []),
       `Flow & DO2: ${text('cs-summary-flow')}${text('cs-sum-live') ? ` (live ${text('cs-sum-live')})` : ''}`,
       `Cannulation: ${text('cs-summary-cannula')}`];
     const cannulaRows = el('cs-sum-cannula')?.querySelectorAll ? Array.from(el('cs-sum-cannula').querySelectorAll('.cs-sum-line')) : [];
@@ -12545,7 +12687,11 @@ function initCpbSetupPage() {
       const parts = Array.from(row.children).map(child => String(child.textContent).replace(/\u00a0/g, ' ').trim());
       lines.push(`  ${parts[0]}: ${row.getAttribute('data-full') || parts[1]}`);
     });
-    lines.push(`Heparin: ${text('cs-summary-heparin')}`, `Protamine: ${text('cs-summary-protamine')}`,
+    const ufhGiven = describeCpbSetupUfhGiven({
+      initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'), prime: numberValue('cs-hep-prime'),
+      initialIsPlan: hepGivenFollowsPlan && Boolean(plannedBolus)
+    });
+    lines.push(`Planned heparin: ${text('cs-summary-heparin')}`, `UFH given: ${ufhGiven}`, `Protamine: ${text('cs-summary-protamine')}`,
       'Reference values (manufacturer curves, published formulas). Check against your institutional protocol.');
     return lines.join('\n');
   };
