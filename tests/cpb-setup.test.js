@@ -308,7 +308,7 @@ vm.runInContext(['isFiniteNumber', 'normalizePressureDropSeries', 'normalizePres
   'cpbSetupCannulaGroupFor', 'cpbSetupCannulaSizeLabel', 'cpbSetupCannulaFr', 'cpbSetupCannulaMedium', 'cpbSetupCannulaKey',
   'buildCpbSetupCannulaCatalog', 'cpbSetupCannulaDeltaP', 'cpbSetupVenousShares', 'cpbSetupVenousConfigLabel',
   'createCpbSetupCannulaState', 'sanitizeCpbSetupCannulaState'].map(extract).join('\n')
-  + '\nthis.api = { normalizePressureDropEntry, interpolatePressureDropForEntry, getPressureDropSeries, CPB_SETUP_CANNULA_GROUPS, CPB_SETUP_ARTERIAL_SITES, CPB_SETUP_VENOUS_SITES, cpbSetupCannulaSizeLabel, cpbSetupCannulaFr, buildCpbSetupCannulaCatalog, cpbSetupCannulaDeltaP, cpbSetupVenousShares, cpbSetupVenousConfigLabel, sanitizeCpbSetupCannulaState };', cannContext);
+  + '\nthis.api = { normalizePressureDropEntry, interpolatePressureDropForEntry, getPressureDropSeries, CPB_SETUP_UPPER_VENOUS_SITES, CPB_SETUP_CANNULA_GROUPS, CPB_SETUP_ARTERIAL_SITES, CPB_SETUP_VENOUS_SITES, cpbSetupCannulaSizeLabel, cpbSetupCannulaFr, buildCpbSetupCannulaCatalog, cpbSetupCannulaDeltaP, cpbSetupVenousShares, cpbSetupVenousConfigLabel, sanitizeCpbSetupCannulaState };', cannContext);
 const cann = cannContext.api;
 const normalized = cannulaData.map(cann.normalizePressureDropEntry);
 const catalog = cann.buildCpbSetupCannulaCatalog(normalized);
@@ -380,6 +380,16 @@ const femShares = shares(['svc', 'rfv', 'lfv'], 40);
 close(femShares.svc, 0.4, 9, 'SVC share'); close(femShares.rfv, 0.3, 9, 'RFV share'); close(femShares.lfv, 0.3, 9, 'LFV share');
 assert.deepStrictEqual(shares(['rfv', 'lfv']), { rfv: 0.5, lfv: 0.5 });
 assert.deepStrictEqual(shares(['rijv', 'rfv'], 35), { rijv: 0.35, rfv: 0.65 }, 'Rt IJV takes the upper share like the SVC');
+// The split panel and the cannula blocks must read the same shares: computing the upper flow as
+// flow × split ÷ 100 instead rounded 4.10 L/min at 35% to 1.44 while the cannula itself showed 1.43.
+for (const [ids, split, flowLmin] of [[['rijv', 'rfv'], 35, 4.1], [['svc', 'ivc'], 35, 4.1], [['svc', 'rfv', 'lfv'], 40, 5.2], [['svc', 'ivc'], 55, 3.33]]) {
+  const flowShares = shares(ids, split);
+  const sumOf = (upper) => ids.filter(id => cann.CPB_SETUP_UPPER_VENOUS_SITES.includes(id) === upper).reduce((total, id) => total + flowShares[id], 0);
+  const upperText = (flowLmin * sumOf(true)).toFixed(2);
+  const lowerText = (flowLmin * sumOf(false)).toFixed(2);
+  assert.strictEqual(upperText, (flowLmin * flowShares[ids[0]]).toFixed(2), `Panel and cannula agree on the upper flow at ${split}%`);
+  close(Number(upperText) + Number(lowerText), flowLmin, 2, `Split flows add up to ${flowLmin} L/min`);
+}
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['rijv', 'rfv']), 'Rt IJV + femoral v.');
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'ivc']), 'Bicaval (SVC + IVC)');
 assert.strictEqual(cann.cpbSetupVenousConfigLabel(['svc', 'rfv']), 'Bicaval (SVC + femoral v.)');
@@ -604,6 +614,9 @@ assert(initSource.includes('const followedHb = hasCurrentHct ? currentHct / CPB_
 assert(initSource.includes("validateHctPercent(currentHct, 'Current Hct')") && initSource.includes('const predictedHb = currentHctError ? null : plan.hb;')
   && /CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*'cs-cur-hct-warning'/.test(mainJs), 'An impossible current Hct gives no live Hb and is flagged');
 assert(initSource.includes('if (backToEntryGroup && currentEntries === ufhReviewEntries) {'), 'The UFH review closes on return only if the amounts are unchanged');
+assert(initSource.includes("setText('cs-copy-status', '');"), 'New case clears the previous copy confirmation');
+assert(initSource.includes('const upperFlowShare = sumShares(') && !initSource.includes('flowLmin * cannula.split / 100'),
+  'The split panel reads the shared venous shares, not its own percentage arithmetic');
 assert(initSource.includes("const duringCpbEntryIds = ['cs-cur-hct', 'cs-net-io-added', 'cs-net-io-removed', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed'];")
   && initSource.includes("resetLive();\n    duringCpbEntryIds.forEach(id => setValue(id, ''));"), 'A patient group change clears the previous current Hct and fluid entries');
 // RBC above a fixed total prime is reported with the excess.

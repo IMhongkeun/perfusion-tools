@@ -11845,8 +11845,13 @@ function initCpbSetupPage() {
     if (shareNote && shareNote.classList) shareNote.classList.toggle('hidden', !(cannula.ven.length > 1 && !hasSvcSplit));
     if (svcSplit && document.activeElement !== svcSplit) svcSplit.value = String(cannula.split);
     setText('cs-svc-split-value', `${upperLabel || 'SVC'} ${cannula.split}% · lower ${100 - cannula.split}%`);
+    // The panel reads the same shares as the cannula blocks and the ΔP lookups, so the two cannot differ by
+    // a rounding step (4.10 L/min at 35% once showed 1.44 here and 1.43 on the cannula).
+    const sumShares = (ids) => ids.reduce((total, id) => total + (shares[id] || 0), 0);
+    const upperFlowShare = sumShares(cannula.ven.filter(id => CPB_SETUP_UPPER_VENOUS_SITES.includes(id)));
+    const lowerFlowShare = sumShares(cannula.ven.filter(id => !CPB_SETUP_UPPER_VENOUS_SITES.includes(id)));
     setText('cs-split-flows', hasFlow
-      ? keepUnits(`${upperLabel || 'SVC'} ${(flowLmin * cannula.split / 100).toFixed(2)} L/min · lower ${(flowLmin * (100 - cannula.split) / 100).toFixed(2)} L/min · each cannula's ΔP uses its share`)
+      ? keepUnits(`${upperLabel || 'SVC'} ${(flowLmin * upperFlowShare).toFixed(2)} L/min · lower ${(flowLmin * lowerFlowShare).toFixed(2)} L/min · each cannula's ΔP uses its share`)
       : 'Each venous cannula\'s ΔP uses its share of the flow.');
 
     // Rebuild the site blocks, keeping keyboard focus on the same control.
@@ -12591,6 +12596,8 @@ function initCpbSetupPage() {
       ['cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed', 'cs-net-io-added', 'cs-net-io-removed'].forEach(id => setValue(id, ''));
       lastPatientType = 'adult_m';
       ufhReviewFrom = null;
+      // The previous case's "Summary copied." must not stand beside an empty summary.
+      setText('cs-copy-status', '');
       setValue('cs-pttype', 'adult_m');
       applyProtocolDefaults();
       clearCpbSetupCase();
