@@ -141,7 +141,9 @@ for (const missingId of requiredGdpIds) {
   assert.doesNotThrow(() => api.updateGDP());
   assert.strictEqual(elements.bsa.value, '1.82', 'GDP should retain shared automatic BSA calculation');
   assert.strictEqual(elements['cao2-result'].innerHTML, '13.71 <span class="text-xs font-medium text-slate-300">mL O₂/dL</span>');
-  assert.strictEqual(elements['required-flow'].innerHTML, '3.72 <span class="text-xs font-medium text-slate-300">L/min</span>');
+  // An automatic BSA is used at full precision (1.8181 for 170 cm / 70 kg), not at the two decimals
+  // the field shows, so this page and the CPB Setup page agree on one patient's numbers.
+  assert.strictEqual(elements['required-flow'].innerHTML, '3.71 <span class="text-xs font-medium text-slate-300">L/min</span>');
   assert.strictEqual(elements['current-do2i'].innerHTML, '339 <span class="text-xs font-medium text-slate-300">mL/min/m²</span>');
 }
 
@@ -206,6 +208,22 @@ for (const [name, fixture] of [
   const { api } = loadRuntime(idsFromHtml('gdp/index.html'));
   assert.strictEqual(api.hasGdpCalculatorDom(), true, 'GDP page must follow the GDP initialization path');
   assert.doesNotThrow(() => { if (api.hasGdpCalculatorDom()) api.updateGDP(); });
+}
+
+// A BSA the user types is used exactly as typed, even when it equals the rounded automatic value:
+// 1.82 entered by hand gives 3.72 L/min where the unrounded 1.8181 behind the same display gives 3.71.
+{
+  const elements = makeValidGdpElements();
+  const { api } = loadRuntime(elements);
+  api.bindGdpControls();
+  api.updateGDP();
+  assert.strictEqual(elements.bsa.value, '1.82');
+  assert(elements['required-flow'].innerHTML.startsWith('3.71 '), 'Automatic BSA keeps its full precision');
+  elements.bsa.value = '1.82'; elements.bsa.dispatch('input');
+  assert.strictEqual(elements['bsa-hint'].innerHTML, 'manual');
+  assert(elements['required-flow'].innerHTML.startsWith('3.72 '), 'A typed BSA is used exactly as typed');
+  elements.h_cm.value = '171'; elements.h_cm.dispatch('input');
+  assert(elements['required-flow'].innerHTML.startsWith('3.72 '), 'A typed BSA survives a height change');
 }
 
 // Exercise the ambiguous 28°C scenario through the production controls. Temperature
@@ -365,7 +383,7 @@ for (const [value, badInput] of [['-1', false], ['0', false], ['1e309', false], 
   assert.strictEqual(elements['gdp-adequacy-bar'].style.width, '0%');
   assert(elements['gdp-warning'].textContent.includes('Current flow'));
   assert(!elements['gdp-warning'].classList.contains('hidden'));
-  assert(elements['required-flow'].innerHTML.startsWith('3.72 '), 'Valid target-flow planning is independent of invalid current flow.');
+  assert(elements['required-flow'].innerHTML.startsWith('3.71 '), 'Valid target-flow planning is independent of invalid current flow.');
   elements.flow.value = '';
   elements.flow.validity.badInput = false;
   api.updateGDP();

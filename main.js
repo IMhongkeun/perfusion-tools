@@ -3212,6 +3212,9 @@ function hasGdpCalculatorDom() {
   const GDP_DEFAULT_TEMPERATURE_C = 37;
   let lastChangedId = null;
   let bsaManualOverride = false;
+  // The BSA field shows two decimals, but DO2i and the required flow are computed from the unrounded
+  // value behind it, so the GDP page and the CPB Setup page report the same DO2i for one patient.
+  let autoBsaExact = null;
   let targetDO2i = 280;
   let targetMode = 'preset'; // 'preset' | 'custom'
 
@@ -3223,7 +3226,11 @@ function hasGdpCalculatorDom() {
   }
 
   function getGdpInputs() {
-    const bsaVal = el('bsa').value;
+    // A BSA the user typed is used exactly as typed; an auto-filled one keeps its full precision.
+    const bsaShown = el('bsa').value;
+    const bsaVal = !bsaManualOverride && autoBsaExact && bsaShown === autoBsaExact.toFixed(2)
+      ? String(autoBsaExact)
+      : bsaShown;
     const hbVal = el('hb').value;
     const sao2Val = el('sao2').value;
     const pao2Val = el('pao2').value;
@@ -3309,6 +3316,7 @@ function updateBSA() {
   const method = methodInput.value;
   const v = computeBSA(h, w, method);
   const out = v ? v.toFixed(2) : '';
+  autoBsaExact = v || null;
   bsaOutput.value = out;
   setText('bsa-hint', out ? 'calculated' : 'auto-calc');
 }
@@ -3578,6 +3586,7 @@ function resetGDP() {
   // Reset returns to the user's saved target DO2i when one exists, otherwise to the site default.
   applyGdpTargetDefault();
   bsaManualOverride = false;
+  autoBsaExact = null;
   const cao2El = el('cao2');
   if (cao2El) cao2El.value = '';
   const tempInput = el('gdp-temp-c');
