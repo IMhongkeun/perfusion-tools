@@ -279,7 +279,7 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
-assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom }'));
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom, ufhReviewEntries }'));
 // Initial UFH given follows the step 5 plan until typed; the choice survives a reload; older cases keep their value.
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '18000' }, live: {}, rbc: null, givenManual: true }, t0, fakeStorage));
 assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, true, 'A typed amount stays typed after reload');
@@ -564,7 +564,8 @@ assert.strictEqual(switchApi.describeCpbSetupUfhGiven({ initialGiven: 20000, add
   'initial 20,000 U · additional 5,000 U · circuit prime 3,000 U');
 assert.strictEqual(switchApi.describeCpbSetupUfhGiven({ initialGiven: 21600, additional: null, prime: -1, initialIsPlan: true }),
   'initial 21,600 U (planned, not entered) · additional 0 U · circuit prime invalid entry');
-assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: null, ufhReviewFrom: 'adult_m' }, t0, fakeStorage));
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: null, ufhReviewFrom: 'adult_m', ufhReviewEntries: '20000|||' }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).ufhReviewEntries, '20000|||');
 assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).ufhReviewFrom, 'adult_m', 'An unanswered UFH review survives a reload');
 assert(initSource.includes("if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'primeVolumeMl'"), 'Prime default is saved from adult cases only');
 assert(/CPB_SETUP_SUMMARY_WARNING_IDS = \['cs-ufh-review-text'/.test(mainJs), 'UFH review is repeated in the copied and printed summary');
@@ -575,8 +576,11 @@ for (const id of ['cs-sum-cur-hct', 'cs-prime-rbc-warning', 'cs-live-flow-source
   assert(html.includes(`id="${id}"`) && initSource.includes(`'${id}'`), `${id} is on the page and updated`);
 }
 assert(initSource.includes("`During CPB: ${text('cs-sum-cur-hct')}`"), 'Copied summary includes the entered current Hct');
-assert(initSource.includes('const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : plan.hb;')
+assert(initSource.includes('const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : predictedHb;')
   && initSource.includes("hasCurrentHct ? 'From current Hct' : 'From predicted Hct'"), 'Live Hb follows an entered current Hct and says so');
+assert(initSource.includes("validateHctPercent(currentHct, 'Current Hct')") && initSource.includes('const predictedHb = currentHctError ? null : plan.hb;')
+  && /CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*'cs-cur-hct-warning'/.test(mainJs), 'An impossible current Hct gives no live Hb and is flagged');
+assert(initSource.includes('if (backToEntryGroup && currentEntries === ufhReviewEntries) {'), 'The UFH review closes on return only if the amounts are unchanged');
 // RBC above a fixed total prime is reported with the excess.
 const overPrime = computeCpbSetupPlan({ ...base, primeRbcUnits: 5, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, replaceCrystalloidInPrime: true });
 assert.strictEqual(overPrime.rbcExceedsPrime, true);

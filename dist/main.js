@@ -11102,7 +11102,8 @@ function readCpbSetupCase(now = Date.now(), storage = getCpbSetupCaseStorage()) 
     const givenManual = typeof parsed.givenManual === 'boolean' ? parsed.givenManual : null;
     // Patient type the UFH entries were made for, while they still need review after a type change.
     const ufhReviewFrom = Object.prototype.hasOwnProperty.call(CPB_SETUP_PATIENT_LABELS, parsed.ufhReviewFrom) ? parsed.ufhReviewFrom : null;
-    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula, givenManual, ufhReviewFrom };
+    const ufhReviewEntries = typeof parsed.ufhReviewEntries === 'string' ? parsed.ufhReviewEntries.slice(0, 160) : '';
+    return { startedAt: Number(parsed.startedAt) || Number(parsed.savedAt), savedAt: Number(parsed.savedAt), fields, live, rbc, cannula, givenManual, ufhReviewFrom, ufhReviewEntries };
   } catch (_) {
     return null;
   }
@@ -11114,7 +11115,7 @@ function writeCpbSetupCase(caseData, now = Date.now(), storage = getCpbSetupCase
     storage.setItem(CPB_SETUP_CASE_STORAGE_KEY, JSON.stringify({
       version: 1, startedAt: caseData.startedAt || now, savedAt: now,
       fields: caseData.fields, live: caseData.live, rbc: caseData.rbc, cannula: caseData.cannula, givenManual: caseData.givenManual === true,
-      ufhReviewFrom: caseData.ufhReviewFrom || null
+      ufhReviewFrom: caseData.ufhReviewFrom || null, ufhReviewEntries: caseData.ufhReviewEntries || ''
     }));
     return true;
   } catch (_) {
@@ -11453,7 +11454,7 @@ function computeCpbSetupProtamine({ basis = 'total', ratio, initialGiven, additi
 }
 
 // Page warnings repeated at the top of a copied or printed summary when they are showing.
-const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-ufh-review-text', 'cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-prime-rbc-warning', 'cs-sao2-warning', 'cs-hep-high',
+const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-ufh-review-text', 'cs-height-warning', 'cs-weight-warning', 'cs-pre-hct-warning', 'cs-prime-rbc-warning', 'cs-cur-hct-warning', 'cs-sao2-warning', 'cs-hep-high',
   'cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn'];
 
 // Institution defaults the CPB setup page uses (and can save from its Institution defaults box).
@@ -11955,8 +11956,12 @@ function initCpbSetupPage() {
   // --- Patient type change during a case ---
   let lastPatientType = el('cs-pttype')?.value || 'adult_m';
   let ufhReviewFrom = storedCase ? storedCase.ufhReviewFrom : null;
+  // The UFH entries as they were at that change, to tell later whether they were edited since.
+  let ufhReviewEntries = storedCase ? storedCase.ufhReviewEntries : '';
   const ufhEntryIds = ['cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-custom-ref'];
-  const hasUfhEntries = () => ufhEntryIds.some(id => (id !== 'cs-hep-given' || !hepGivenFollowsPlan) && String(el(id)?.value ?? '').trim() !== '');
+  // An initial amount that only follows the plan is not an entry.
+  const readUfhEntries = () => ufhEntryIds.map(id => (id === 'cs-hep-given' && hepGivenFollowsPlan ? '' : String(el(id)?.value ?? '').trim()));
+  const hasUfhEntries = () => readUfhEntries().some(entry => entry !== '');
   // Live values and the prime belong to the previous patient size, so they go back to the plan or default.
   // Recorded UFH is never deleted on its own: it is flagged until the user keeps or clears it.
   const handlePatientTypeChange = (patientType) => {
@@ -11967,9 +11972,18 @@ function initCpbSetupPage() {
     if (isPediatricType(previousType) !== isPediatricType(patientType)) {
       setValue('cs-prime', isPediatricType(patientType) ? '' : (saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl));
     }
-    if (ufhReviewFrom === null) ufhReviewFrom = previousType;
-    // Back to the type the UFH was entered for: nothing left to review.
-    if (getCpbSetupPatientGroup(ufhReviewFrom) === getCpbSetupPatientGroup(patientType)) ufhReviewFrom = null;
+    const currentEntries = readUfhEntries().join('|');
+    const backToEntryGroup = ufhReviewFrom !== null && getCpbSetupPatientGroup(ufhReviewFrom) === getCpbSetupPatientGroup(patientType);
+    if (backToEntryGroup && currentEntries === ufhReviewEntries) {
+      // Back to the type these same amounts were entered for: nothing left to review.
+      ufhReviewFrom = null;
+      return;
+    }
+    // Amounts edited since the change may belong to the type just left, so the review stays open.
+    if (ufhReviewFrom === null || backToEntryGroup) {
+      ufhReviewFrom = previousType;
+      ufhReviewEntries = currentEntries;
+    }
   };
   const renderUfhReview = (patientType) => {
     if (!hasUfhEntries()) ufhReviewFrom = null;
@@ -12125,7 +12139,7 @@ function initCpbSetupPage() {
       const input = el(id);
       if (input) fields[id] = input.type === 'checkbox' ? (input.checked ? '1' : '0') : String(input.value ?? '');
     });
-    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom }, now);
+    const kept = writeCpbSetupCase({ startedAt: caseState.startedAt, fields, live: { ...live }, rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom, ufhReviewEntries }, now);
     setText('cs-case-status', kept
       ? `Case kept on this device since ${clockTime(caseState.startedAt)} · New case clears it.`
       : 'This browser is blocking storage: values will be lost if you leave the page.');
@@ -12321,6 +12335,10 @@ function initCpbSetupPage() {
     const plannedFluid = hctNumberValue('cs-add-fluid') ?? 0;
     const additionalUfRemoved = hctNumberValue('cs-uf-removed') ?? 0;
     const currentHctInput = el('cs-cur-hct');
+    // A blank current Hct is optional. An entered one must be a possible percentage before anything uses it.
+    const currentHctError = currentHct === null ? '' : validateHctPercent(currentHct, 'Current Hct');
+    const hasCurrentHct = currentHct !== null && !currentHctError;
+    showInputWarning('cs-cur-hct-warning', currentHctError ? `${currentHctError} Live Hb does not use it.` : getPlausibleRangeWarning('hematocritPercent', currentHct));
     if (currentHctInput) currentHctInput.placeholder = plan.hct !== null ? plan.hct.toFixed(1) : '';
     const whatIfHct = currentHct ?? plan.hct;
     let nextHct = null;
@@ -12365,7 +12383,7 @@ function initCpbSetupPage() {
     }
     // The large Hct in the summary is the prediction at CPB start; an entered current Hct is shown beside it.
     const hasPlannedChange = plannedRbcUnits > 0 || plannedFluid > 0 || additionalUfRemoved > 0;
-    const currentHctText = currentHct > 0
+    const currentHctText = hasCurrentHct
       ? `Current ${currentHct.toFixed(1)}% (entered)${hasPlannedChange && nextHct !== null ? ` → ${nextHct.toFixed(1)}% after planned changes (estimate)` : ''}` : '';
     setText('cs-sum-cur-hct', currentHctText);
 
@@ -12378,8 +12396,9 @@ function initCpbSetupPage() {
     }
     const liveFlow = live.flow !== undefined ? live.flow : computeCpbSetupStartFlow(plan.plannedFlow, patientType);
     // Live Hb follows an entered current Hct, else the predicted Hct, until it is set by hand.
-    const hasCurrentHct = currentHct > 0;
-    const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : plan.hb;
+    // An invalid current Hct gives no Hb, rather than falling back to the prediction unnoticed.
+    const predictedHb = currentHctError ? null : plan.hb;
+    const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : predictedHb;
     const liveHb = live.hb !== undefined ? live.hb : (followedHb !== null ? Math.round(followedHb * 10) / 10 : null);
     const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
     // Change the scale only when it differs, so it never moves under a thumb being dragged.
@@ -12409,7 +12428,7 @@ function initCpbSetupPage() {
     // Say which live values the user set and which still follow the plan.
     const liveSource = (key, planText) => (live[key] !== undefined ? 'Entered' : planText);
     setText('cs-live-flow-source', liveFlow === null ? '' : liveSource('flow', 'From plan, rounded up'));
-    setText('cs-live-hb-source', liveHb === null ? '' : liveSource('hb', hasCurrentHct ? 'From current Hct' : 'From predicted Hct'));
+    setText('cs-live-hb-source', liveHb === null ? (currentHctError ? 'Correct the current Hct' : '') : liveSource('hb', hasCurrentHct ? 'From current Hct' : 'From predicted Hct'));
     setText('cs-live-pao2-source', livePao2 === null ? '' : liveSource('pao2', 'From plan'));
     const enteredLive = [['flow', 'flow'], ['hb', 'Hb'], ['pao2', 'PaO₂']].filter(([key]) => live[key] !== undefined).map(([, label]) => label);
     const liveSourceParts = [];
