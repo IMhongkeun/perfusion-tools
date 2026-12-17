@@ -12377,7 +12377,10 @@ function initCpbSetupPage() {
       showResult('cs-flow-result', null, 'Needs BSA (step 1), Hct (step 2), a target DO₂i, SaO₂ and PaO₂.');
     }
     const liveFlow = live.flow !== undefined ? live.flow : computeCpbSetupStartFlow(plan.plannedFlow, patientType);
-    const liveHb = live.hb !== undefined ? live.hb : (plan.hb !== null ? Math.round(plan.hb * 10) / 10 : null);
+    // Live Hb follows an entered current Hct, else the predicted Hct, until it is set by hand.
+    const hasCurrentHct = currentHct > 0;
+    const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : plan.hb;
+    const liveHb = live.hb !== undefined ? live.hb : (followedHb !== null ? Math.round(followedHb * 10) / 10 : null);
     const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
     // Change the scale only when it differs, so it never moves under a thumb being dragged.
     const scale = getCpbSetupFlowScale(plan.plannedFlow, patientType);
@@ -12406,10 +12409,13 @@ function initCpbSetupPage() {
     // Say which live values the user set and which still follow the plan.
     const liveSource = (key, planText) => (live[key] !== undefined ? 'Entered' : planText);
     setText('cs-live-flow-source', liveFlow === null ? '' : liveSource('flow', 'From plan, rounded up'));
-    setText('cs-live-hb-source', liveHb === null ? '' : liveSource('hb', 'From predicted Hct'));
+    setText('cs-live-hb-source', liveHb === null ? '' : liveSource('hb', hasCurrentHct ? 'From current Hct' : 'From predicted Hct'));
     setText('cs-live-pao2-source', livePao2 === null ? '' : liveSource('pao2', 'From plan'));
     const enteredLive = [['flow', 'flow'], ['hb', 'Hb'], ['pao2', 'PaO₂']].filter(([key]) => live[key] !== undefined).map(([, label]) => label);
-    const liveSourceSummary = enteredLive.length ? `entered: ${enteredLive.join(', ')}` : 'all from plan';
+    const liveSourceParts = [];
+    if (live.hb === undefined && hasCurrentHct) liveSourceParts.push('Hb from current Hct');
+    if (enteredLive.length) liveSourceParts.push(`entered: ${enteredLive.join(', ')}`);
+    const liveSourceSummary = liveSourceParts.join(' · ') || 'all from plan';
     // Step 4 has its own copy of the live flow slider; both edit the same live flow.
     const stepFlowInput = el('cs-live-flow');
     const cannFlowInput = el('cs-cann-live-flow');

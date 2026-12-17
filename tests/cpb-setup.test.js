@@ -575,6 +575,8 @@ for (const id of ['cs-sum-cur-hct', 'cs-prime-rbc-warning', 'cs-live-flow-source
   assert(html.includes(`id="${id}"`) && initSource.includes(`'${id}'`), `${id} is on the page and updated`);
 }
 assert(initSource.includes("`During CPB: ${text('cs-sum-cur-hct')}`"), 'Copied summary includes the entered current Hct');
+assert(initSource.includes('const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : plan.hb;')
+  && initSource.includes("hasCurrentHct ? 'From current Hct' : 'From predicted Hct'"), 'Live Hb follows an entered current Hct and says so');
 // RBC above a fixed total prime is reported with the excess.
 const overPrime = computeCpbSetupPlan({ ...base, primeRbcUnits: 5, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, replaceCrystalloidInPrime: true });
 assert.strictEqual(overPrime.rbcExceedsPrime, true);
