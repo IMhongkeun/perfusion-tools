@@ -2197,13 +2197,18 @@ function setHepDoseButtons(activeDose) {
   });
 }
 
+const CPB_HEPARIN_ABW_FACTOR = 0.4;
+
 function computeHeparinPlan({ heightCm, weightKg, sex, doseUnit, weightStrategy, bsaMethod = 'DuBois' }) {
   if (!(heightCm > 0) || !(weightKg > 0)) return null;
   const bmi = weightKg / Math.pow(heightCm / 100, 2);
   const ibw = computeDevineIbw(heightCm, sex) || weightKg;
   const excess = weightKg - ibw;
-  const abwStandard = ibw + 0.4 * excess;
-  const abwSuperObese = ibw + 0.3 * excess;
+  // Adjusted body weight uses one factor, 0.4, at every BMI of 30 or more.
+  // 0.4 is the factor with direct comparative data in obesity (Myzienski, Pharmacotherapy 2010;30:324;
+  // Nguyen, Hosp Pharm 2025;60:601-7, both heparin infusions for venous thromboembolism, not CPB).
+  // No CPB guideline or trial sets a factor or a BMI cut-off, so no second factor is applied above BMI 40.
+  const abwStandard = ibw + CPB_HEPARIN_ABW_FACTOR * excess;
 
   let dosingWeight = weightKg;
   let strategyLabel = 'TBW (Standard)';
@@ -2213,14 +2218,11 @@ function computeHeparinPlan({ heightCm, weightKg, sex, doseUnit, weightStrategy,
     if (bmi < 30) {
       dosingWeight = weightKg;
       strategyLabel = 'TBW (Standard)';
-    } else if (bmi < 40) {
+    } else {
       dosingWeight = abwStandard;
       strategyLabel = 'ABW (0.4 correction)';
-      alertLevel = 'medium';
-    } else {
-      dosingWeight = abwSuperObese;
-      strategyLabel = 'ABW (0.3 super-obese)';
-      alertLevel = 'high';
+      // ACT becomes a less reliable guide as BMI rises, so the cue stays stronger above 40.
+      alertLevel = bmi >= 40 ? 'high' : 'medium';
     }
   } else if (weightStrategy === 'tbw') {
     dosingWeight = weightKg;
@@ -2229,7 +2231,7 @@ function computeHeparinPlan({ heightCm, weightKg, sex, doseUnit, weightStrategy,
     dosingWeight = ibw;
     strategyLabel = 'IBW (Manual)';
   } else if (weightStrategy === 'abw') {
-    dosingWeight = bmi >= 40 ? abwSuperObese : abwStandard;
+    dosingWeight = abwStandard;
     strategyLabel = 'ABW (Manual)';
   }
 
@@ -2250,7 +2252,6 @@ function computeHeparinPlan({ heightCm, weightKg, sex, doseUnit, weightStrategy,
     bmi,
     ibw,
     abw: abwStandard,
-    abwSuper: abwSuperObese,
     tbw: weightKg,
     dosingWeight,
     strategyLabel,
@@ -2452,21 +2453,18 @@ function updateHeparinUI() {
     const tbw = plan.tbw.toFixed(1);
     const ibw = plan.ibw.toFixed(1);
     const abw04 = plan.abw.toFixed(1);
-    const abw03 = plan.abwSuper.toFixed(1);
     if (weightStrategy === 'auto') {
       if (plan.bmi < 30) {
         weightBreakdown.innerHTML = `Dosing weight = TBW = ${tbw} kg (BMI < 30 → TBW used).`;
-      } else if (plan.bmi < 40) {
-        weightBreakdown.innerHTML = `ABW (0.4 rule) = IBW + 0.4 × (TBW − IBW)<br>= ${ibw} kg + 0.4 × (${tbw} − ${ibw}) kg<br>= ${abw04} kg`;
       } else {
-        weightBreakdown.innerHTML = `ABW (0.3 super-obese) = IBW + 0.3 × (TBW − IBW)<br>= ${ibw} kg + 0.3 × (${tbw} − ${ibw}) kg<br>= ${abw03} kg`;
+        weightBreakdown.innerHTML = `ABW (0.4 rule) = IBW + 0.4 × (TBW − IBW)<br>= ${ibw} kg + 0.4 × (${tbw} − ${ibw}) kg<br>= ${abw04} kg`;
       }
     } else if (weightStrategy === 'tbw') {
       weightBreakdown.innerHTML = `Dosing weight = TBW = ${tbw} kg (manual choice).`;
     } else if (weightStrategy === 'ibw') {
       weightBreakdown.innerHTML = `Dosing weight = IBW (Devine) = ${ibw} kg.`;
     } else {
-      weightBreakdown.innerHTML = `Dosing weight = ABW (manual) = ${abw04} kg (BMI < 40) or ${abw03} kg (BMI ≥ 40).`;
+      weightBreakdown.innerHTML = `Dosing weight = ABW (manual) = IBW + 0.4 × (TBW − IBW) = ${abw04} kg.`;
     }
     weightBreakdown.classList.remove('hidden');
   }
@@ -2554,9 +2552,9 @@ function updateHeparinUI() {
   const selectedDoseUnit = hepDoseUnit;
   const referenceDose = Math.round(referenceWeight * selectedDoseUnit);
   const referenceLabel = weightStrategy === 'auto' ? 'selected auto strategy' : plan.strategyLabel;
-  const sensAbwWeight = plan.bmi >= 40 ? plan.abwSuper : plan.abw;
+  const sensAbwWeight = plan.abw;
   const sensAbwDose = Math.round(sensAbwWeight * selectedDoseUnit);
-  setText('hep2-sens-abw-label', plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)');
+  setText('hep2-sens-abw-label', 'ABW (0.4)');
   const sensTbwDose = Math.round(plan.tbw * selectedDoseUnit);
   const sensIbwDose = Math.round(plan.ibw * selectedDoseUnit);
   setText('hep2-sens-abw-wt', `${sensAbwWeight.toFixed(1)} kg`);
@@ -12028,7 +12026,7 @@ function initCpbSetupPage() {
       const planText = plannedBolus ? String(plannedBolus) : '';
       if (String(el('cs-hep-given')?.value ?? '') !== planText) setValue('cs-hep-given', planText);
     }
-    const weightLabel = { auto: plan && plan.bmi >= 40 ? 'ABW (0.3)' : (plan && plan.bmi >= 30 ? 'ABW (0.4)' : 'TBW'), tbw: 'TBW', ibw: 'IBW', abw: plan && plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)' }[strategy];
+    const weightLabel = { auto: plan && plan.bmi >= 30 ? 'ABW (0.4)' : 'TBW', tbw: 'TBW', ibw: 'IBW', abw: 'ABW (0.4)' }[strategy];
     if (plan) {
       showResult('cs-hep-result', ['Bolus ', { value: `${fmtUnits(plan.initialBolus)} U` }],
         `${dose} U/kg × ${plan.dosingWeight.toFixed(1)} kg (${weightLabel}) · TBW ${plan.tbw.toFixed(1)} kg`);
@@ -12041,8 +12039,8 @@ function initCpbSetupPage() {
     toggleHidden('cs-hep-obese', !obese);
     toggleHidden('cs-hep-why', !obese);
     if (obese) {
-      const autoWeight = plan.bmi >= 40 ? plan.abwSuper : plan.abw;
-      setText('cs-hep-obese', keepUnits(`BMI ${plan.bmi.toFixed(1)}: consider an adjusted dosing weight. Auto uses ${plan.bmi >= 40 ? 'ABW (0.3)' : 'ABW (0.4)'} ${autoWeight.toFixed(1)} kg → ${fmtUnits(autoWeight * dose)} U · TBW ${fmtUnits(plan.tbwBolus)} U${plan.bmi >= 50 ? ' · BMI ≥ 50: ACT may be unreliable, consider heparin concentration or anti-Xa' : ''}. Reasons below.`));
+      const autoWeight = plan.abw;
+      setText('cs-hep-obese', keepUnits(`BMI ${plan.bmi.toFixed(1)}: consider an adjusted dosing weight. Auto uses ABW (0.4) ${autoWeight.toFixed(1)} kg → ${fmtUnits(autoWeight * dose)} U · TBW ${fmtUnits(plan.tbwBolus)} U${plan.bmi >= 50 ? ' · BMI ≥ 50: ACT may be unreliable, consider heparin concentration or anti-Xa' : ''}. Reasons below.`));
     }
     toggleHidden('cs-hep-high', !(plan && plan.isHighDose));
     setText('cs-sum-heparin', plan ? fmtUnits(plan.initialBolus) : '–');

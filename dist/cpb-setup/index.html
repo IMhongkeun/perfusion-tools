@@ -861,8 +861,8 @@
                     <ul class="space-y-1">
                       <li><strong>TBW</strong> (total body weight): the weight on the scale.</li>
                       <li><strong>IBW</strong> (ideal body weight, Devine): the expected weight for height and sex. Ignores extra weight, so it gives the lowest dose in obesity.</li>
-                      <li><strong>ABW</strong> (adjusted body weight): IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40. A middle ground in obesity.</li>
-                      <li><strong>Auto</strong>: BMI &lt; 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI ≥ 40 → ABW (0.3).</li>
+                      <li><strong>ABW</strong> (adjusted body weight): IBW + 0.4 × (TBW − IBW), at every BMI of 30 or more. A middle ground in obesity.</li>
+                      <li><strong>Auto</strong>: BMI &lt; 30 → TBW; BMI 30 or more → ABW (0.4). The sources are in the dosing weight section at the bottom of the page.</li>
                     </ul>
                   </div>
                   <div id="cs-hep-strategy-chips" class="cs-chip-row" data-role="ven"></div>
@@ -876,7 +876,7 @@
                   <summary class="cursor-pointer font-semibold">Why a dosing weight in obesity</summary>
                   <ul class="mt-2 list-disc space-y-1 pl-5">
                     <li>Blood volume does not rise in proportion to fat mass, so a dose on total body weight can overshoot in obesity.</li>
-                    <li>Auto (as on the Heparin Management page): TBW if BMI &lt; 30; ABW = IBW + 0.4 × (TBW − IBW) if BMI 30–40; ABW with 0.3 if BMI ≥ 40. IBW is Devine.</li>
+                    <li>Auto (as on the Heparin Management page): TBW if BMI &lt; 30; ABW = IBW + 0.4 × (TBW − IBW) if BMI is 30 or more. IBW is Devine. The 0.4 factor comes from heparin infusion studies in obesity, not from a CPB guideline.</li>
                     <li>Whatever weight is used, confirm anticoagulation with ACT (and heparin concentration or anti-Xa where available) under your local protocol.</li>
                   </ul>
                 </details>
@@ -931,11 +931,13 @@
 <li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
 <li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
 <li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose in obesity.</li>
-<li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), or 0.3 when BMI is 40 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
-<li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30–39.9 → ABW (0.4); BMI 40 or more → ABW (0.3).</li>
+<li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), at every BMI of 30 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
+<li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30 or more → ABW (0.4).</li>
 <li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>
-<li><strong>Evidence</strong>: in a trial of 60 obese CPB patients, 300 U/kg of TBW gave a higher heparin level after the bolus than 340 U/kg of IBW (6.5 vs 4.5 IU/mL) (Vienne et al., Eur J Anaesthesiol 2018). There is no single standard weight for obese patients; the 0.4 and 0.3 factors are this site's rule, not a guideline value.</li>
-<li>Whichever weight is used, confirm anticoagulation with ACT (and heparin concentration where available) under your local protocol. Children are dosed on total body weight.</li>
+<li><strong>Where the 0.4 factor comes from</strong>: a case report and literature review of heparin infusions for venous thromboembolism proposed IBW + 0.3 × (TBW − IBW) or IBW + 0.4 × (TBW − IBW) as the dosing weight in morbid obesity (Myzienski 2010). In obese patients on a heparin infusion, the 0.4 weight gave fewer supratherapeutic levels than total body weight (41.7% vs 64.7%, P = 0.022; class 3 obesity 38.5% vs 72.5%, P = 0.014), although only 24 of 477 patients were dosed that way (Nguyen 2025). Both are infusions for venous thromboembolism, not a CPB bolus.</li>
+<li><strong>CPB evidence for a lower dosing weight</strong>: obese patients given 300 IU/kg of total body weight reached a higher plasma heparin level than non-obese patients (5.91 vs 4.48 IU/mL three minutes after the bolus, P &lt; 0.0001) while ACT did not follow it, and the authors projected that 340 IU/kg of IBW would give about 4.5 IU/mL (Haas 2016). Their randomised trial of 60 obese patients, 300 IU/kg TBW against 340 IU/kg IBW, concluded that an IBW-adjusted regimen may avoid overdosing that ACT alone cannot detect (Vienne 2018). Dosing on lean body mass cut heparin and protamine by as much as 25% (Baker 2005), but in a randomised trial 26% of lean-weight patients needed extra heparin during CPB against 0% on actual body weight (Aykut 2018).</li>
+<li><strong>What is not established</strong>: no CPB guideline or trial sets a correction factor or a BMI cut-off. The heparin section of the 2024 EACTS/EACTAIC/EBCP CPB guideline does not address dosing weight in obesity, and a 2026 review recommends only starting from a lean or adjusted weight and then titrating to ACT. This page uses 0.4 at every BMI of 30 or more because that is the factor with direct comparative data. Until December 2026 it dropped to 0.3 above BMI 40, which no source supports and which made the dose fall as weight rose.</li>
+<li>Whichever weight is used, it is only a starting estimate: confirm anticoagulation with ACT (and heparin concentration or anti-Xa where available) under your local protocol. Children are dosed on total body weight.</li>
               </ul>
             </details>
 
