@@ -581,6 +581,8 @@ assert(initSource.includes('const followedHb = hasCurrentHct ? currentHct / CPB_
 assert(initSource.includes("validateHctPercent(currentHct, 'Current Hct')") && initSource.includes('const predictedHb = currentHctError ? null : plan.hb;')
   && /CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*'cs-cur-hct-warning'/.test(mainJs), 'An impossible current Hct gives no live Hb and is flagged');
 assert(initSource.includes('if (backToEntryGroup && currentEntries === ufhReviewEntries) {'), 'The UFH review closes on return only if the amounts are unchanged');
+assert(initSource.includes("const duringCpbEntryIds = ['cs-cur-hct', 'cs-net-io-added', 'cs-net-io-removed', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed'];")
+  && initSource.includes("resetLive();\n    duringCpbEntryIds.forEach(id => setValue(id, ''));"), 'A patient group change clears the previous current Hct and fluid entries');
 // RBC above a fixed total prime is reported with the excess.
 const overPrime = computeCpbSetupPlan({ ...base, primeRbcUnits: 5, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, replaceCrystalloidInPrime: true });
 assert.strictEqual(overPrime.rbcExceedsPrime, true);

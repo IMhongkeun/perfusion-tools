@@ -11958,17 +11958,20 @@ function initCpbSetupPage() {
   let ufhReviewFrom = storedCase ? storedCase.ufhReviewFrom : null;
   // The UFH entries as they were at that change, to tell later whether they were edited since.
   let ufhReviewEntries = storedCase ? storedCase.ufhReviewEntries : '';
+  const duringCpbEntryIds = ['cs-cur-hct', 'cs-net-io-added', 'cs-net-io-removed', 'cs-add-rbc-units', 'cs-add-fluid', 'cs-uf-removed'];
   const ufhEntryIds = ['cs-hep-given', 'cs-hep-additional', 'cs-hep-prime', 'cs-prot-custom-ref'];
   // An initial amount that only follows the plan is not an entry.
   const readUfhEntries = () => ufhEntryIds.map(id => (id === 'cs-hep-given' && hepGivenFollowsPlan ? '' : String(el(id)?.value ?? '').trim()));
   const hasUfhEntries = () => readUfhEntries().some(entry => entry !== '');
   // Live values and the prime belong to the previous patient size, so they go back to the plan or default.
+  // The During CPB entries are cleared too: that section is usually folded, and its current Hct drives live Hb.
   // Recorded UFH is never deleted on its own: it is flagged until the user keeps or clears it.
   const handlePatientTypeChange = (patientType) => {
     const previousType = lastPatientType;
     lastPatientType = patientType;
     if (getCpbSetupPatientGroup(previousType) === getCpbSetupPatientGroup(patientType)) return;
     resetLive();
+    duringCpbEntryIds.forEach(id => setValue(id, ''));
     if (isPediatricType(previousType) !== isPediatricType(patientType)) {
       setValue('cs-prime', isPediatricType(patientType) ? '' : (saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl));
     }
