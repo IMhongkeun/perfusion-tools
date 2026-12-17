@@ -412,6 +412,7 @@
               <button id="unit-tab-flow" data-unit-tab="flow" type="button" class="min-h-11 px-4 py-2 rounded-lg bg-accent-500/15 text-accent-700 dark:text-accent-300 text-sm font-semibold">flow</button>
               <button id="unit-tab-pressure" data-unit-tab="pressure" type="button" class="min-h-11 px-4 py-2 rounded-lg text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-primary-800 transition-colors">pressure</button>
               <button id="unit-tab-cannula" data-unit-tab="cannula" type="button" class="min-h-11 px-4 py-2 rounded-lg text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-primary-800 transition-colors">cannula size</button>
+              <button id="unit-tab-patient" data-unit-tab="patient" type="button" class="min-h-11 px-4 py-2 rounded-lg text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-primary-800 transition-colors">patient &amp; lab</button>
             </div>
 
             <div id="unit-panel-flow" class="space-y-6">
@@ -633,11 +634,109 @@
                 </section>
               </div>
             </div>
+
+            <div id="unit-panel-patient" class="space-y-6 hidden">
+              <p class="text-sm text-slate-600 dark:text-slate-300">Patient and laboratory units that differ between countries. Convert them here before entering values in the calculators, which take kg, cm, g/dL and mmHg.</p>
+              <div class="rounded-xl border border-slate-200 dark:border-primary-800 bg-slate-50/70 dark:bg-primary-900/40 p-4 space-y-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-primary-900 dark:text-white">Weight</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-300">US charts record pounds; the calculators take kilograms.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Value</span>
+                    <input id="unit-patient-weight" type="number" inputmode="decimal" step="0.1" min="0" placeholder="154" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white" />
+                  </label>
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">From unit</span>
+                    <select id="unit-patient-weight-from" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white">
+                        <option value="kg">kg</option>
+                        <option value="lb">lb (pounds)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">kg</div>
+                      <div id="unit-patient-weight-kg" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">lb</div>
+                      <div id="unit-patient-weight-lb" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                </div>
+              </div>
+              <div class="rounded-xl border border-slate-200 dark:border-primary-800 bg-slate-50/70 dark:bg-primary-900/40 p-4 space-y-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-primary-900 dark:text-white">Height</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-300">US charts record feet and inches; enter the total inches.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Value</span>
+                    <input id="unit-patient-height" type="number" inputmode="decimal" step="0.1" min="0" placeholder="67" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white" />
+                  </label>
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">From unit</span>
+                    <select id="unit-patient-height-from" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white">
+                        <option value="cm">cm</option>
+                        <option value="in">in (inches)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">cm</div>
+                      <div id="unit-patient-height-cm" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">in</div>
+                      <div id="unit-patient-height-in" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                </div>
+              </div>
+              <div class="rounded-xl border border-slate-200 dark:border-primary-800 bg-slate-50/70 dark:bg-primary-900/40 p-4 space-y-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-primary-900 dark:text-white">Hemoglobin</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-300">Many European laboratories report mmol/L; the calculators take g/dL.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">Value</span>
+                    <input id="unit-patient-hb" type="number" inputmode="decimal" step="0.1" min="0" placeholder="10" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white" />
+                  </label>
+                  <label class="block space-y-1">
+                    <span class="text-xs tracking-wider text-slate-500 dark:text-slate-400">From unit</span>
+                    <select id="unit-patient-hb-from" class="w-full rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800 px-3 py-2 text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 outline-none dark:text-white">
+                        <option value="gdl">g/dL</option>
+                        <option value="mmoll">mmol/L</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">g/dL</div>
+                      <div id="unit-patient-hb-gdl" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 dark:border-primary-700 bg-white dark:bg-primary-800/40 p-3">
+                      <div class="text-[11px] tracking-wider text-slate-500 dark:text-slate-400">mmol/L</div>
+                      <div id="unit-patient-hb-mmoll" class="text-xl font-bold text-primary-900 dark:text-white">—</div>
+                    </div>
+                </div>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 rounded-xl border border-slate-200 dark:border-primary-800 bg-slate-50/70 dark:bg-primary-900/40 p-3 space-y-1">
+                <p id="unit-patient-formula-weight"><strong>Formula:</strong> kg = lb ÷ 2.20462</p>
+                <p id="unit-patient-formula-height"><strong>Formula:</strong> cm = in × 2.54</p>
+                <p id="unit-patient-formula-hb"><strong>Formula:</strong> mmol/L = g/dL × 0.6206 (hemoglobin monomer, 16 114.5 g/mol)</p>
+                <p>Blood gas pressures in kPa convert on the pressure tab.</p>
+              </div>
+            </div>
           </div>
 
           <div class="px-6 pb-6">
           <section class="calculator-lower-section">
             <h2 class="calculator-lower-title">Methodology & conversion notes</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-300">Patient and lab units: 1 kg = 2.20462 lb, 1 in = 2.54 cm, and hemoglobin g/dL × 0.6206 = mmol/L (monomeric hemoglobin, molar mass 16 114.5 g/mol). The calculators on this site take kg, cm, g/dL and mmHg, so convert before entering a value recorded in another unit.</p>
             <div class="calculator-lower-panel">
               <div class="space-y-1">
                 <p class="font-semibold mb-1">Unit converter scope</p>
@@ -709,6 +808,9 @@
             </div>
           </div>
           <div>
+            <h3 class="calculator-lower-subheading">Patient — a 154 lb, 67 in patient whose hemoglobin is reported as 6.2 mmol/L</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300">Weight: 154 lb ÷ 2.20462 = 69.9 kg. Height: 67 in × 2.54 = 170.2 cm. Hemoglobin: 6.2 mmol/L ÷ 0.6206 = 10.0 g/dL. Those are the values the calculators on this site expect.</p>
+
             <h3 class="calculator-lower-subheading">Size — 24 Fr cannula and 3/8" tubing</h3>
             <div class="calculator-formula-block">
               <p>24 Fr outer diameter = 24 ÷ 3 = 8.00 mm</p>

@@ -1020,6 +1020,9 @@ function setUnitConverterTab(activeTab) {
   const cannulaPanel = el('unit-panel-cannula');
   if (!flowTabButton || !pressureTabButton || !cannulaTabButton || !flowPanel || !pressurePanel || !cannulaPanel) return;
 
+  // The patient & lab tab was added later, so a page without it keeps working.
+  const patientTabButton = el('unit-tab-patient');
+  const patientPanel = el('unit-panel-patient');
   const tabButtons = {
     flow: flowTabButton,
     pressure: pressureTabButton,
@@ -1030,7 +1033,11 @@ function setUnitConverterTab(activeTab) {
     pressure: pressurePanel,
     cannula: cannulaPanel
   };
-  const normalizedTab = ['flow', 'pressure', 'cannula'].includes(activeTab) ? activeTab : 'flow';
+  if (patientTabButton && patientPanel) {
+    tabButtons.patient = patientTabButton;
+    tabPanels.patient = patientPanel;
+  }
+  const normalizedTab = Object.keys(tabPanels).includes(activeTab) ? activeTab : 'flow';
 
   Object.entries(tabPanels).forEach(([tabKey, tabPanel]) => {
     tabPanel.classList.toggle('hidden', tabKey !== normalizedTab);
@@ -1095,6 +1102,47 @@ function updateUnitConverterPressure() {
   psiOutput.textContent = psiValue.toFixed(2);
   kpaGasOutput.textContent = kpaValue.toFixed(2);
   barOutput.textContent = barValue.toFixed(2);
+}
+
+// Patient and laboratory units that differ between countries. The calculators on this site take
+// kg, cm, g/dL and mmHg, so these only convert an entered value; nothing here feeds a calculator.
+const UNIT_POUNDS_PER_KG = 2.2046226218;
+const UNIT_CM_PER_INCH = 2.54;
+// Hemoglobin SI conversion: g/dL × 0.6206 = mmol/L (hemoglobin monomer, molar mass 16 114.5 g/mol).
+const UNIT_HB_MMOL_L_PER_G_DL = 0.6206;
+
+function convertUnitConverterPatientValue(quantity, value, fromUnit) {
+  if (!Number.isFinite(value) || value < 0) return null;
+  if (quantity === 'weight') {
+    const kg = fromUnit === 'lb' ? value / UNIT_POUNDS_PER_KG : value;
+    return { kg, lb: kg * UNIT_POUNDS_PER_KG };
+  }
+  if (quantity === 'height') {
+    const cm = fromUnit === 'in' ? value * UNIT_CM_PER_INCH : value;
+    return { cm, in: cm / UNIT_CM_PER_INCH };
+  }
+  const gdl = fromUnit === 'mmoll' ? value / UNIT_HB_MMOL_L_PER_G_DL : value;
+  return { gdl, mmoll: gdl * UNIT_HB_MMOL_L_PER_G_DL };
+}
+
+function updateUnitConverterPatient() {
+  if (!el('unit-patient-weight')) return;
+  const rows = [
+    { quantity: 'weight', decimals: { kg: 1, lb: 1 } },
+    { quantity: 'height', decimals: { cm: 1, in: 1 } },
+    { quantity: 'hb', decimals: { gdl: 1, mmoll: 2 } }
+  ];
+  rows.forEach(({ quantity, decimals }) => {
+    const valueInput = el(`unit-patient-${quantity}`);
+    const fromSelect = el(`unit-patient-${quantity}-from`);
+    const converted = valueInput && fromSelect
+      ? convertUnitConverterPatientValue(quantity, parseFloat(valueInput.value), fromSelect.value)
+      : null;
+    Object.entries(decimals).forEach(([unit, places]) => {
+      const output = el(`unit-patient-${quantity}-${unit}`);
+      if (output) output.textContent = converted ? converted[unit].toFixed(places) : '—';
+    });
+  });
 }
 
 function getClosestGaugeReferenceByMm(diameterMm) {
@@ -13086,6 +13134,10 @@ function resolveUnitConverterFeedbackContext() {
     const target = isNumericResultReady(el('cannula-output-mm'), { positive: true }) ? el('cannula-output-mm') : el('tubing-output-mm');
     return { insertAfter: panel, readinessTarget: target, isReady: () => isElementVisible(panel) && (isNumericResultReady(el('cannula-output-mm'), { positive: true }) || isNumericResultReady(el('tubing-output-mm'), { positive: true })) };
   }
+  if (activeTab === 'patient') {
+    const panel = el('unit-panel-patient');
+    return { insertAfter: panel, readinessTarget: el('unit-patient-weight-kg'), isReady: (context) => isElementVisible(panel) && isNumericResultReady(context.readinessTarget, { positive: true }) };
+  }
   const panel = el('unit-panel-flow');
   return { insertAfter: panel, readinessTarget: el('unit-flow-mlmin'), isReady: (context) => isElementVisible(panel) && isNumericResultReady(context.readinessTarget, { positive: true }) };
 }
@@ -13704,6 +13756,13 @@ window.addEventListener('DOMContentLoaded', () => {
       if (x) x.addEventListener('input', updateUnitConverterFlow);
     });
 
+    ['unit-patient-weight', 'unit-patient-weight-from', 'unit-patient-height', 'unit-patient-height-from',
+      'unit-patient-hb', 'unit-patient-hb-from'].forEach(id => {
+      const x = el(id);
+      if (!x) return;
+      x.addEventListener(id.endsWith('-from') ? 'change' : 'input', updateUnitConverterPatient);
+    });
+
     ['unit-pressure-value', 'unit-pressure-from'].forEach(id => {
       const x = el(id);
       if (!x) return;
@@ -13777,10 +13836,13 @@ window.addEventListener('DOMContentLoaded', () => {
     initUnitConverterLabels();
     updateUnitConverterFlow();
     updateUnitConverterPressure();
+    updateUnitConverterPatient();
     updateCannulaInputMode();
     updateCannulaConverter();
     resetTubingPresetConverter();
-    setUnitConverterTab('flow');
+    // A link such as /unit-converter/#patient opens that tab directly.
+    const requestedTab = (window.location.hash || '').replace('#', '');
+    setUnitConverterTab(['flow', 'pressure', 'cannula', 'patient'].includes(requestedTab) ? requestedTab : 'flow');
   }
 });
 

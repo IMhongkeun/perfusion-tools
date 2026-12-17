@@ -116,4 +116,61 @@ for (const page of ['unit-converter/index.html', 'dist/unit-converter/index.html
   assert(html.includes('Manufacturer-specific reference, not an IV catheter OD specification.'));
 }
 
-console.log('Unit converter Gauge boundaries and rendering tests passed.');
+// Patient and laboratory units: the factors, the rounding shown, and the wiring on the page.
+function loadPatientConverter(relativePath) {
+  const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+  const from = source.indexOf('const UNIT_POUNDS_PER_KG');
+  const to = source.indexOf('function updateUnitConverterPatient');
+  assert(from >= 0 && to > from, `Cannot extract the patient converter from ${relativePath}`);
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(`${source.slice(from, to)}
+    this.api = { convertUnitConverterPatientValue, UNIT_POUNDS_PER_KG, UNIT_CM_PER_INCH, UNIT_HB_MMOL_L_PER_G_DL };`, context);
+  return context.api;
+}
+
+for (const sourcePath of ['main.js', 'dist/main.js']) {
+  const { convertUnitConverterPatientValue: convert, UNIT_POUNDS_PER_KG, UNIT_CM_PER_INCH, UNIT_HB_MMOL_L_PER_G_DL } = loadPatientConverter(sourcePath);
+  assert.equal(UNIT_POUNDS_PER_KG, 2.2046226218);
+  assert.equal(UNIT_CM_PER_INCH, 2.54);
+  // Hemoglobin SI factor for the monomer (molar mass 16 114.5 g/mol), as used by clinical labs.
+  assert.equal(UNIT_HB_MMOL_L_PER_G_DL, 0.6206);
+
+  assert.equal(convert('weight', 154, 'lb').kg.toFixed(1), '69.9');
+  assert.equal(convert('weight', 70, 'kg').lb.toFixed(1), '154.3');
+  assert.equal(convert('weight', 70, 'kg').kg, 70, 'The entered unit passes through unchanged');
+  assert.equal(convert('height', 67, 'in').cm.toFixed(1), '170.2');
+  assert.equal(convert('height', 170, 'cm').in.toFixed(1), '66.9');
+  assert.equal(convert('hb', 6.2, 'mmoll').gdl.toFixed(1), '10.0');
+  assert.equal(convert('hb', 10, 'gdl').mmoll.toFixed(2), '6.21');
+  // Round trips must return the original value.
+  for (const [quantity, unit, back] of [['weight', 'lb', 'kg'], ['height', 'in', 'cm'], ['hb', 'mmoll', 'gdl']]) {
+    const forward = convert(quantity, 12.5, unit);
+    const returned = convert(quantity, forward[back], back);
+    assert(Math.abs(returned[unit] - 12.5) < 1e-9, `${quantity} round trip`);
+  }
+  // Blank, negative and non-numeric entries produce no value rather than a misleading 0.
+  for (const bad of [NaN, -1, Number.POSITIVE_INFINITY]) {
+    for (const quantity of ['weight', 'height', 'hb']) assert.equal(convert(quantity, bad, 'kg'), null);
+  }
+  assert.equal(convert('weight', 0, 'kg').kg, 0, 'Zero is a value, not a blank');
+}
+
+for (const page of ['unit-converter/index.html', 'dist/unit-converter/index.html']) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  for (const id of ['unit-tab-patient', 'unit-panel-patient', 'unit-patient-weight', 'unit-patient-weight-from',
+    'unit-patient-weight-kg', 'unit-patient-weight-lb', 'unit-patient-height', 'unit-patient-height-cm',
+    'unit-patient-height-in', 'unit-patient-hb', 'unit-patient-hb-gdl', 'unit-patient-hb-mmoll']) {
+    assert(html.includes(`id="${id}"`), `${page} must contain #${id}`);
+  }
+  assert(html.includes('data-unit-tab="patient"'), 'The patient tab must be switchable like the others.');
+}
+// The calculators that take kg, cm, g/dL and mmHg point at the new tab.
+for (const page of ['cpb-setup/index.html', 'gdp/index.html']) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  assert(html.includes('href="/unit-converter/#patient"'), `${page} must link to the patient unit converter`);
+}
+assert(fs.readFileSync(path.join(root, 'main.js'), 'utf8').includes("setUnitConverterTab(['flow', 'pressure', 'cannula', 'patient'].includes(requestedTab)"),
+  'A #patient link must open that tab on load.');
+
+console.log('Unit converter Gauge boundaries, patient units and rendering tests passed.');
