@@ -418,7 +418,14 @@ assert.strictEqual(pr.mg, null, 'No total without the initial UFH given'); asser
 pr = prot({ basis: 'initial', ratio: null, initialGiven: 20000 });
 assert.strictEqual(pr.mg, null); assert.strictEqual(pr.ratioValid, false);
 pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: -5000, prime: null });
-close(pr.mg, 160, 9, 'Negative or blank extras count as 0');
+assert.strictEqual(pr.mg, null, 'A negative additional dose withholds the total-UFH protamine'); assert.strictEqual(pr.negativeExtra, true);
+close(pr.byBasis.initial, 160, 9, 'The initial-bolus basis does not use the negative entry');
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: 5000, prime: -1 });
+assert.strictEqual(pr.mg, null, 'A negative prime amount withholds the total-UFH protamine');
+pr = prot({ basis: 'initial', ratio: 0.8, initialGiven: 20000, additional: -5000, prime: null });
+close(pr.mg, 160, 9, 'An unused negative entry does not block the initial basis'); assert.strictEqual(pr.negativeExtra, false);
+pr = prot({ basis: 'total', ratio: 0.8, initialGiven: 20000, additional: null, prime: null });
+close(pr.mg, 160, 9, 'Blank extras count as 0');
 assert.strictEqual(prot({ basis: 'initial', ratio: 0.8, initialGiven: 20235 }).rounded, 160, '161.9 mg → 160 mg');
 assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16500 }).rounded, 170, '165 mg → 170 mg');
 assert.strictEqual(prot({ basis: 'initial', ratio: 1, initialGiven: 16400 }).roundedMl, 16, '164 mg → 160 mg = 16 mL');
@@ -490,7 +497,7 @@ assert(initSource.includes("window.scrollBy({ top: shift, left: 0, behavior: 'in
 assert(initSource.includes("slidePanel(el('cs-whatif'), willOpen);") && initSource.includes('slidePanel(panel, willOpen);'));
 // Copy/print keep the warnings and the UFH amount behind the protamine dose.
 assert(initSource.includes("...(warnings.length ? ['CHECK BEFORE USE:', ...warnings.map(warning => `  ! ${warning}`)] : []),"), 'Copied summary lists the visible warnings');
-for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning', 'cs-sao2-warning']) {
+for (const id of ['cs-prot-negative-warn', 'cs-prot-ratio-warn', 'cs-prot-high-warn', 'cs-hep-high', 'cs-weight-warning', 'cs-sao2-warning', 'cs-prime-rbc-warning']) {
   assert(mainJs.includes(`'${id}'`) && /const CPB_SETUP_SUMMARY_WARNING_IDS = \[[^\]]*/.exec(mainJs)[0].includes(`'${id}'`), `${id} is carried into the summary`);
 }
 assert(html.includes('aria-describedby="cs-sao2-warning"'), 'SaO2 input references #cs-sao2-warning');
@@ -535,9 +542,9 @@ assert(html.includes('Want to compare several cannulas side by side? Compare up 
 // The folded Cannulation line also names the chosen venous cannula(s).
 assert(initSource.includes("const venLine = venDetail ? `${config} · ${venDetail}` : config;") && initSource.includes("`${artLine} | ${venLine}`"), 'Step 4 summary includes venous cannula picks');
 assert(html.includes('body > *:not(#cs-print) { display: none !important; }') && initSource.includes('document.body.appendChild(printNode)'), 'Print shows only the summary text');
-// Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
+// Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged and withhold the dose.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');
-assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'calculated as 0 U']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U']"), 'Negative UFH entries are flagged');
+assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'enter 0 if none']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'enter 0 if none']"), 'Negative UFH entries are flagged');
 
 // Patient type changes: start flow, slider scale, prime, live values and UFH review.
 const switchContext = {};
@@ -562,5 +569,16 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).ufhReviewFrom, 'adu
 assert(initSource.includes("if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'primeVolumeMl'"), 'Prime default is saved from adult cases only');
 assert(/CPB_SETUP_SUMMARY_WARNING_IDS = \['cs-ufh-review-text'/.test(mainJs), 'UFH review is repeated in the copied and printed summary');
 ['cs-ufh-review', 'cs-ufh-review-text', 'cs-ufh-review-keep', 'cs-ufh-review-clear'].forEach(id => assert(html.includes(`id="${id}"`), `Missing ${id}`));
+
+// The summary separates predicted from entered Hct, and the live check says where each value came from.
+for (const id of ['cs-sum-cur-hct', 'cs-prime-rbc-warning', 'cs-live-flow-source', 'cs-live-hb-source', 'cs-live-pao2-source']) {
+  assert(html.includes(`id="${id}"`) && initSource.includes(`'${id}'`), `${id} is on the page and updated`);
+}
+assert(initSource.includes("`During CPB: ${text('cs-sum-cur-hct')}`"), 'Copied summary includes the entered current Hct');
+// RBC above a fixed total prime is reported with the excess.
+const overPrime = computeCpbSetupPlan({ ...base, primeRbcUnits: 5, rbcUnitVolumeMl: 300, rbcUnitHctPercent: 60, replaceCrystalloidInPrime: true });
+assert.strictEqual(overPrime.rbcExceedsPrime, true);
+assert.strictEqual(overPrime.transfusedRbcVolumeMl - 1200, 300);
+assert.strictEqual(overPrime.effectivePrimeVolumeMl, 1500);
 
 console.log('CPB setup tests passed.');
