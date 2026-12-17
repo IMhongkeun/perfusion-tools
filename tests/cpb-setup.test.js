@@ -458,6 +458,16 @@ assert(initSource.includes('if (rbc.volume > 0 && rbc.hct > 0) {'), 'RBC unit va
 assert(initSource.includes('onSaved: refreshSavedDefaults,') && /refreshSavedDefaults\(\);\s*setText\('cs-rbc-message', 'Saved as your default on this device.'\);\s*renderInstitutionDefaultsBar\(cpbDefaultsConfig\);/.test(initSource),
   'Saving (box or RBC button) refreshes the saved values used by New case and the offers');
 assert(initSource.includes('let saved = readInstitutionDefaults().values;'));
+// Sources for the 0.4 factor are named on both pages, and no 0.3 factor is offered anywhere.
+for (const [name, page] of [['cpb-setup', html], ['heparin', read('heparin/index.html')]]) {
+  for (const cited of ['Myzienski 2010', 'Nguyen 2025', 'Haas 2016', 'Vienne 2018', 'Baker 2005', 'Aykut 2018']) {
+    assert(page.includes(cited), `${name} cites ${cited} for the dosing weight`);
+  }
+  assert(!/ABW \(0\.3\)|0\.3 when BMI|0\.3 if BMI|factor 0\.3|super-obese/.test(page), `${name} offers no 0.3 factor`);
+}
+assert(read('heparin/index.html').includes('doi.org/10.1592/phco.30.3.324') && read('heparin/index.html').includes('doi.org/10.1051/ject/200537153'),
+  'Selected references link the dosing-weight sources');
+
 // Plain-language dosing-weight explainer at the bottom of both pages, with the worked example checked below.
 for (const page of [html, read('heparin/index.html')]) {
   assert(page.includes('Dosing weight: TBW, IBW, ABW and Auto') || page.includes('Heparin dosing weight: TBW, IBW, ABW and Auto'));
@@ -466,11 +476,24 @@ for (const page of [html, read('heparin/index.html')]) {
 {
   const ctx = { Math, Number, console };
   vm.createContext(ctx);
-  vm.runInContext(['clamp', 'isFiniteNumber', 'BSA', 'computeBSA', 'computeDevineIbw', 'computeHeparinPlan'].map(extract).join('\n') + '\nthis.api = { computeHeparinPlan };', ctx);
+  vm.runInContext(['clamp', 'isFiniteNumber', 'BSA', 'computeBSA', 'CPB_HEPARIN_ABW_FACTOR', 'computeDevineIbw', 'computeHeparinPlan'].map(extract).join('\n') + '\nthis.api = { computeHeparinPlan };', ctx);
   const example = (weightStrategy) => ctx.api.computeHeparinPlan({ heightCm: 170, weightKg: 110, sex: 'male', doseUnit: 300, weightStrategy, bsaMethod: 'Mosteller' });
   assert.strictEqual(example('tbw').initialBolus, 33000, 'Explainer example: TBW');
   assert.strictEqual(example('abw').initialBolus, 25083, 'Explainer example: ABW');
   assert.strictEqual(example('auto').initialBolus, 25083, 'Explainer example: Auto = ABW (0.4) at BMI 38');
+  // One ABW factor at every BMI of 30 or more: the dose must not fall as weight rises past BMI 40.
+  const heavy = (weightStrategy, weightKg) => ctx.api.computeHeparinPlan({ heightCm: 170, weightKg, sex: 'male', doseUnit: 300, weightStrategy, bsaMethod: 'Mosteller' });
+  const ibw170 = 50 + 0.91 * (170 - 152.4);
+  for (const weightKg of [90, 115.59, 115.61, 130, 160]) {
+    const expected = Math.round((ibw170 + 0.4 * (weightKg - ibw170)) * 300);
+    assert.strictEqual(heavy('auto', weightKg).initialBolus, expected, `Auto uses ABW 0.4 at ${weightKg} kg`);
+    assert.strictEqual(heavy('abw', weightKg).initialBolus, expected, `Manual ABW uses 0.4 at ${weightKg} kg`);
+  }
+  assert(heavy('auto', 130).initialBolus > heavy('auto', 115.59).initialBolus, 'The dose rises with weight across BMI 40');
+  assert.strictEqual(heavy('auto', 130).abwSuper, undefined, 'The 0.3 super-obese weight is gone');
+  assert.strictEqual(heavy('auto', 130).strategyLabel, 'ABW (0.4 correction)');
+  assert.strictEqual(heavy('auto', 130).alertLevel, 'high', 'The stronger cue still fires above BMI 40');
+  assert(!mainJs.includes('abwSuper') && !mainJs.includes('super-obese') && !mainJs.includes("'ABW (0.3)'"), 'No 0.3 factor remains in the code');
   assert.strictEqual(example('ibw').initialBolus, 19805, 'Explainer example: IBW');
   assert.strictEqual(example('abw').dosingWeight.toFixed(1), '83.6');
 }
@@ -528,7 +551,7 @@ assert(/@media \(max-width: 1023px\) \{ #cs-summary \{ position: sticky; top: ca
 assert(html.indexOf('Saved institution defaults (prime') > html.indexOf('id="cs-steps"') && html.indexOf('Saved institution defaults (prime') < html.indexOf('id="cs-institution-defaults"'), 'Defaults note sits just above Institution defaults');
 assert(initSource.includes("top = Math.max(top, stickyTop + summaryRect.height + 8);"), 'Opening a step keeps it below the sticky mobile summary');
 // "?" beside Dosing weight explains TBW, IBW, ABW and Auto with the same rules as the Heparin Management page.
-assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-controls="cs-hep-weight-help"') && html.includes('IBW + 0.4 × (TBW − IBW), or 0.3 if BMI ≥ 40'), 'Dosing weight help is present');
+assert(html.includes('id="cs-hep-weight-help-toggle"') && html.includes('aria-controls="cs-hep-weight-help"') && html.includes('IBW + 0.4 × (TBW − IBW), at every BMI of 30 or more'), 'Dosing weight help is present');
 assert(initSource.includes("toggleHidden('cs-hep-weight-help', !open);"), 'Dosing weight help toggles');
 // Pediatric patient types show their age range.
 assert(html.includes('<option value="child">Child (1–12 years)</option>') && html.includes('<option value="infant">Infant (1–12 months)</option>') && html.includes('<option value="neonate">Neonate (0–28 days)</option>'), 'Patient types show age ranges');

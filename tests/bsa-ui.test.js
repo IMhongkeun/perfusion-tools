@@ -528,7 +528,7 @@ assert(mainJs.includes("imperialBtn.addEventListener('click', () => setBsaUnit(B
 assert(mainJs.includes('updateStandaloneBsa();'), 'BSA initialization should call updateStandaloneBsa.');
 assert(heparinHtml.includes('id="hep2-height"') && heparinHtml.includes('id="hep2-weight"') && heparinHtml.includes('id="hep2-sex"'), 'Standalone Heparin calculator should retain its own patient inputs.');
 assert(mainJs.includes('function computeDevineIbw(heightCm, sex)'), 'Standalone Heparin calculator should retain Devine IBW logic.');
-assert(mainJs.includes('const abwStandard = ibw + 0.4 * excess;'), 'Standalone Heparin calculator should retain adjusted-body-weight logic.');
+assert(mainJs.includes('const abwStandard = ibw + CPB_HEPARIN_ABW_FACTOR * excess;') && mainJs.includes('const CPB_HEPARIN_ABW_FACTOR = 0.4;'), 'Standalone Heparin calculator should retain adjusted-body-weight logic.');
 const relatedToolsSection = bsaHtml.slice(bsaHtml.indexOf('>Related tools</h3>'));
 assert(relatedToolsSection.includes('href="/heparin/"') && relatedToolsSection.includes('>Heparin Calculator</a>'), 'Normal related-tools navigation to the standalone Heparin calculator should remain available.');
 assert(relatedToolsSection.includes('href="/lbm/"') && relatedToolsSection.includes('>Lean Body Mass Calculator</a>'), 'Obesity context should offer normal navigation to the standalone LBM calculator.');
