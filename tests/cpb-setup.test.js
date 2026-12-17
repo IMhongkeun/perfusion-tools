@@ -213,6 +213,12 @@ const liveCao2 = 1.34 * 10.2 + 0.0031 * 200;
 close(live.do2i, (3.6 / bsa) * liveCao2 * 10, 6, 'Live DO2i');
 close(live.flowForTarget, 280 * bsa / (liveCao2 * 10), 6, 'Flow for target');
 assert.strictEqual(live.atTarget, live.do2i >= 280);
+// The status compares the displayed integers, as on the GDP page: 279.82 shows as 280, so it is at target 280.
+const edgeBsa = Math.sqrt(170 * 72 / 3600);
+const edge = computeCpbSetupLiveDo2({ flowLmin: 4.55, hb: 8, sao2: 100, pao2: 200, bsa: edgeBsa, targetDo2i: 280 });
+close(edge.do2i, 279.824, 3, 'DO2i just under the target');
+assert.strictEqual(edge.atTarget, true, 'DO2i shown as 280 is not below target 280');
+assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 4.54, hb: 8, sao2: 100, pao2: 200, bsa: edgeBsa, targetDo2i: 280 }).atTarget, false);
 assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 0, hb: 10, sao2: 100, pao2: 200, bsa, targetDo2i: 280 }), null);
 assert.strictEqual(computeCpbSetupLiveDo2({ flowLmin: 3.6, hb: 10, sao2: null, pao2: 200, bsa, targetDo2i: 280 }), null, 'Blank SaO2 gives no live DO2i');
 assert(initSource.includes('rbc[field] = value !== null && value > 0 ? value : null;'), 'Invalid RBC edits are not replaced by the previous value');
@@ -233,7 +239,7 @@ close(volumeNeutralRbc.predictedHct, (6100 * 0.25 + 300 * 0.60) / 6100 * 100, 6,
 // --- Case kept on this device: survives leaving the page, cleared by New case, ignored after 24 h idle ---
 const caseContext = { JSON, Number, Object, Date, console, window: {} };
 vm.createContext(caseContext);
-vm.runInContext(['CPB_SETUP_CASE_STORAGE_KEY', 'CPB_SETUP_CASE_MAX_IDLE_MS', 'CPB_SETUP_CASE_FIELDS', 'getCpbSetupCaseStorage',
+vm.runInContext(['CPB_SETUP_PATIENT_LABELS', 'CPB_SETUP_CASE_STORAGE_KEY', 'CPB_SETUP_CASE_MAX_IDLE_MS', 'CPB_SETUP_CASE_FIELDS', 'getCpbSetupCaseStorage',
   'CPB_SETUP_ARTERIAL_SITES', 'CPB_SETUP_VENOUS_SITES', 'CPB_SETUP_GRAFT_SIZES_MM', 'CPB_SETUP_DEFAULT_SVC_SPLIT',
   'createCpbSetupCannulaState', 'sanitizeCpbSetupCannulaState',
   'readCpbSetupCase', 'writeCpbSetupCase', 'clearCpbSetupCase'].map(extract).join('\n')
@@ -273,7 +279,7 @@ assert.strictEqual(caseApi.readCpbSetupCase(t0, blocked), null);
 assert.strictEqual(caseApi.writeCpbSetupCase({ fields: {} }, t0, blocked), false);
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: { volume: null, hct: 55 } }, t0, fakeStorage));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(caseApi.readCpbSetupCase(t0, fakeStorage).rbc)), { volume: null, hct: 55 }, 'An incomplete RBC spec is restored as incomplete');
-assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan }'));
+assert(initSource.includes('rbc: { volume: rbc.volume > 0 ? rbc.volume : null, hct: rbc.hct > 0 ? rbc.hct : null }, cannula, givenManual: !hepGivenFollowsPlan, ufhReviewFrom }'));
 // Initial UFH given follows the step 5 plan until typed; the choice survives a reload; older cases keep their value.
 assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: { 'cs-hep-given': '18000' }, live: {}, rbc: null, givenManual: true }, t0, fakeStorage));
 assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).givenManual, true, 'A typed amount stays typed after reload');
@@ -532,5 +538,29 @@ assert(html.includes('body > *:not(#cs-print) { display: none !important; }') &&
 // Review fixes: a custom-reference-only case is kept; negative UFH entries are flagged, not silently zeroed.
 assert(initSource.includes("'cs-hep-given', 'cs-hep-additional', 'cs-prot-custom-ref'].some("), 'Protamine-only entries keep the case');
 assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'calculated as 0 U']") && initSource.includes("['cs-hep-prime', 'Circuit prime heparin', 'calculated as 0 U']"), 'Negative UFH entries are flagged');
+
+// Patient type changes: start flow, slider scale, prime, live values and UFH review.
+const switchContext = {};
+vm.createContext(switchContext);
+vm.runInContext(`${['isCpbSetupPediatricType', 'getCpbSetupPatientGroup', 'computeCpbSetupStartFlow', 'getCpbSetupFlowScale', 'describeCpbSetupUfhGiven'].map(extract).join('\n')}
+this.api = { getCpbSetupPatientGroup, computeCpbSetupStartFlow, getCpbSetupFlowScale, describeCpbSetupUfhGiven };`, switchContext);
+const switchApi = switchContext.api;
+assert.strictEqual(switchApi.computeCpbSetupStartFlow(4.0716, 'adult_m'), 4.1, 'Adult start flow rounds up to 0.1');
+assert.strictEqual(switchApi.computeCpbSetupStartFlow(0.5098, 'neonate'), 0.51, 'Neonatal start flow rounds up to 0.01');
+assert.strictEqual(switchApi.computeCpbSetupStartFlow(0.55, 'infant'), 0.55, 'An exact step is not rounded up again');
+assert.strictEqual(switchApi.computeCpbSetupStartFlow(null, 'child'), null);
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(4, 'adult_f') }, { min: 0.1, max: 8, step: 0.05 });
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(0.51, 'neonate') }, { min: 0.1, max: 2, step: 0.01 });
+assert.strictEqual(switchApi.getCpbSetupPatientGroup('adult_m'), switchApi.getCpbSetupPatientGroup('adult_f'));
+assert.notStrictEqual(switchApi.getCpbSetupPatientGroup('infant'), switchApi.getCpbSetupPatientGroup('child'));
+assert.strictEqual(switchApi.describeCpbSetupUfhGiven({ initialGiven: 20000, additional: 5000, prime: 3000, initialIsPlan: false }),
+  'initial 20,000 U · additional 5,000 U · circuit prime 3,000 U');
+assert.strictEqual(switchApi.describeCpbSetupUfhGiven({ initialGiven: 21600, additional: null, prime: -1, initialIsPlan: true }),
+  'initial 21,600 U (planned, not entered) · additional 0 U · circuit prime invalid entry');
+assert(caseApi.writeCpbSetupCase({ startedAt: t0, fields: {}, live: {}, rbc: null, ufhReviewFrom: 'adult_m' }, t0, fakeStorage));
+assert.strictEqual(caseApi.readCpbSetupCase(t0, fakeStorage).ufhReviewFrom, 'adult_m', 'An unanswered UFH review survives a reload');
+assert(initSource.includes("if (!isPediatricType(patientType)) collectInstitutionDefaultInput(result, 'primeVolumeMl'"), 'Prime default is saved from adult cases only');
+assert(/CPB_SETUP_SUMMARY_WARNING_IDS = \['cs-ufh-review-text'/.test(mainJs), 'UFH review is repeated in the copied and printed summary');
+['cs-ufh-review', 'cs-ufh-review-text', 'cs-ufh-review-keep', 'cs-ufh-review-clear'].forEach(id => assert(html.includes(`id="${id}"`), `Missing ${id}`));
 
 console.log('CPB setup tests passed.');

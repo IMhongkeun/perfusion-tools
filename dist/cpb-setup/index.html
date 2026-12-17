@@ -621,6 +621,14 @@
           </aside>
 
           <div id="cs-steps" class="space-y-3">
+            <div id="cs-ufh-review" class="cs-hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100" role="alert">
+              <p id="cs-ufh-review-text" class="cs-hidden font-semibold"></p>
+              <p class="mt-1 text-xs">For a different patient, use New case: it also clears cannulas and fluid entries.</p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button type="button" id="cs-ufh-review-clear" class="cs-site-chip">Clear UFH entries</button>
+                <button type="button" id="cs-ufh-review-keep" class="cs-site-chip">Same patient, keep them</button>
+              </div>
+            </div>
             <section class="cs-step" data-cs-section="patient">
               <button type="button" class="cs-step-head" data-cs-toggle="patient" aria-expanded="true" aria-controls="cs-body-patient">
                 <span class="cs-step-num">1</span>
@@ -912,7 +920,7 @@
               </div>
             </section>
 
-            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Saved institution defaults (prime for adult cases, RBC unit, EBV coefficients, target DO₂i, BSA formula, heparin dose, protamine ratio and basis) are applied; a saved circuit prime heparin is offered for you to include. Save or reset them in Institution defaults below. Only the numbers on this page are kept, with no names or identifiers.</p>
             <div id="cs-institution-defaults" data-institution-defaults></div>
 
             <details class="calculator-lower-section">
