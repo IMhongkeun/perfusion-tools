@@ -100,6 +100,9 @@ function assertShows(section, text, label) {
   assertShows(section, `−60 mmHg = −${Math.abs(mmHgToKpa(-60)).toFixed(2)} kPa = −${Math.abs(kpaToCmH2O(mmHgToKpa(-60))).toFixed(1)} cmH₂O`, 'Negative pressure');
   assertShows(section, `= ${(50 * 6.89476).toFixed(2)} kPa`, '50 psi in kPa');
   assertShows(section, `= ${(50 * 6.89476 / 100).toFixed(2)} bar`, '50 psi in bar');
+  assertShows(section, `= ${(154 / 2.2046226218).toFixed(1)} kg`, '154 lb in kg');
+  assertShows(section, `= ${(67 * 2.54).toFixed(1)} cm`, '67 in in cm');
+  assertShows(section, `= ${(6.2 / 0.6206).toFixed(1)} g/dL`, '6.2 mmol/L in g/dL');
   assertShows(section, `= ${(24 / 3).toFixed(2)} mm`, '24 Fr in mm');
   assertShows(section, `= ${(0.375 * 25.4).toFixed(3)} mm`, '3/8" in mm');
   assertShows(section, `= ${(0.375 * 25.4 * 3).toFixed(1)} Fr`, '3/8" Fr-equivalent');

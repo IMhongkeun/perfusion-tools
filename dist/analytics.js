@@ -175,7 +175,7 @@
   // result text, or any other arbitrary properties to GA4.
   const calculatorAnalyticsModes = Object.freeze({
     predicted_hct: new Set(['pre', 'onpump']),
-    unit_converter: new Set(['flow', 'pressure', 'cannula']),
+    unit_converter: new Set(['flow', 'pressure', 'cannula', 'patient']),
     timecalc: new Set(['record', 'live', 'transplant'])
   });
   const calculatorAnalyticsSlugs = new Set([
