@@ -89,6 +89,22 @@ assert.strictEqual(analytics.complete('bsa', 'private-a'), true);
 assert.strictEqual(analytics.complete('bsa', 'private-b'), false, 'Unsupported modes cannot bypass completion deduplication.');
 assert(!JSON.stringify(calls).includes('secret'));
 assert(!JSON.stringify(calls).includes('private-'));
+// Every unit converter tab reports its own completion; an unknown tab is still rejected.
+assert.strictEqual(analytics.start('unit_converter', 'flow', true), true);
+const unitConverterCallsBefore = calls.length;
+for (const mode of ['flow', 'pressure', 'cannula', 'patient']) {
+  assert.strictEqual(analytics.complete('unit_converter', mode), true, `${mode} tab must report completion`);
+  assert.strictEqual(analytics.complete('unit_converter', mode), false, `${mode} tab deduplicates`);
+}
+assert.strictEqual(analytics.complete('unit_converter', 'SYNTHETIC_PRIVATE_CASE'), false);
+const unitConverterCalls = calls.slice(unitConverterCallsBefore);
+assert.strictEqual(unitConverterCalls.length, 4);
+for (const call of unitConverterCalls) {
+  assert.strictEqual(call[1], 'calculation_complete');
+  assert.deepStrictEqual(Object.keys(call[2]).sort(), ['calculator_mode', 'calculator_slug']);
+  assert.strictEqual(call[2].calculator_slug, 'unit_converter');
+}
+assert.deepStrictEqual(unitConverterCalls.map(call => call[2].calculator_mode), ['flow', 'pressure', 'cannula', 'patient']);
 window.gtag = undefined;
 assert.doesNotThrow(() => analytics.start('gdp', undefined, true));
 assert.strictEqual(analytics.start('gdp', undefined, true), false);
