@@ -123,7 +123,8 @@ function createWorkflowHarness(route, mode = 'record') {
   const resultIds = ['bsa-result-display', 'current-do2i', 'hep2-results', 'lbm_result', 'phn-expected-zero',
     'phn-model-bsa-warning', 'priming-volume', 'priming-builder-total', 'hct-primary-results', 'pred_hct',
     'onpump-extra-results', 'pred_hct_result', 'unit-panel-flow', 'unit-panel-pressure', 'unit-panel-cannula',
-    'unit-flow-mlmin', 'unit-pressure-mmhg-value', 'cannula-output-mm', 'tubing-output-mm',
+    'unit-panel-patient', 'unit-flow-mlmin', 'unit-pressure-mmhg-value', 'cannula-output-mm', 'tubing-output-mm',
+    'unit-patient-weight-kg', 'unit-patient-height-cm', 'unit-patient-hb-gdl',
     'transplant-summary-preview', 'time-result-test', 'time-start-test', 'time-end-test', 'lbm_h_cm', 'lbm_w_kg'];
   for (const id of resultIds) resultNodes[id] = node();
   resultNodes['phn-model-bsa-warning'].hidden = true;
@@ -188,6 +189,18 @@ for (const [route, resultId] of [
   h.interact();
   assert.strictEqual(h.calls.length, 0, `${route}: unrelated input cannot start`);
 }
+// On the patient & lab tab weight, height and hemoglobin convert independently: any one of them
+// is a finished result, so none of them may wait on another field being filled in.
+for (const resultId of ['unit-patient-weight-kg', 'unit-patient-height-cm', 'unit-patient-hb-gdl']) {
+  const h = createWorkflowHarness('/unit-converter/', 'patient');
+  h.interact();
+  assert(!h.calls.some(call => call[0] === 'complete'), `${resultId}: an empty panel must not complete`);
+  h.nodes[resultId].textContent = '12.3';
+  h.interact();
+  assert.strictEqual(h.calls.at(-1)[0], 'complete', `${resultId} alone must complete`);
+  assert.strictEqual(h.calls.at(-1)[2], 'patient', `${resultId} reports the patient tab`);
+}
+
 const primingWorkflow = createWorkflowHarness('/priming-volume/');
 primingWorkflow.interact();
 assert(!primingWorkflow.calls.some(call => call[0] === 'complete'));

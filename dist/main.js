@@ -13151,8 +13151,11 @@ function resolveUnitConverterFeedbackContext() {
     return { insertAfter: panel, readinessTarget: target, isReady: () => isElementVisible(panel) && (isNumericResultReady(el('cannula-output-mm'), { positive: true }) || isNumericResultReady(el('tubing-output-mm'), { positive: true })) };
   }
   if (activeTab === 'patient') {
+    // Weight, height and hemoglobin convert independently, so any one of them is a finished result.
     const panel = el('unit-panel-patient');
-    return { insertAfter: panel, readinessTarget: el('unit-patient-weight-kg'), isReady: (context) => isElementVisible(panel) && isNumericResultReady(context.readinessTarget, { positive: true }) };
+    const outputIds = ['unit-patient-weight-kg', 'unit-patient-height-cm', 'unit-patient-hb-gdl'];
+    const readyOutput = () => outputIds.map(el).find(node => isNumericResultReady(node, { positive: true })) || el(outputIds[0]);
+    return { insertAfter: panel, readinessTarget: readyOutput(), isReady: () => isElementVisible(panel) && Boolean(readyOutput() && isNumericResultReady(readyOutput(), { positive: true })) };
   }
   const panel = el('unit-panel-flow');
   return { insertAfter: panel, readinessTarget: el('unit-flow-mlmin'), isReady: (context) => isElementVisible(panel) && isNumericResultReady(context.readinessTarget, { positive: true }) };
