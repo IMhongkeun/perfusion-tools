@@ -50,6 +50,8 @@ assert.equal(js, read('dist/' + root + 'calculator.js'));
 assert.doesNotMatch(html, /oe-example|oe-teaching|Load example/);
 assert.doesNotMatch(js, /teaching|oe-example/);
 assert.match(js, /beforeunload/);
+assert.match(html, /in-line venous monitor \(for example CDI\), confirm it was recently calibrated/);
+assert.match(html, /Interpret extraction with temperature in mind/);
 assert.match(html, /href="\/bsa\/" target="_blank" rel="noopener"/);
 const faqText = html.match(/Is 25% a treatment threshold during CPB\?<\/summary><p>([^<]*)</)[1];
 assert.ok(graph.some(node => node['@type'] === 'FAQPage' && node.mainEntity.some(item => item.acceptedAnswer.text === faqText)));
