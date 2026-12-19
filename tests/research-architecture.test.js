@@ -225,6 +225,8 @@ try {
   const fixtureIssues = [future, ...issues];
   fs.writeFileSync(path.join(temporary, 'data/research-issues.json'), JSON.stringify(fixtureIssues));
   execFileSync(process.execPath, ['scripts/build.js'], { cwd: temporary, stdio: 'pipe' });
+  const builtAnalytics = () => fs.readFileSync(path.join(temporary, 'dist/analytics.js'), 'utf8');
+  assert(builtAnalytics().includes(`'${futureRoute}'`), 'New issue must enter the analytics allowlist.');
   const futureHtml = fs.readFileSync(path.join(temporary, 'dist', futureRoute, 'index.html'), 'utf8');
   assert(futureHtml.includes(`<time datetime="${fixtureDate}">${fixtureDate}</time>`));
   assertReviewScopes(future, futureHtml);
@@ -240,6 +242,7 @@ try {
   fs.writeFileSync(path.join(temporary, 'data/research-issues.json'), JSON.stringify(issues));
   execFileSync(process.execPath, ['scripts/build.js'], { cwd: temporary, stdio: 'pipe' });
   assert(!fs.existsSync(path.join(temporary, futureRoute)));
+  assert(!builtAnalytics().includes(`'${futureRoute}'`), 'Removed issue must leave the analytics allowlist.');
   assert(!fs.readFileSync(path.join(temporary, 'dist/gdp/index.html'), 'utf8').includes('RELATED_RESEARCH_START'));
 } finally {
   const resolved = path.resolve(temporary);
