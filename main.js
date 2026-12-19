@@ -2943,7 +2943,11 @@ const PLAUSIBLE_INPUT_RANGES = {
   heightCm: { min: 45, max: 220, unit: 'cm' },
   weightKg: { min: 2, max: 250, unit: 'kg' },
   hemoglobinGdl: { min: 4, max: 20, unit: 'g/dL' },
-  hematocritPercent: { min: 12, max: 60, unit: '%' }
+  hematocritPercent: { min: 12, max: 60, unit: '%' },
+  // O2ER blood gas fields. Low partial pressures most often mean a kPa value typed into an mmHg field.
+  arterialPo2Mmhg: { min: 50, max: 700, unit: 'mmHg' },
+  venousPo2Mmhg: { min: 15, max: 150, unit: 'mmHg' },
+  venousSaturationPercent: { min: 30, max: 95, unit: '%' }
 };
 function formatPlausibleRangeText(rangeKey, useImperialUnits = false) {
   const range = PLAUSIBLE_INPUT_RANGES[rangeKey];
@@ -2971,6 +2975,8 @@ function getPlausibleRangeWarning(rangeKey, value, { useImperialUnits = false } 
     hint = 'This looks like g/L; this field uses g/dL.';
   } else if (rangeKey === 'hematocritPercent' && value < 1) {
     hint = 'Enter Hct as a percentage (for example 33, not 0.33).';
+  } else if ((rangeKey === 'arterialPo2Mmhg' || rangeKey === 'venousPo2Mmhg') && value < range.min) {
+    hint = 'This may be kPa; this field uses mmHg (1 kPa ≈ 7.5 mmHg).';
   } else if (rangeKey === 'heightCm' && !useImperialUnits && value < 3) {
     hint = 'This looks like meters; this field uses cm.';
   }

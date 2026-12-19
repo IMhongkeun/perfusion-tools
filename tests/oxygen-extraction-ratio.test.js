@@ -50,6 +50,13 @@ assert.equal(js, read('dist/' + root + 'calculator.js'));
 assert.doesNotMatch(html, /oe-example|oe-teaching|Load example/);
 assert.doesNotMatch(js, /teaching|oe-example/);
 assert.match(js, /beforeunload/);
+// Analytics gets only the fixed slug and method; warnings cover the blood gas fields; the trend redraws on resize.
+assert.match(js, /analyticsSlug = 'oxygen_extraction_ratio'/);
+assert.match(js, /perfusionCalculatorAnalytics\?\.\[action\]\(analyticsSlug, \.\.\.args\)/);
+assert.doesNotMatch(js, /trackAnalytics\([^)]*(percent|ca|cv|sa|sv|hb)\b/);
+for (const key of ['hemoglobinGdl', 'venousSaturationPercent', 'arterialPo2Mmhg', 'venousPo2Mmhg']) assert.ok(js.includes("'" + key + "'"));
+assert.match(js, /addEventListener\('resize'/);
+assert.ok(read('analytics.js').includes("oxygen_extraction_ratio: new Set(['saturation', 'content'])"));
 assert.match(html, /in-line venous monitor \(for example CDI\), confirm it was recently calibrated/);
 assert.match(html, /Interpret extraction with temperature in mind/);
 assert.match(html, /href="\/bsa\/" target="_blank" rel="noopener"/);

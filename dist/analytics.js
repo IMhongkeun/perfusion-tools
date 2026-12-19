@@ -183,11 +183,12 @@
   const calculatorAnalyticsModes = Object.freeze({
     predicted_hct: new Set(['pre', 'onpump']),
     unit_converter: new Set(['flow', 'pressure', 'cannula', 'patient']),
-    timecalc: new Set(['record', 'live', 'transplant'])
+    timecalc: new Set(['record', 'live', 'transplant']),
+    oxygen_extraction_ratio: new Set(['saturation', 'content'])
   });
   const calculatorAnalyticsSlugs = new Set([
     'bsa', 'gdp', 'heparin', 'predicted_hct', 'priming_volume', 'z_score',
-    'cannula_pressure_drop', 'lbm', 'unit_converter', 'timecalc'
+    'cannula_pressure_drop', 'lbm', 'unit_converter', 'timecalc', 'oxygen_extraction_ratio'
   ]);
   const calculatorAnalyticsState = { started: new Set(), completed: new Set() };
 
@@ -232,7 +233,7 @@
   const searchToolSlugs = new Set([
     'bsa', 'gdp', 'heparin', 'predicted_hct', 'priming_volume', 'z_score',
     'cannula_pressure_drop', 'circuit_pressure', 'quick_reference', 'lbm',
-    'unit_converter', 'timecalc'
+    'unit_converter', 'timecalc', 'oxygen_extraction_ratio'
   ]);
 
   function sendSearchEvent(eventName, parameters, isTrustedInteraction) {
