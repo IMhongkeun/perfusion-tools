@@ -314,6 +314,7 @@ for (const pathname of ['/', '/privacy/', '/terms/', '/contact/', '/info/', '/un
     return results.children[0]?.children.map(item => item.firstElementChild.href) || [];
   }
   for (const [queries, route] of [
+    [['O2ER', 'O₂ER', 'oxygen extraction ratio', 'SvO2', 'VO2i', '산소추출률'], '/oxygen-extraction-ratio/'],
     [['DO2i', 'DO₂i', '  dO2I  ', 'ＤＯ２ｉ', 'DO₂', '산소전달', '산소 전달', '목표지향적 관류'], '/gdp/'],
     [['Hct', 'hematocrit', 'hemodilution', 'haemodilution', 'haematocrit', '혈액희석', '혈액  희석', '헤마토크릿', 'Hct hemodilution'], '/predicted-hct/'],
     [['VAVD', 'venous drainage', '정맥 배액', '정맥배액', '회로 압력', 'VAVD 정맥 배액'], '/circuit-pressure/'],
