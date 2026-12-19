@@ -53,7 +53,8 @@ assert.match(js, /beforeunload/);
 // Each history row removes with a compact × that keeps a descriptive accessible name.
 assert.match(js, /remove\.textContent = '×'/);
 assert.match(js, /'Remove reading ' \+ \(i \+ 1\) \+ ' at ' \+ row\.time/);
-assert.match(html, /<th><span class="sr-only">Remove<\/span><\/th>/);
+// Keep the absolutely positioned screen-reader label inside its scrollable header cell.
+assert.match(html, /<th class="relative"><span class="sr-only">Remove<\/span><\/th>/);
 // Analytics gets only the fixed slug and method; warnings cover the blood gas fields; the trend redraws on resize.
 assert.match(js, /analyticsSlug = 'oxygen_extraction_ratio'/);
 assert.match(js, /perfusionCalculatorAnalytics\?\.\[action\]\(analyticsSlug, \.\.\.args\)/);
