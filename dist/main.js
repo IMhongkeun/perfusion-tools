@@ -12032,6 +12032,8 @@ function initCpbSetupPage() {
     if (getCpbSetupPatientGroup(previousType) === getCpbSetupPatientGroup(patientType)) return;
     resetLive();
     duringCpbEntryIds.forEach(id => setValue(id, ''));
+    setValue('cs-pre-hct', '');
+    setText('cs-copy-status', '');
     if (isPediatricType(previousType) !== isPediatricType(patientType)) {
       setValue('cs-prime', isPediatricType(patientType) ? '' : (saved.primeVolumeMl ?? CPB_SETUP_SITE_DEFAULTS.primeVolumeMl));
     }
@@ -12052,7 +12054,7 @@ function initCpbSetupPage() {
     if (!hasUfhEntries()) ufhReviewFrom = null;
     const label = (type) => CPB_SETUP_PATIENT_LABELS[type] || type;
     setText('cs-ufh-review-text', ufhReviewFrom === null ? ''
-      : `Patient type changed from ${label(ufhReviewFrom)} to ${label(patientType)}: the UFH amounts in step 6 were entered before the change. Protamine still uses them.`);
+      : `Patient type changed from ${label(ufhReviewFrom)} to ${label(patientType)}: review the UFH entries in step 6. Protamine is withheld until you confirm or clear them.`);
     toggleHidden('cs-ufh-review-text', ufhReviewFrom === null);
     toggleHidden('cs-ufh-review', ufhReviewFrom === null);
   };
@@ -12127,16 +12129,30 @@ function initCpbSetupPage() {
     const primeInclude = el('cs-hep-prime-include');
     if (primeInclude) primeInclude.textContent = offerSavedPrime ? primeHeparinSuggestionText(saved.circuitPrimeHeparinUnits) : '';
     toggleHidden('cs-hep-prime-include', !offerSavedPrime);
-    const prot = computeCpbSetupProtamine({
-      basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
-      prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')
-    });
     // A negative entry is a typing error: name it, and give no protamine dose that would use it (as on the Heparin Management page).
     const negative = [['cs-hep-given', 'Initial UFH given', 'enter the dose given'], ['cs-hep-additional', 'Additional UFH', 'enter 0 if none'],
       ['cs-hep-prime', 'Circuit prime heparin', 'enter 0 if none'], ['cs-prot-custom-ref', 'Custom UFH reference', 'enter a positive amount'], ['cs-prot-ratio', 'Ratio', 'enter a positive ratio']]
       .filter(([id]) => (numberValue(id) ?? 0) < 0).map(([, label, fix]) => `${label} is negative: ${fix}.`);
     setText('cs-prot-negative-warn', negative.join(' '));
     toggleHidden('cs-prot-negative-warn', !negative.length);
+    toggleHidden('cs-prot-ratio-warn', !(ratio > 1.0));
+    toggleHidden('cs-sum-protamine-check', !negative.length);
+    // Retain the editable UFH entries, but clear every previous result before returning.
+    if (ufhReviewFrom !== null) {
+      const pending = 'Withheld pending UFH review';
+      setText('cs-sum-protamine', '–');
+      setText('cs-sum-protamine-note', pending);
+      setText('cs-summary-protamine', pending);
+      showResult('cs-prot-result', null, 'Review the UFH entries above the Patient step before calculating protamine.');
+      el('cs-prot-compare')?.replaceChildren();
+      toggleHidden('cs-sum-protamine-plan', true);
+      toggleHidden('cs-prot-high-warn', true);
+      return;
+    }
+    const prot = computeCpbSetupProtamine({
+      basis, ratio, initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'),
+      prime: numberValue('cs-hep-prime'), customReference: numberValue('cs-prot-custom-ref')
+    });
     const basisInfo = CPB_SETUP_PROTAMINE_BASES.find(item => item.id === basis) || CPB_SETUP_PROTAMINE_BASES[0];
     if (prot.mg !== null) {
       // Say when the initial UFH in the reference is the plan, not an entered amount.
@@ -12163,13 +12179,11 @@ function initCpbSetupPage() {
         return tile;
       }));
     }
-    toggleHidden('cs-prot-ratio-warn', !(ratio > 1.0));
     toggleHidden('cs-prot-high-warn', !(prot.mg !== null && prot.mg >= 400));
     setText('cs-sum-protamine', prot.mg !== null ? prot.mg.toFixed(1) : '–');
     setText('cs-sum-protamine-note', prot.mg !== null ? `≈ ${fmtUnits(prot.rounded)} mg = ${prot.roundedMl} mL · ${basisInfo.short} · ${ratio}` : '');
     // The plan stands in for the initial UFH until an amount is entered: the summary tile says so too.
     toggleHidden('cs-sum-protamine-plan', !(prot.mg !== null && givenIsPlan && basis !== 'custom'));
-    toggleHidden('cs-sum-protamine-check', !negative.length);
   };
 
   if (typeof loadCannulaPressureDropData === 'function') {
@@ -12749,7 +12763,7 @@ function initCpbSetupPage() {
       const parts = Array.from(row.children).map(child => String(child.textContent).replace(/\u00a0/g, ' ').trim());
       lines.push(`  ${parts[0]}: ${row.getAttribute('data-full') || parts[1]}`);
     });
-    const ufhGiven = describeCpbSetupUfhGiven({
+    const ufhGiven = ufhReviewFrom !== null ? 'Pending review' : describeCpbSetupUfhGiven({
       initialGiven: numberValue('cs-hep-given'), additional: numberValue('cs-hep-additional'), prime: numberValue('cs-hep-prime'),
       initialIsPlan: hepGivenFollowsPlan && Boolean(plannedBolus)
     });
