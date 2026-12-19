@@ -12,6 +12,7 @@ const sourcePages = [
   'bsa/index.html',
   'lbm/index.html',
   'gdp/index.html',
+  'oxygen-extraction-ratio/index.html',
   'heparin/index.html',
   'predicted-hct/index.html',
   'z-score/index.html',

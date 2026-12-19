@@ -150,6 +150,7 @@ let calculatorDiscoveryPageshowInitialized = false;
 // Shared source of truth for the home directory and recent-route validation.
 const CALCULATOR_REGISTRY = [
   { path: '/cpb-setup/', category: 'flow', icon: 'CPB', title: 'CPB Setup', description: 'Plan a bypass case on one page, from patient size and dilution to pump flow and anticoagulation.', searchAliases: ['bypass setup', 'pump setup', 'CPB planning', '체외순환 셋업', '체외순환 준비', '셋업'] },
+  { path: '/oxygen-extraction-ratio/', category: 'flow', icon: 'ER', title: 'Oxygen Extraction Ratio (O₂ER)', description: 'Compare saturation and oxygen content estimates with paired blood gases.', searchAliases: ['O2ER', 'OER', 'O2 extraction', 'oxygen consumption', 'SvO2', 'VO2i', '산소추출률', '산소추출비'] },
   { path: '/gdp/', category: 'flow', icon: 'O₂', title: 'DO₂i / GDP Calculator', description: 'Indexed oxygen delivery and target pump flow.', searchAliases: ['DO2', 'oxygen delivery', '산소전달', '산소 전달', '목표지향적 관류'] },
   { path: '/bsa/', category: 'flow', icon: 'BSA', title: 'BSA Calculator', description: 'Body surface area for indexed perfusion planning.' },
   { path: '/lbm/', category: 'flow', icon: 'LBM', title: 'Lean Body Mass Calculator', description: 'Lean body mass and dosing weight references.' },
@@ -340,6 +341,7 @@ const TOP_NAV_ITEMS = [
   { path: '/bsa/', label: 'BSA' },
   { path: '/lbm/', label: 'LBM' },
   { path: '/gdp/', label: 'GDP' },
+  { path: '/oxygen-extraction-ratio/', label: 'O₂ER' },
   { path: '/heparin/', label: 'Heparin' },
   { path: '/predicted-hct/', label: 'Predicted Hct' },
   { path: '/z-score/', label: 'Z-score' },
@@ -12882,6 +12884,7 @@ function route() {
   else if (path.includes('unit-converter')) { showSection('view-unit-converter'); key = 'unit-converter'; }
   else if (path.includes('cannula-pressure-drop')) { key = 'cannula-pressure-drop'; }
   else if (path.includes('circuit-pressure')) { key = 'circuit-pressure'; }
+  else if (path.includes('oxygen-extraction-ratio')) { key = 'o2er'; }
   else if (path.includes('cpb-setup')) { key = 'cpb-setup'; }
   else if (path.includes('quick-reference')) { showSection('view-quick-reference'); key = 'quick-reference'; }
   else if (path.includes('research')) { key = 'research'; }
@@ -12909,6 +12912,7 @@ function route() {
 
   const navMap = {
     'home': ['nav-home', 'side-home', 'mob-home'],
+    'o2er': ['nav-o2er', 'side-o2er', 'mob-o2er'],
     'do2i': ['nav-do2i', 'side-do2i', 'mob-do2i'],
     'predicted-hct': ['nav-hct', 'side-hct', 'mob-hct'],
     'bsa': ['nav-bsa', 'side-bsa', 'mob-bsa'],
@@ -13478,6 +13482,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 const standaloneRoutes = new Set([
           '/bsa/',
           '/gdp/',
+          '/oxygen-extraction-ratio/',
+          '/oxygen-extraction-ratio',
           '/heparin/',
           '/predicted-hct/',
           '/lbm/',

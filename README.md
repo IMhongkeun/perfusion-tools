@@ -12,6 +12,7 @@
 |-------------------------------|-------------|
 | **BSA Calculator**            | Supports Mosteller, DuBois, Haycock, and other formulas with obesity adjustment options |
 | **Goal-Directed Perfusion (GDP / DO₂i) Calculator** | Evaluates pump flow against oxygen delivery index targets |
+| **Oxygen Extraction Ratio (O₂ER)** | Compare saturation and content methods, calculate DO₂i and VO₂i and track readings in memory |
 | **Heparin Management**        | Weight-based CPB heparin dosing with obesity safety adjustments |
 | **Predicted Hematocrit**      | Estimates post-dilution hematocrit considering circuit prime, blood products, and EBV |
 | **Lean Body Mass (LBM) Calculator** | Boer, Hume, and other LBM estimation formulas |

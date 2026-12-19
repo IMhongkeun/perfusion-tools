@@ -11,7 +11,7 @@
   const analyticsOptOutKey = 'perfusiontools.analytics.optOut';
   const productionAnalyticsHosts = new Set(['perfusiontools.com']);
   const analyticsRoutes = new Set([
-    '/', '/bsa/', '/gdp/', '/heparin/', '/predicted-hct/', '/priming-volume/',
+    '/', '/bsa/', '/gdp/', '/oxygen-extraction-ratio/', '/heparin/', '/predicted-hct/', '/priming-volume/',
     '/z-score/', '/cannula-pressure-drop/', '/circuit-pressure/', '/cpb-setup/', '/lbm/',
     '/unit-converter/', '/timecalc/', '/quick-reference/', '/research/',
     '/info/', '/privacy/', '/terms/', '/contact/',

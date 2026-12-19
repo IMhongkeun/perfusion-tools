@@ -24,6 +24,7 @@ const expectedIndexablePaths = [
   '/bsa/',
   '/lbm/',
   '/gdp/',
+  '/oxygen-extraction-ratio/',
   '/heparin/',
   '/predicted-hct/',
   '/z-score/',
