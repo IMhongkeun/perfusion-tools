@@ -149,7 +149,10 @@ function initOxygenExtraction() {
       }
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Remove';
+      // A plain × keeps the row compact; the accessible name still says which reading is removed.
+      remove.className = 'oe-remove';
+      remove.textContent = '×';
+      remove.title = 'Remove reading';
       remove.setAttribute('aria-label', 'Remove reading ' + (i + 1) + ' at ' + row.time);
       remove.addEventListener('click', () => {
         entries.splice(i, 1);

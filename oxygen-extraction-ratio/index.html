@@ -200,6 +200,8 @@
     #oe #oe-save { border-radius:10px; color:white; background:#0e7490; padding:0 18px }
     #oe #oe-save:disabled { opacity:.55; cursor:not-allowed; text-decoration:none }
     #oe-log { margin-top:16px; border-top:1px solid var(--edge); padding-top:12px }
+    #oe .oe-remove { min-width:44px; padding:0; font-size:22px; font-weight:400; line-height:1; color:var(--hint) }
+    #oe .oe-remove:hover, #oe .oe-remove:focus-visible { color:#ef4444; text-decoration:none }
     #oe-log table { width:100%; font-size:13px; white-space:nowrap; text-align:left }
     #oe-log th, #oe-log td { padding:4px 8px; border-bottom:1px solid var(--edge) }
     #oe-chart svg { width:100%; color:var(--link); background:var(--well); border-radius:10px; margin-bottom:12px }
@@ -361,7 +363,7 @@
           <p>Local time in entry order. Only readings using the same method are compared. Readings stay only in this tab and clear on reload or when you leave the page.</p>
           <div id="oe-chart"></div>
           <div class="overflow-x-auto" tabindex="0" aria-label="Recorded readings">
-            <table><thead><tr><th>Time</th><th>O₂ER</th><th>Δ (pp)</th><th>Method</th><th>SvO₂</th><th>DO₂i</th><th>VO₂i</th><th>Action</th></tr></thead><tbody id="oe-rows"></tbody></table>
+            <table><thead><tr><th>Time</th><th>O₂ER</th><th>Δ (pp)</th><th>Method</th><th>SvO₂</th><th>DO₂i</th><th>VO₂i</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody id="oe-rows"></tbody></table>
           </div>
         </div>
       </section>
