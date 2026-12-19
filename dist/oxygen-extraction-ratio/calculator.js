@@ -15,12 +15,16 @@ function computeOxygenExtraction({ sa, sv, hb, pa, pv, flow, bsa }) {
   if (sv >= sa) return { error: 'Check sampling sites and timing. SvO₂ must be lower than SaO₂ for this estimate.' };
   const estimate = 100 * (sa - sv) / sa;
   const gases = [hb, pa, pv];
-  if (gases.every(missing) && missing(flow) && missing(bsa)) {
-    return { estimate, percent: estimate, hint: 'Excludes dissolved oxygen. Add Hb, PaO₂ and PvO₂ for the content method.' };
+  // Until all three blood gas values are present, the saturation estimate stays the main result.
+  if (gases.every(missing)) {
+    const hint = missing(flow) && missing(bsa)
+      ? 'Excludes dissolved oxygen. Add Hb, PaO₂ and PvO₂ for the content method.'
+      : 'Excludes dissolved oxygen. Add Hb, PaO₂ and PvO₂ for the content method, DO₂i and VO₂i.';
+    return { estimate, percent: estimate, hint };
   }
   if (gases.some(missing)) {
     const names = ['Hb', 'PaO₂', 'PvO₂'].filter((_, i) => missing(gases[i]));
-    return { estimate, hint: 'Complete the blood gases for a content result. Missing ' + names.join(', ') + '.' };
+    return { estimate, percent: estimate, hint: 'Saturation estimate shown. Add ' + names.join(', ') + ' for the content method.' };
   }
   const ca = calcCaO2(hb, sa, pa);
   const cv = calcCaO2(hb, sv, pv);
@@ -49,7 +53,6 @@ function initOxygenExtraction() {
   const get = key => document.getElementById('oe-' + key);
   const ids = ['sa', 'sv', 'hb', 'pa', 'pv', 'flow', 'bsa'];
   const entries = [];
-  let teaching = false;
   const read = () => Object.fromEntries(ids.map(id => {
     const input = get(id);
     return [id, input.validity.badInput ? NaN : input.value === '' ? null : input.valueAsNumber];
@@ -68,18 +71,17 @@ function initOxygenExtraction() {
     const result = computeOxygenExtraction(read());
     const { ca, cv, av, delivery, consumption, percent, estimate, error, hint } = result;
     put('value', format(percent));
-    put('mode', error ? 'Check inputs' : ca != null ? 'Oxygen content' : estimate != null && percent == null ? 'Incomplete' : 'Saturation estimate');
-    put('alt', estimate != null && (ca != null || percent == null) ? 'Saturation only · ' + format(estimate) : '');
+    put('mode', error ? 'Check inputs' : ca != null ? 'Oxygen content' : 'Saturation estimate');
+    put('alt', ca != null ? 'Saturation only · ' + format(estimate) : '');
     const warning = getPlausibleRangeWarning('hemoglobinGdl', get('hb').valueAsNumber);
     put('status', error || [warning && 'Hb — ' + warning, hint].filter(Boolean).join(' '));
-    put('teaching', teaching ? 'Example case. Select New case before entering clinical values.' : '');
     get('bar').style.width = (percent ?? 0) + '%';
     get('content').hidden = ca == null;
     get('index').hidden = delivery == null;
     for (const [id, value] of Object.entries({ ca, cv, av })) metric(id, value, 'mL O₂/dL', 2);
     metric('do', delivery, 'mL/min/m²', 1);
     metric('vo', consumption, 'mL/min/m²', 1);
-    get('save').disabled = percent == null || result.partial === true;
+    get('save').disabled = percent == null;
     get('more').querySelector('small').textContent = ids.slice(2).some(id => get(id).value || get(id).validity.badInput) ? 'In use' : 'Optional';
     put('notice', '');
     return result;
@@ -154,7 +156,7 @@ function initOxygenExtraction() {
     put('notice', 'Reading added at ' + time + '. Check every field before the next reading.');
   });
   get('copy').addEventListener('click', async () => {
-    const rows = [[teaching ? 'Example local time' : 'Local time', 'Method', 'O2ER (%)', 'SaO2 (%)', 'SvO2 (%)', 'Hb (g/dL)', 'PaO2 (mmHg)', 'PvO2 (mmHg)', 'Flow (L/min)', 'BSA (m2)', 'DO2i (mL/min/m2)', 'VO2i (mL/min/m2)']];
+    const rows = [['Local time', 'Method', 'O2ER (%)', 'SaO2 (%)', 'SvO2 (%)', 'Hb (g/dL)', 'PaO2 (mmHg)', 'PvO2 (mmHg)', 'Flow (L/min)', 'BSA (m2)', 'DO2i (mL/min/m2)', 'VO2i (mL/min/m2)']];
     for (const row of entries) rows.push([row.time, row.method, row.percent.toFixed(1), ...ids.map(id => row[id]), row.delivery?.toFixed(1), row.consumption?.toFixed(1)]);
     try {
       await navigator.clipboard.writeText(rows.map(row => row.join('\t')).join('\n'));
@@ -166,22 +168,17 @@ function initOxygenExtraction() {
   get('reset').addEventListener('click', () => {
     if (entries.length && !window.confirm('Clear all readings and inputs for a new case?')) return;
     entries.length = 0;
-    teaching = false;
     ids.forEach(id => { get(id).value = ''; });
     get('more').open = false;
     historyTable();
     render();
     get('sa').focus();
   });
-  get('example').addEventListener('click', () => {
-    if ((entries.length || ids.some(id => get(id).value || get(id).validity.badInput)) &&
-        !window.confirm('Clear inputs and all readings to load the teaching example?')) return;
-    entries.length = 0;
-    historyTable();
-    ids.forEach((id, i) => { get(id).value = [100, 75, 8, 200, 40, 4.5, 1.8][i]; });
-    teaching = true;
-    get('more').open = true;
-    render();
+  // Readings live only in this tab, so warn before leaving the page with unsaved history.
+  window.addEventListener('beforeunload', event => {
+    if (!entries.length) return;
+    event.preventDefault();
+    event.returnValue = '';
   });
   render();
 }

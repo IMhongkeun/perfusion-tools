@@ -15,8 +15,15 @@ const gases = { ...pair, hb: 8, pa: 200, pv: 40 };
 const close = (a, b) => assert.ok(Math.abs(a-b) < 1e-9, a + ' vs ' + b);
 close(calc(pair).percent, 25);
 close(calc({sa: 96, sv: 72}).percent, 25);
-for (const part of [{}, {sa: 99}, {...pair, hb: 8}, {...pair, flow: 4}, {...gases, pv: null}]) {
+for (const part of [{}, {sa: 99}]) {
   assert.equal(calc(part).percent, undefined);
+}
+// Incomplete blood gases or flow without gases keep the saturation estimate as the result.
+for (const part of [{...pair, hb: 8}, {...pair, flow: 4}, {...gases, pv: null}]) {
+  const partial = calc(part);
+  close(partial.percent, 25);
+  assert.equal(partial.ca, undefined);
+  assert.ok(partial.hint);
 }
 for (const bad of [{sa: 0}, {sa: 101}, {sv: 0.75}, {sv: 100}, {sa: 70}, {hb: NaN},
   {pa: Infinity}, {pv: 2000}, {flow: -1}, {bsa: 0}]) {
@@ -37,8 +44,14 @@ const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([^]*?
 for (const type of ['MedicalWebPage','WebApplication','FAQPage','BreadcrumbList']) {
   assert.ok(graph.some(node => node['@type'] === type), type);
 }
-for (const id of ['PMC8517114','PMC10136033','18834841','41763386','42086166']) assert.ok(html.includes(id));
+for (const id of ['PMC8517114','PMC10136033','18834841','41763386','42086166','10.1016/j.xjon.2025.101554']) assert.ok(html.includes(id));
 assert.ok(read('sw.js').includes('/' + root + 'calculator.js'));
 assert.equal(js, read('dist/' + root + 'calculator.js'));
+assert.doesNotMatch(html, /oe-example|oe-teaching|Load example/);
+assert.doesNotMatch(js, /teaching|oe-example/);
+assert.match(js, /beforeunload/);
+assert.match(html, /href="\/bsa\/" target="_blank" rel="noopener"/);
+const faqText = html.match(/Is 25% a treatment threshold during CPB\?<\/summary><p>([^<]*)</)[1];
+assert.ok(graph.some(node => node['@type'] === 'FAQPage' && node.mainEntity.some(item => item.acceptedAnswer.text === faqText)));
 assert.doesNotMatch(js, /localStorage|sessionStorage|fetch\(|gtag\(|sendBeacon|clarity\(/i);
 console.log('Oxygen extraction ratio tests passed.');
