@@ -21,6 +21,7 @@ https://www.perfusiontools.com/*  https://perfusiontools.com/:splat   301!
 /ph-echo/   /z-score/     301
 
 /bsa          /bsa/          301
+/oxygen-extraction-ratio /oxygen-extraction-ratio/ 301
 /gdp          /gdp/          301
 /heparin      /heparin/      301
 /predicted-hct /predicted-hct/ 301

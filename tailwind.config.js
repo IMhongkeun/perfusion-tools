@@ -13,6 +13,7 @@ module.exports = {
     './*/*/index.html',
     './research/template.html',
     './main.js',
+    './oxygen-extraction-ratio/calculator.js',
     './tool-workspace.js',
     './pwa.js',
     './analytics.js',

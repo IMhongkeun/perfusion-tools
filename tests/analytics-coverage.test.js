@@ -11,6 +11,7 @@ const standaloneRoutes = [
   '/',
   '/bsa/',
   '/gdp/',
+  '/oxygen-extraction-ratio/',
   '/predicted-hct/',
   '/priming-volume/',
   '/heparin/',
