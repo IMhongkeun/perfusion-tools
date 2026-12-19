@@ -50,6 +50,10 @@ assert.equal(js, read('dist/' + root + 'calculator.js'));
 assert.doesNotMatch(html, /oe-example|oe-teaching|Load example/);
 assert.doesNotMatch(js, /teaching|oe-example/);
 assert.match(js, /beforeunload/);
+// Each history row removes with a compact × that keeps a descriptive accessible name.
+assert.match(js, /remove\.textContent = '×'/);
+assert.match(js, /'Remove reading ' \+ \(i \+ 1\) \+ ' at ' \+ row\.time/);
+assert.match(html, /<th><span class="sr-only">Remove<\/span><\/th>/);
 // Analytics gets only the fixed slug and method; warnings cover the blood gas fields; the trend redraws on resize.
 assert.match(js, /analyticsSlug = 'oxygen_extraction_ratio'/);
 assert.match(js, /perfusionCalculatorAnalytics\?\.\[action\]\(analyticsSlug, \.\.\.args\)/);
