@@ -97,6 +97,17 @@ function generateResearch(root = path.resolve(__dirname, '..')) {
   const links = validateToolLinks(JSON.parse(fs.readFileSync(path.join(root, 'data/research-tool-links.json'), 'utf8')), issues, root);
   const template = fs.readFileSync(path.join(root, 'research/template.html'), 'utf8');
   const pages = renderResearch(template, issues, links);
+  // Keep GA4 limited to published issue paths. Never accept arbitrary date-shaped URLs.
+  const analyticsPath = path.join(root, 'analytics.js');
+  const analytics = fs.readFileSync(analyticsPath, 'utf8');
+  const marker = /    \/\/ RESEARCH_ROUTES_START[\s\S]*?    \/\/ RESEARCH_ROUTES_END/g;
+  if ((analytics.match(marker) || []).length !== 1) {
+    throw new Error('Expected one generated research route block in analytics.js.');
+  }
+  const routes = issues.map(issue => `    '${issuePath(issue)}',`).join('\n');
+  const updated = analytics.replace(marker, `    // RESEARCH_ROUTES_START\n${routes}\n    // RESEARCH_ROUTES_END`);
+  if (updated !== analytics) fs.writeFileSync(analyticsPath, updated);
+
   // Only generated date directories are pruned; preserve the source template.
   for (const item of fs.readdirSync(path.join(root, 'research'), { withFileTypes: true })) {
     if (item.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(item.name) && !pages.has(`/research/${item.name}/`)) {

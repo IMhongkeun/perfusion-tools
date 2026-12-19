@@ -15,9 +15,16 @@
     '/z-score/', '/cannula-pressure-drop/', '/circuit-pressure/', '/cpb-setup/', '/lbm/',
     '/unit-converter/', '/timecalc/', '/quick-reference/', '/research/',
     '/info/', '/privacy/', '/terms/', '/contact/',
-    '/research/2026-10-25/', '/research/2026-11-01/', '/research/2026-11-08/',
-    '/research/2026-11-15/', '/research/2026-11-22/', '/research/2026-11-29/',
-    '/research/2026-12-06/'
+    // RESEARCH_ROUTES_START
+    '/research/2026-12-13/',
+    '/research/2026-12-06/',
+    '/research/2026-11-29/',
+    '/research/2026-11-22/',
+    '/research/2026-11-15/',
+    '/research/2026-11-08/',
+    '/research/2026-11-01/',
+    '/research/2026-10-25/',
+    // RESEARCH_ROUTES_END
   ]);
   // No clinical recording until vendor recordings (including attributes, SVGs and
   // charts) have been independently verified. GA4's allowlists do not protect Clarity.

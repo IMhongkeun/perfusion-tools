@@ -265,3 +265,20 @@ assert.strictEqual(searchAnalytics.select('gdp', true), false);
 assert.strictEqual(historyContext.window.perfusionSearchAnalytics.search('zero', true), false,
   'The unsafe-URL document latch also protects search events.');
 console.log('Restricted home search parameters, traffic gates and failure isolation verified.');
+
+const { loadIssues, issuePath } = require('../scripts/research-content');
+const publishedRoutes = loadIssues(repoRoot).map(issuePath);
+for (const route of publishedRoutes) {
+  const href = 'https://perfusiontools.com' + route;
+  const issuePage = createHarness({ href });
+  issuePage.run();
+  const views = issuePage.calls.filter(call => call[1] === 'page_view');
+  assert.strictEqual(views.length, 1, route);
+  assert.strictEqual(views[0][2].page_location, href);
+  assert.strictEqual(issuePage.window.clarity, undefined);
+}
+for (const route of ['/research/1900-01-01/', publishedRoutes[0] + '?q=test', publishedRoutes[0] + '#test']) {
+  const blocked = createHarness({ href: 'https://perfusiontools.com' + route });
+  assert.strictEqual(blocked.scripts.length, 0, route);
+  assert.strictEqual(blocked.calls.length, 0, route);
+}
