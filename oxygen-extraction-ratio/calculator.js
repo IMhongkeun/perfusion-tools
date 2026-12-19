@@ -53,6 +53,19 @@ function initOxygenExtraction() {
   const get = key => document.getElementById('oe-' + key);
   const ids = ['sa', 'sv', 'hb', 'pa', 'pv', 'flow', 'bsa'];
   const entries = [];
+  // Analytics receives only the fixed slug and method name, never entered or calculated values.
+  const analyticsSlug = 'oxygen_extraction_ratio';
+  const analyticsMode = result => result.ca == null ? 'saturation' : 'content';
+  const trackAnalytics = (action, ...args) => {
+    try { window.perfusionCalculatorAnalytics?.[action](analyticsSlug, ...args); } catch { /* Analytics must not affect the calculator. */ }
+  };
+  // Plausible-range warnings flag likely typos or unit mistakes; the result is still shown.
+  const rangeChecks = [
+    ['hb', 'Hb', 'hemoglobinGdl'],
+    ['sv', 'SvO₂', 'venousSaturationPercent'],
+    ['pa', 'PaO₂', 'arterialPo2Mmhg'],
+    ['pv', 'PvO₂', 'venousPo2Mmhg']
+  ];
   const read = () => Object.fromEntries(ids.map(id => {
     const input = get(id);
     return [id, input.validity.badInput ? NaN : input.value === '' ? null : input.valueAsNumber];
@@ -73,8 +86,11 @@ function initOxygenExtraction() {
     put('value', format(percent));
     put('mode', error ? 'Check inputs' : ca != null ? 'Oxygen content' : 'Saturation estimate');
     put('alt', ca != null ? 'Saturation only · ' + format(estimate) : '');
-    const warning = getPlausibleRangeWarning('hemoglobinGdl', get('hb').valueAsNumber);
-    put('status', error || [warning && 'Hb — ' + warning, hint].filter(Boolean).join(' '));
+    const warnings = rangeChecks.map(([id, label, rangeKey]) => {
+      const warning = getPlausibleRangeWarning(rangeKey, get(id).valueAsNumber);
+      return warning && label + ' — ' + warning;
+    });
+    put('status', error || [...warnings, hint].filter(Boolean).join(' '));
     get('bar').style.width = (percent ?? 0) + '%';
     get('content').hidden = ca == null;
     get('index').hidden = delivery == null;
@@ -145,7 +161,18 @@ function initOxygenExtraction() {
     drawTrend();
   }
 
-  ids.forEach(id => get(id).addEventListener('input', render));
+  ids.forEach(id => get(id).addEventListener('input', event => {
+    const result = render();
+    if (!event.isTrusted) return;
+    trackAnalytics('start', 'saturation', true);
+    if (result.percent != null && !result.error) trackAnalytics('complete', analyticsMode(result));
+  }));
+  // Redraw the trend at the new width after rotation or window resizing.
+  let resizeFrame = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(drawTrend);
+  });
   get('save').addEventListener('click', () => {
     const result = render();
     if (get('save').disabled) return;
@@ -155,7 +182,8 @@ function initOxygenExtraction() {
     historyTable();
     put('notice', 'Reading added at ' + time + '. Check every field before the next reading.');
   });
-  get('copy').addEventListener('click', async () => {
+  get('copy').addEventListener('click', async event => {
+    trackAnalytics('copy', undefined, event.isTrusted);
     const rows = [['Local time', 'Method', 'O2ER (%)', 'SaO2 (%)', 'SvO2 (%)', 'Hb (g/dL)', 'PaO2 (mmHg)', 'PvO2 (mmHg)', 'Flow (L/min)', 'BSA (m2)', 'DO2i (mL/min/m2)', 'VO2i (mL/min/m2)']];
     for (const row of entries) rows.push([row.time, row.method, row.percent.toFixed(1), ...ids.map(id => row[id]), row.delivery?.toFixed(1), row.consumption?.toFixed(1)]);
     try {

@@ -105,6 +105,19 @@ for (const call of unitConverterCalls) {
   assert.strictEqual(call[2].calculator_slug, 'unit_converter');
 }
 assert.deepStrictEqual(unitConverterCalls.map(call => call[2].calculator_mode), ['flow', 'pressure', 'cannula', 'patient']);
+// O2ER reports each method's completion once, with only the fixed slug and method name.
+assert.strictEqual(analytics.start('oxygen_extraction_ratio', 'saturation', true), true);
+const o2erCallsBefore = calls.length;
+for (const mode of ['saturation', 'content']) {
+  assert.strictEqual(analytics.complete('oxygen_extraction_ratio', mode), true, `${mode} method must report completion`);
+  assert.strictEqual(analytics.complete('oxygen_extraction_ratio', mode), false, `${mode} method deduplicates`);
+}
+assert.strictEqual(analytics.complete('oxygen_extraction_ratio', '28.0'), false);
+assert.strictEqual(analytics.copy('oxygen_extraction_ratio', undefined, true), true);
+const o2erCalls = calls.slice(o2erCallsBefore);
+assert.deepStrictEqual(o2erCalls.map(call => call[1]), ['calculation_complete', 'calculation_complete', 'result_copy']);
+assert.deepStrictEqual(o2erCalls.map(call => call[2].calculator_mode), ['saturation', 'content', undefined]);
+assert(o2erCalls.every(call => call[2].calculator_slug === 'oxygen_extraction_ratio'));
 window.gtag = undefined;
 assert.doesNotThrow(() => analytics.start('gdp', undefined, true));
 assert.strictEqual(analytics.start('gdp', undefined, true), false);
@@ -227,7 +240,8 @@ for (const bucket of ['zero', 'one', 'multiple']) {
   assert.strictEqual(searchAnalytics.search(bucket, true, { search_term: 'SYNTHETIC_PRIVATE' }), true);
 }
 for (const slug of ['bsa', 'gdp', 'heparin', 'predicted_hct', 'priming_volume', 'z_score',
-  'cannula_pressure_drop', 'circuit_pressure', 'quick_reference', 'lbm', 'unit_converter', 'timecalc']) {
+  'cannula_pressure_drop', 'circuit_pressure', 'quick_reference', 'lbm', 'unit_converter', 'timecalc',
+  'oxygen_extraction_ratio']) {
   assert.strictEqual(searchAnalytics.select(slug, true, { notes: 'SYNTHETIC_PRIVATE' }), true);
 }
 const searchCalls = searchHarness.calls;

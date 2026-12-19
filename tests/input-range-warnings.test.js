@@ -32,7 +32,10 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(PLAUSIBLE_INPUT_RANGES)), {
   heightCm: { min: 45, max: 220, unit: 'cm' },
   weightKg: { min: 2, max: 250, unit: 'kg' },
   hemoglobinGdl: { min: 4, max: 20, unit: 'g/dL' },
-  hematocritPercent: { min: 12, max: 60, unit: '%' }
+  hematocritPercent: { min: 12, max: 60, unit: '%' },
+  arterialPo2Mmhg: { min: 50, max: 700, unit: 'mmHg' },
+  venousPo2Mmhg: { min: 15, max: 150, unit: 'mmHg' },
+  venousSaturationPercent: { min: 30, max: 95, unit: '%' }
 });
 
 // Boundaries are inclusive; blank, zero and negative values are left to required-field validation.
@@ -52,6 +55,11 @@ assert(getPlausibleRangeWarning('hemoglobinGdl', 110).includes('g/L'));
 assert(getPlausibleRangeWarning('hematocritPercent', 95).includes('12–60%'));
 assert(getPlausibleRangeWarning('hematocritPercent', 0.33).includes('percentage'));
 assert(getPlausibleRangeWarning('heightCm', 1.7).includes('meters'));
+// O2ER blood gases: a kPa value typed into an mmHg field is flagged; high values get the generic hint.
+assert(getPlausibleRangeWarning('arterialPo2Mmhg', 26.7).includes('kPa'));
+assert(getPlausibleRangeWarning('venousPo2Mmhg', 5.3).includes('kPa'));
+assert(!getPlausibleRangeWarning('arterialPo2Mmhg', 900).includes('kPa'));
+assert(getPlausibleRangeWarning('venousSaturationPercent', 7).includes('30–95%'));
 assert(getPlausibleRangeWarning('weightKg', 500).includes('The result is still shown.'), 'Warnings must say the result is still shown.');
 
 // Imperial BSA entries are checked in metric but the range is displayed in the units being typed.
