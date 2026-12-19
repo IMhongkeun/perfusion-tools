@@ -625,4 +625,68 @@ assert.strictEqual(overPrime.rbcExceedsPrime, true);
 assert.strictEqual(overPrime.transfusedRbcVolumeMl - 1200, 300);
 assert.strictEqual(overPrime.effectivePrimeVolumeMl, 1500);
 
+// Exercise the actual patient switch, review controls, dose renderer and shared Copy/Print text.
+{
+  const nodes = {};
+  const el = id => nodes[id] ??= {
+    value: '', textContent: '', hidden: false,
+    addEventListener(event, fn) { this[event] = fn; },
+    replaceChildren() { this.textContent = ''; }
+  };
+  const setValue = (id, value) => { el(id).value = String(value); };
+  const setText = (id, value) => { el(id).textContent = value; };
+  const noop = () => {};
+  setValue('cs-pttype', 'adult_m');
+  setValue('cs-pre-hct', 36);
+  setValue('cs-hep-given', 20000);
+  setValue('cs-hep-additional', 3000);
+  setValue('cs-prot-ratio', 0.8);
+  const context = {
+    ...switchApi, computeCpbSetupProtamine, el, setValue, setText,
+    numberValue: id => Number(el(id).value) || null,
+    toggleHidden: (id, hidden) => { el(id).hidden = hidden; },
+    showResult: (id, parts, note) => setText(id, parts ? JSON.stringify(parts) : note),
+    setParts: (id, parts) => setText(id, JSON.stringify(parts)),
+    resetLive: noop, pressChips: noop, fmtUnits: String, clockTime: noop, visibleSummaryWarnings: () => [],
+    storedCase: null, saved: {}, hepGivenFollowsPlan: false, hepDoseFollowsDefault: false,
+    plannedBolus: null, doseChips: [], strategyChips: [], basisChips: [], ratioChips: [], usePlan: null
+  };
+  const handlers = initSource.slice(initSource.indexOf('let lastPatientType'), initSource.indexOf("if (typeof loadCannulaPressureDropData", initSource.indexOf('let lastPatientType')));
+  const summary = initSource.slice(initSource.indexOf('const summaryText ='), initSource.indexOf("const copyButton = el('cs-copy-summary')"));
+  vm.runInNewContext(`
+    ${['isCpbSetupPediatricType', 'CPB_SETUP_PATIENT_LABELS', 'CPB_SETUP_PROTAMINE_BASES'].map(extract).join('\n')}
+    const isPediatricType = isCpbSetupPediatricType;
+    ${handlers}
+    ${summary}
+    function render() {
+      const patientType = el('cs-pttype').value;
+      handlePatientTypeChange(patientType);
+      renderUfhReview(patientType);
+      renderHeparinProtamine({ patientType });
+    }
+    this.summary = summaryText;
+  `, context);
+  setValue('cs-pttype', 'adult_f');
+  context.render();
+  assert.strictEqual(el('cs-pre-hct').value, '36');
+  assert.strictEqual(el('cs-sum-protamine').textContent, '184.0');
+  setText('cs-prot-compare', '184.0 mg');
+  setValue('cs-pttype', 'child');
+  context.render();
+  assert.strictEqual(el('cs-pre-hct').value, '');
+  assert.strictEqual(el('cs-hep-given').value, '20000');
+  assert.strictEqual(el('cs-sum-protamine').textContent, '–');
+  assert.strictEqual(el('cs-prot-compare').textContent, '');
+  assert(!el('cs-prot-result').textContent.includes('184'));
+  assert.match(context.summary(), /UFH given: Pending review/);
+  assert(!/184|20,?000|23,?000/.test(context.summary()));
+  el('cs-ufh-review-keep').click();
+  assert.strictEqual(el('cs-sum-protamine').textContent, '184.0');
+  setValue('cs-pttype', 'infant');
+  context.render();
+  el('cs-ufh-review-clear').click();
+  assert.strictEqual(el('cs-hep-given').value, '');
+  assert.strictEqual(el('cs-hep-additional').value, '');
+  assert.strictEqual(el('cs-sum-protamine').textContent, '–');
+}
 console.log('CPB setup tests passed.');
