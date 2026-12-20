@@ -116,7 +116,7 @@ const researchCards = Array.from(
 );
 assert(researchCards.length > 0, 'Research page should contain at least one selected study.');
 researchCards.forEach((card, index) => {
-  const originalLinks = card.match(/href="https:\/\/(?:pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/|doi\.org\/10\.\d{4,9}\/[a-z0-9][a-z0-9._-]*)"/g) || [];
+  const originalLinks = card.match(/href="https:\/\/(?:pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/|doi\.org\/10\.\d{4,9}\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*)"/g) || [];
   assert.strictEqual(originalLinks.length, 1, `Research study card ${index + 1} should link to exactly one original PubMed or DOI record.`);
 });
 

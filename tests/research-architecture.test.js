@@ -179,6 +179,16 @@ const doiEntry = { id: 'doi-10.1007-s00431-026-07688-7', doi: '10.1007/s00431-02
 const doiIssue = { ...issues[0], date: fixtureDate, entries: [doiEntry] };
 assert.equal(entryCitation(doiEntry), 'https://doi.org/10.1007/s00431-026-07688-7');
 assert.doesNotThrow(() => validateIssues([doiIssue]));
+const multiSegmentDoiEntry = {
+  id: 'doi-10.1093-jbcr-irag205',
+  doi: '10.1093/jbcr/irag205',
+  title: 'Multi-segment DOI reference test',
+  html: '<a href="https://doi.org/10.1093/jbcr/irag205">Original</a>'
+};
+assert.equal(entryCitation(multiSegmentDoiEntry), 'https://doi.org/10.1093/jbcr/irag205');
+assert.doesNotThrow(() => validateIssues([{ ...doiIssue, entries: [multiSegmentDoiEntry] }]));
+assert.equal(entryCitation({ ...multiSegmentDoiEntry, id: 'doi-10.1093-jbcr/irag205' }), null);
+assert.equal(entryCitation({ ...multiSegmentDoiEntry, doi: '10.1093/jbcr/../irag205' }), null);
 assert.throws(() => validateIssues([{ ...doiIssue, entries: [{ ...doiEntry, doi: 'invalid' }] }]), /Invalid research entry/);
 assert.throws(() => validateIssues([{ ...doiIssue, entries: [{ ...doiEntry, html: '<p>No original link</p>' }] }]), /Missing original reference/);
 assert.deepEqual(schema(renderResearch(template, [doiIssue], {}).get(issuePath(doiIssue))).find(item => item['@type'] === 'Article').citation, [entryCitation(doiEntry)]);

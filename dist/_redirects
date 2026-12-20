@@ -40,6 +40,7 @@ https://www.perfusiontools.com/*  https://perfusiontools.com/:splat   301!
 /contact    /contact/     301
 
 # RESEARCH_REDIRECTS_START
+/research/2026-12-20 /research/2026-12-20/ 301
 /research/2026-12-13 /research/2026-12-13/ 301
 /research/2026-12-06 /research/2026-12-06/ 301
 /research/2026-11-29 /research/2026-11-29/ 301
