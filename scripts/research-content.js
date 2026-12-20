@@ -19,8 +19,10 @@ function isIssueDate(value) {
 // DOI-only articles retain a stable, human-readable anchor even when a PMID appears later.
 function entryCitation(entry) {
   if (/^pmid-\d+$/.test(entry.id)) return `https://pubmed.ncbi.nlm.nih.gov/${entry.id.slice(5)}/`;
-  if (typeof entry.doi === 'string' && /^10\.\d{4,9}\/[a-z0-9][a-z0-9._-]*$/.test(entry.doi) &&
-      entry.id === `doi-${entry.doi.replace('/', '-')}`) return `https://doi.org/${entry.doi}`;
+  // Some publisher DOI suffixes contain additional slash-separated components
+  // (for example 10.1093/jbcr/irag205). Keep every component in the stable anchor.
+  if (typeof entry.doi === 'string' && /^10\.\d{4,9}\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/.test(entry.doi) &&
+      entry.id === `doi-${entry.doi.replace(/\//g, '-')}`) return `https://doi.org/${entry.doi}`;
   return null;
 }
 

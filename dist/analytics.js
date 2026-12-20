@@ -16,6 +16,7 @@
     '/unit-converter/', '/timecalc/', '/quick-reference/', '/research/',
     '/info/', '/privacy/', '/terms/', '/contact/',
     // RESEARCH_ROUTES_START
+    '/research/2026-12-20/',
     '/research/2026-12-13/',
     '/research/2026-12-06/',
     '/research/2026-11-29/',
