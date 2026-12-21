@@ -11252,12 +11252,30 @@ function computeCpbSetupStartFlow(plannedFlow, patientType) {
 }
 
 // Flow slider scale. A pediatric slider ends near 2.5 times the planned flow so 0.01 L/min steps can be set by touch.
+// An adult slider spans about half to 1.5 times the planned flow (rounded out to 0.5 L/min), so the useful range
+// fills the track; a value outside it still widens the slider (see the live check render).
+const CPB_SETUP_ADULT_FLOW_SCALE_LOW = 0.5;
+const CPB_SETUP_ADULT_FLOW_SCALE_HIGH = 1.5;
+const CPB_SETUP_ADULT_FLOW_SCALE_ROUNDING = 0.5;
 function getCpbSetupFlowScale(plannedFlow, patientType) {
-  if (!isCpbSetupPediatricType(patientType)) return { min: 0.1, max: 8, step: 0.05 };
+  if (!isCpbSetupPediatricType(patientType)) {
+    if (!(plannedFlow > 0)) return { min: 0.1, max: 8, step: 0.05 };
+    const rounding = CPB_SETUP_ADULT_FLOW_SCALE_ROUNDING;
+    const min = Math.max(0.1, Math.floor(plannedFlow * CPB_SETUP_ADULT_FLOW_SCALE_LOW / rounding) * rounding);
+    const max = Math.ceil(plannedFlow * CPB_SETUP_ADULT_FLOW_SCALE_HIGH / rounding) * rounding;
+    return { min, max, step: 0.05 };
+  }
   return { min: 0.1, max: plannedFlow > 0 ? Math.max(1, Math.ceil(plannedFlow * 2.5)) : 8, step: 0.01 };
 }
 
 // One line for the copied or printed summary: what the UFH total is made of.
+// Flow slider range: the scale, widened only as far as the live flow when it falls outside (e.g. an entered value
+// kept from a different plan), so the thumb always matches the number used.
+function getCpbSetupFlowSliderRange(scale, liveFlow) {
+  if (!(liveFlow > 0)) return { ...scale };
+  return { min: Math.min(scale.min, liveFlow), max: Math.max(scale.max, liveFlow), step: scale.step };
+}
+
 function describeCpbSetupUfhGiven({ initialGiven, additional, prime, initialIsPlan }) {
   const amount = (value) => (value < 0 ? 'invalid entry' : `${Math.round(value ?? 0).toLocaleString('en-US')} U`);
   const initial = initialGiven === null ? 'not entered' : `${amount(initialGiven)}${initialIsPlan ? ' (planned, not entered)' : ''}`;
@@ -11587,7 +11605,6 @@ function initCpbSetupPage() {
 
   // undefined = follow the plan; null = the user cleared the field (no value, no result).
   const live = { flow: undefined, hb: undefined, pao2: undefined };
-  let flowScaleKey = '';
   const resetLive = () => { live.flow = undefined; live.hb = undefined; live.pao2 = undefined; };
 
   // Restore the case kept on this device, if any (case values win over defaults).
@@ -12486,13 +12503,17 @@ function initCpbSetupPage() {
     const followedHb = hasCurrentHct ? currentHct / CPB_SETUP_HCT_TO_HB_DIVISOR : predictedHb;
     const liveHb = live.hb !== undefined ? live.hb : (followedHb !== null ? Math.round(followedHb * 10) / 10 : null);
     const livePao2 = live.pao2 !== undefined ? live.pao2 : pao2;
-    // Change the scale only when it differs, so it never moves under a thumb being dragged.
+    // The flow slider range is recomputed from the scale on every render (never carried over), and only
+    // widened to hold the live flow itself, so the track cannot keep growing. It is left alone while either
+    // flow slider has focus, so it never moves under a thumb being dragged.
     const scale = getCpbSetupFlowScale(plan.plannedFlow, patientType);
-    const scaleKey = `${scale.min}|${scale.max}|${scale.step}`;
     const scaledFlowInput = el('cs-live-flow');
-    if (scaledFlowInput && scaleKey !== flowScaleKey) {
-      flowScaleKey = scaleKey;
-      ['min', 'max', 'step'].forEach(name => { scaledFlowInput[name] = String(scale[name]); });
+    const flowSliderFocused = ['cs-live-flow', 'cs-cann-live-flow'].some(id => { const input = el(id); return input && document.activeElement === input; });
+    if (scaledFlowInput && !flowSliderFocused) {
+      const flowRange = getCpbSetupFlowSliderRange(scale, liveFlow);
+      ['min', 'max', 'step'].forEach(name => {
+        if (scaledFlowInput[name] !== String(flowRange[name])) scaledFlowInput[name] = String(flowRange[name]);
+      });
     }
     // Sliders follow the plan until moved; a slider is disabled while its value cannot be known yet.
     [['cs-live-flow', liveFlow, 2, 'L/min'], ['cs-live-hb', liveHb, 1, 'g/dL'], ['cs-live-pao2', livePao2, 0, 'mmHg']].forEach(([id, value, digits]) => {
@@ -12500,11 +12521,12 @@ function initCpbSetupPage() {
       if (input) {
         input.disabled = value === null;
         if (value !== null && document.activeElement !== input) {
-          // Widen the slider when a value (e.g. a neonatal flow) falls outside its range, so the thumb matches the number used.
+          // Widen the slider when a value falls outside its range, so the thumb matches the number used.
+          // The flow slider's range is set above from its scale.
           const min = Number(input.min);
           const max = Number(input.max);
-          if (Number.isFinite(min) && value < min) input.min = String(value);
-          if (Number.isFinite(max) && value > max) input.max = String(value);
+          if (id !== 'cs-live-flow' && Number.isFinite(min) && value < min) input.min = String(value);
+          if (id !== 'cs-live-flow' && Number.isFinite(max) && value > max) input.max = String(value);
           input.value = String(value);
         }
       }
