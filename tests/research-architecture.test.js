@@ -80,6 +80,7 @@ for (const original of baseline) {
   }
 }
 
+assert(read("research/2026-11-08/index.html").includes("reports 29 of 280"));
 const sitemap = read('sitemap.xml');
 const sitemapUrls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
 assert.equal(new Set(sitemapUrls).size, sitemapUrls.length);

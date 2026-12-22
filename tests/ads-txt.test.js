@@ -95,3 +95,33 @@ for (const robotsPath of ['robots.txt', 'dist/robots.txt']) {
 }
 
 console.log('All ads.txt and inactive AdSense preparation tests passed.');
+
+const about = fs.readFileSync(path.join(repoRoot, 'info/index.html'), 'utf8');
+assert(!about.includes('feedback card') && about.includes('synthetic example only'));
+assert(!privacySection.includes('CPB Setup prototype'));
+assert(privacySection.includes('id="analytics-preference"'));
+
+// Exercise the actual preference control against the analytics opt-out key.
+const preferenceScript = [...privacyHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map(match => match[1]).find(script => script.includes("getElementById('analytics-preference')"));
+assert(preferenceScript);
+for (const initial of [null, '1', 'blocked']) {
+  let value = initial;
+  let reloads = 0;
+  const button = { hidden: true, addEventListener(type, fn) { this[type] = fn; } };
+  const status = {};
+  const key = 'perfusiontools.analytics.optOut';
+  require('node:vm').runInNewContext(preferenceScript, {
+    document: { getElementById: id => id === 'analytics-preference' ? button : status },
+    localStorage: {
+      getItem(k) { assert.strictEqual(k, key); if (initial === 'blocked') throw Error(); return value; },
+      setItem(k, v) { assert.strictEqual(k, key); value = v; },
+      removeItem(k) { assert.strictEqual(k, key); value = null; }
+    },
+    location: { reload() { reloads++; } }
+  });
+  assert.strictEqual(button.hidden, initial === 'blocked');
+  if (!button.hidden) button.click();
+  assert.strictEqual(value, initial === 'blocked' ? initial : initial === '1' ? null : '1');
+  assert.strictEqual(reloads, initial === 'blocked' ? 0 : 1);
+}

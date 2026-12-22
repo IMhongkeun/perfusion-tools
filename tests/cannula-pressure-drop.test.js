@@ -1007,6 +1007,8 @@ const retrogradeF14Entries = pressureDropData.filter(entry => entry.manufacturer
   entry.model === retrogradeF14Model && entry.size === '14 Fr');
 assert.strictEqual(retrogradeF14Entries.length, 1, 'The shared F14 curve must remain one dataset for all balloon variants.');
 const retrogradeF14 = retrogradeF14Entries[0];
+assert(retrogradeF14.sourceUrl.endsWith("/retrograde/self-inflating-pvc-balloon/rcs-11114"));
+assert(retrogradeF14.sourceLabel.includes("RCS-11114 only"));
 const retrogradeF14CatalogCodes = [
   'RCS-11114', 'RCS-12114', 'RCS-13114',
   'RCS-11214', 'RCS-12214', 'RCS-13214',
@@ -3661,3 +3663,11 @@ console.log('Pressure-drop active-view analytics readiness and retired-feedback 
 assert(/controls\.chart\.append\(\s*createPressureDropTargetFlowChart\(/.test(mainJs) && mainJs.includes('}), createReferenceDetails());'),
   'Chart is shown before the collapsed reference details');
 assert(mainJs.includes("summary.textContent = 'Details: source, test medium and flow path of the selected curves';"));
+
+const reviewedDlp = pressureDropData.filter(entry => ['77006','77106','77206','77306'].includes(entry.cannulaOrderCode));
+assert.strictEqual(reviewedDlp.length, 4);
+for (const entry of reviewedDlp) {
+  assert(entry.sourceLabel.includes('0.285 L/min'));
+  assert.deepStrictEqual(entry.points, reviewedDlp[0].points);
+  assert.deepStrictEqual(entry.points[10], { flow: 0.28530377668308704, pressureDrop: 58.395617462204825 });
+}
