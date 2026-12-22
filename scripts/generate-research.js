@@ -20,8 +20,9 @@ function renderEntry(issue, entry, links) {
   const tools = Object.entries(links).filter(([, mapping]) => mapping.entries.some(ref => ref.issue === issue.date && ref.entry === entry.id));
   const related = tools.length ? `<div class="mt-4 border-t border-slate-200 dark:border-primary-800 pt-3"><p><strong>Related tools</strong></p>${tools.map(([slug, mapping]) => `<p><a href="/${slug}/">${escapeHtml(mapping.label)}</a></p><p>${escapeHtml(mapping.description)}</p>`).join('')}</div>` : '';
   const review = entry.sourceReview ? `<p class="research-limitations">Source review: ${entry.sourceReview.scope === 'abstract' ? 'Abstract reviewed' : 'Full text reviewed'}</p>` : '';
+  const note = entry.editorialNote ? `<p class="research-limitations"><strong>Editorial note:</strong> ${escapeHtml(entry.editorialNote)}</p>` : '';
   // Keep the original card body intact; editorial metadata is appended outside it.
-  return `<li id="${entry.id}" class="scroll-mt-24"><article class="research-card">${entry.html}${review}${related}</article></li>`;
+  return `<li id="${entry.id}" class="scroll-mt-24"><article class="research-card">${entry.html}${note}${review}${related}</article></li>`;
 }
 
 function renderPage(template, { title, description, route, type, content, schema }) {

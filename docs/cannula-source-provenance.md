@@ -54,3 +54,9 @@ Notes:
 | LivaNova | Single Stage Right Angle Bullet Tip Venous Return Cannulae with Suture Ring — Right Angle Bullet Tip with Suture Ring, Wire-reinforced Tubing, V900-02 short angled tip 1.4 cm | 32 Fr | V900-02 |
 
 The femoral, MICS and aortic arch brochures above are older LivaNova documents; their order codes (for example FA-119, A252, A212) are not in the 2024 catalogue, so the existing links were kept.
+
+### 2026-12-22 source review
+
+- Medtronic US Cannula Catalog, PDF page 13 (printed page 12), DLP Pediatric One-piece Arterial Cannulae. Codes 77006, 77106, 77206 and 77306 share the same 22 samples. The four medium QC findings represent one region of one water curve. The plotted 6 Fr line rises smoothly around 0.285 L/min. The adjacent digitized points (0.25989, 51.66), (0.28530, 58.40), (0.29179, 64.24) produce a local change in slope.
+- Independent vector check on the supplied PDF: approximate grid origin (512.127, 444.905) in page coordinates, 38.88 points per L/min and 0.5443 points per mmHg. At 0.2853 L/min, the path center is roughly 67 mmHg. The stored point lies about 0.79 PDF points away from the path, compared with a stroke width of 1.08 points. The steep line and narrow x-axis make this sensitive to calibration. This is a review flag, not a replacement measurement. Retain the original samples, range, QC limits and interpolation pending independent re-digitization.
+- LivaNova CP Product Catalogue, printed p. 43, lists all nine RCS self-inflating 14 Fr variants. The RCS-11114 product link verifies a representative model only. The existing shared F14 pressure curve is attributed to the Cardioplegia Products brochure. The product listing does not independently validate that curve across all configurations.

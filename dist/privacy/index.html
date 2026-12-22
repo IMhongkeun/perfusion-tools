@@ -413,7 +413,7 @@
           <p>The earlier feedback feature used a visitor_id stored in localStorage for prompt frequency control, duplicate prevention, interaction-event measurement, and rate limiting. Existing records may remain available to the site administrator. The identifier is not a login identity. Legacy feedback endpoints remain available; if used, they can store the fields described above and prompt-interaction events. Calculation-issue messages may be forwarded to an operator notification service if configured.</p>
           <p>Calculator inputs and results are not included in feedback payloads by the calculator code. Do not include patient-identifiable information in feedback or email.</p>
           <p>Timecalc Live timer/case data and Transplant case times are stored locally in this browser so they can be restored after refresh. This data is not sent to a server. Use New case / Clear all to remove stored case data.</p>
-          <p>The CPB Setup prototype automatically saves case inputs in this browser, including body measurements, blood values, circuit and cannula settings, and medication amounts. Anyone using the same browser profile may see the restored case. Select New case to clear it. Opening the page can refresh the save time. If more than 24 hours have passed since the last save, the page discards the case when it next checks for it.</p>
+          <p>CPB Setup automatically saves case inputs in this browser, including body measurements, blood values, circuit and cannula settings, and medication amounts. Anyone using the same browser profile may see the restored case. Select New case to clear it. Opening the page can refresh the save time. If more than 24 hours have passed since the last save, the page discards the case when it next checks for it.</p>
           <p>If you choose to save institution defaults for Predicted Hct, GDP, Heparin or CPB Setup, this browser retains those settings across cases. Use Reset to site defaults to reset the corresponding settings or clear browser site data to remove all locally stored values.</p>
           <section aria-labelledby="recent-storage-heading" class="mt-4">
             <h3 id="recent-storage-heading" class="font-semibold text-primary-900 dark:text-white">Local preferences and recently used calculators</h3>
@@ -423,7 +423,14 @@
           <section aria-labelledby="analytics-privacy-heading" class="mt-4">
             <h3 id="analytics-privacy-heading" class="font-semibold text-primary-900 dark:text-white">Analytics and cookies</h3>
             <p>PerfusionTools uses Google Analytics 4 and Microsoft Clarity to understand site usage and improve usability. These services may use cookies or similar identifiers and process page views, device and browser information, and interaction data. Clarity provides session recordings and heatmaps only on selected home and reference pages; it is disabled on clinical calculator routes. Public page body content, including search and feedback fields and dynamically inserted content, is explicitly masked. Circuit Pressure is a reference page, not a calculation workflow. GA4 and Clarity load only on the approved production HTTPS hostname. Analytics is disabled for URLs containing query strings or fragments and when the browser-local analytics preference cannot be read. GA4 page metadata excludes URL queries, fragments and referrer paths. Our custom calculator analytics events send only allowlisted calculator and mode identifiers, not input values, calculated results, clinical values, or free text. Home tool-search analytics records only result-count buckets and allowlisted identifiers of selected tools. Search text, partial text and search-text hashes are not sent or saved by this search feature; clinical tool catalog searches are not included.</p>
-            <p>To opt out of GA4 and Clarity in this browser, run <code>localStorage.setItem('perfusiontools.analytics.optOut', '1')</code> in the browser console and reload. To re-enable, run <code>localStorage.removeItem('perfusiontools.analytics.optOut')</code> and reload. The preference contains no patient information and applies only to this browser and origin. Learn more in <a href="https://policies.google.com/technologies/partner-sites" class="text-accent-600 dark:text-accent-400 underline">How Google uses information from sites or apps that use its services</a> and the <a href="https://privacy.microsoft.com/privacystatement" class="text-accent-600 dark:text-accent-400 underline">Microsoft Privacy Statement</a>. You can manage or delete cookies and site storage in your browser settings; restricting storage may affect saved preferences and case restoration. This site does not currently provide an on-site cookie consent manager.</p>
+            <div class="mt-4 mb-4 space-y-2">
+              <h3 class="font-semibold">Optional analytics on this browser</h3>
+              <p>Turn off Google Analytics 4 and Microsoft Clarity for this site. Saving reloads this page. Reload any other open tabs to apply the change there. This does not delete existing cookies or clear saved cases.</p>
+              <button type="button" id="analytics-preference" hidden class="rounded-lg bg-primary-900 text-white px-4 py-2 dark:bg-primary-700"></button>
+              <p id="analytics-preference-status" role="status"></p>
+              <noscript>Analytics scripts cannot run while JavaScript is disabled.</noscript>
+            </div>
+            <p>The preference contains no patient information and applies only to this browser and origin. Learn more in <a href="https://policies.google.com/technologies/partner-sites" class="text-accent-600 dark:text-accent-400 underline">How Google uses information from sites or apps that use its services</a> and the <a href="https://privacy.microsoft.com/privacystatement" class="text-accent-600 dark:text-accent-400 underline">Microsoft Privacy Statement</a>. You can manage or delete cookies and site storage in your browser settings; restricting storage may affect saved preferences and case restoration. This site does not currently provide an on-site cookie consent manager.</p>
           </section>
           <p>Hosting and delivery providers, including Cloudflare, process network request metadata such as IP addresses to deliver and protect the site. Cloudflare Web Analytics also collects page usage and performance metrics. These network and analytics processes are separate from the local calculator computations. Learn more in the <a href="https://www.cloudflare.com/privacypolicy/" class="text-accent-600 dark:text-accent-400 underline">Cloudflare Privacy Policy</a>.</p>
           <section aria-labelledby="advertising-privacy-heading" class="mt-4">
@@ -434,7 +441,7 @@
             <p>Before enabling ads, we will update this policy to identify the advertising partners and actual data practices, and implement applicable notice, consent, refusal, and withdrawal controls. For personalized ads in the EEA, UK, and Switzerland, this includes a Google-certified consent management platform integrated with the IAB Transparency and Consent Framework. Advertising will remain disabled until the required controls and clinical-data isolation have been verified.</p>
           </section>
           <p>Privacy questions or data issues: <a href="mailto:admin@perfusiontools.com" class="text-accent-600 dark:text-accent-400 underline">admin@perfusiontools.com</a>.</p>
-          <p>Last updated: December 11, 2026.</p>
+          <p>Last updated: December 22, 2026.</p>
         </div>
       </section>
     </main>
@@ -520,6 +527,30 @@
 
   <button id="back-to-top" type="button" class="back-to-top-button md:hidden fixed z-50 inline-flex h-12 w-12 translate-y-2 items-center justify-center rounded-full border border-slate-200 bg-white text-primary-900 opacity-0 pointer-events-none shadow-lg shadow-slate-900/15 transition-all hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:border-primary-700 dark:bg-primary-900 dark:text-white dark:hover:bg-primary-800 dark:focus-visible:ring-offset-primary-950" aria-label="Back to top" aria-hidden="true" tabindex="-1"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 15l6-6 6 6" /></svg></button>
 
+  <script>
+    (() => {
+      const button = document.getElementById('analytics-preference');
+      const status = document.getElementById('analytics-preference-status');
+      const key = 'perfusiontools.analytics.optOut';
+      function storageError() {
+        button.hidden = true;
+        status.textContent = 'Unable to access this browser’s storage. Check your browser settings.';
+      }
+      try {
+        const disabled = localStorage.getItem(key) === '1';
+        button.textContent = disabled ? 'Re-enable analytics' : 'Turn off analytics';
+        status.textContent = disabled ? 'Analytics preference: off.' : 'Analytics preference: site default.';
+        button.hidden = false;
+        button.addEventListener('click', () => {
+          try {
+            if (disabled) localStorage.removeItem(key);
+            else localStorage.setItem(key, '1');
+            location.reload();
+          } catch { storageError(); }
+        });
+      } catch { storageError(); }
+    })();
+  </script>
   <script src="/main.js"></script>
   <script src="/tool-workspace.js"></script>
   <script src="/pwa.js"></script>
