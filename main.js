@@ -11542,6 +11542,17 @@ const CPB_SETUP_SUMMARY_WARNING_IDS = ['cs-ufh-review-text', 'cs-height-warning'
 const CPB_SETUP_DEFAULT_KEYS = ['primeVolumeMl', 'rbcUnitVolumeMl', 'rbcUnitHctPercent', ...Object.values(EBV_COEF_DEFAULT_KEYS),
   'targetDo2i', 'gdpBsaMethod', 'heparinDoseUnitsPerKg', 'protamineRatio', 'protamineBasis', 'circuitPrimeHeparinUnits'];
 
+function cpbSetupSummaryLines(plan, liveFlow, liveResult, heparinText) {
+  const lines = [];
+  if (liveResult && Number.isFinite(liveFlow)) {
+    lines.push(`Live ${liveFlow.toFixed(2)} L/min · DO₂i ${Math.round(liveResult.do2i)}`);
+  }
+  if (plan.plannedFlow) lines.push(`Plan ${plan.plannedFlow.toFixed(2)} L/min`);
+  if (Number.isFinite(plan.hct)) lines.push(`Predicted Hct ${plan.hct.toFixed(1)}%`);
+  if (heparinText && heparinText !== '–') lines.push(`Planned UFH ${heparinText} U`);
+  return lines;
+}
+
 function initCpbSetupPage() {
   const page = el('cpb-setup-page');
   if (!page || initCpbSetupPage.initialized) return;
@@ -12597,15 +12608,10 @@ function initCpbSetupPage() {
     setText('cs-sum-live', liveResult ? `${Number(liveFlow).toFixed(2)} L/min · Hb ${Number(liveHb).toFixed(1)} · PaO₂ ${Math.round(livePao2)} · ${liveSourceSummary}` : '');
     renderCannulation(liveFlow);
     renderHeparinProtamine({ patientType, heightCm, weightKg, bsaMethod });
-    const miniParts = [];
-    if (plan.plannedFlow) miniParts.push(`Flow ${plan.plannedFlow.toFixed(2)}`);
-    if (plan.hct !== null && plan.hct !== undefined && Number.isFinite(plan.hct)) miniParts.push(`Hct ${plan.hct.toFixed(1)}%`);
-    if (liveResult) miniParts.push(`DO₂i ${Math.round(liveResult.do2i)}`);
-    const heparinText = String(el('cs-sum-heparin')?.textContent ?? '–');
-    if (heparinText !== '–') miniParts.push(`Hep ${heparinText} U`);
+    const miniParts = cpbSetupSummaryLines(plan, liveFlow, liveResult, el('cs-sum-heparin')?.textContent);
     // A folded summary still says when a warning needs checking.
     if (visibleSummaryWarnings().length) miniParts.unshift('Check warnings');
-    setText('cs-summary-mini', miniParts.length ? miniParts.join(' · ') : 'Tap to show');
+    setText('cs-summary-mini', miniParts.length ? miniParts.join('\n') : 'Tap to show');
     saveCase();
   };
 

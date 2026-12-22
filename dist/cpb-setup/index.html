@@ -374,9 +374,9 @@
     .dark .cs-result-detail { color: #94a3b8; }
     .dark .cs-note { color: #94a3b8; }
     .cs-step-summary { text-wrap: pretty; }
-    /* Mobile: the summary starts folded to one line; tapping it opens the tiles. Desktop always shows them. */
+    /* Mobile: the summary starts folded to compact rows; tapping it opens the tiles. Desktop always shows them. */
     .cs-summary-toggle { display: flex; width: 100%; align-items: center; gap: .5rem; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    .cs-summary-mini { flex: 1; min-width: 0; font-size: .72rem; font-weight: 500; color: rgb(224 242 254 / 85%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cs-summary-mini { flex: 1; min-width: 0; font-size: .72rem; font-weight: 500; color: rgb(224 242 254 / 85%); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.4; }
     .cs-summary-chev { width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; margin-right: .2rem; }
     .cs-summary-toggle[aria-expanded="true"] .cs-summary-chev { transform: rotate(-135deg); }
     .cs-summary-toggle[aria-expanded="true"] .cs-summary-mini { display: none; }

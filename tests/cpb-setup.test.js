@@ -697,3 +697,15 @@ assert.strictEqual(overPrime.effectivePrimeVolumeMl, 1500);
   assert.strictEqual(el('cs-sum-protamine').textContent, '–');
 }
 console.log('CPB setup tests passed.');
+
+const summaryLines = vm.runInNewContext(extract('cpbSetupSummaryLines') + '\ncpbSetupSummaryLines');
+const summaryPlan = { plannedFlow: 3.62, hct: 32.94 };
+for (const [flow, do2i] of [[3.7, 287], [4.5, 349]]) {
+  const lines = summaryLines(summaryPlan, flow, { do2i }, '24,000');
+  assert.strictEqual(lines[0], `Live ${flow.toFixed(2)} L/min · DO₂i ${do2i}`);
+  assert.strictEqual(lines[1], 'Plan 3.62 L/min');
+  assert(lines.includes('Predicted Hct 32.9%') && lines.includes('Planned UFH 24,000 U'));
+}
+assert.strictEqual(summaryLines({}, null, null, '–').length, 0);
+assert(!summaryLines(summaryPlan, null, null, '–').join('').includes('Live'));
+assert(/\.cs-summary-mini \{[^}]*white-space: pre-line/.test(html));
