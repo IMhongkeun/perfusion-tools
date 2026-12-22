@@ -539,3 +539,22 @@ header .pt-header-controls > #theme-toggle:hover {
   /* Sit above the mobile calculator navigation bar. */
   .pt-install-banner { left: .75rem; right: .75rem; width: auto; bottom: calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + .75rem); }
 }
+
+/* Keep policy links reachable above the fixed calculator bar on small screens.
+   The shared body already reserves the height of the bar. */
+@media (max-width: 767px) {
+  body > footer.hidden {
+    display: block;
+  }
+  body > footer nav {
+    flex-wrap: wrap;
+    padding-right: 3rem;
+  }
+  body > footer nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

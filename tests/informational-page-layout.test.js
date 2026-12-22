@@ -80,3 +80,16 @@ assert(pageHtmlByView['view-privacy'].includes('>Privacy Policy</h1>') && pageHt
 assert.strictEqual(sourceHtml, distHtml, 'Source and production index pages should remain synchronized after build.');
 
 console.log('All informational page layout tests passed.');
+
+const mobileCss = fs.readFileSync(path.join(root, 'mobile.css'), 'utf8');
+assert(/@media \(max-width: 767px\)\s*\{\s*body > footer\.hidden\s*\{\s*display: block;/.test(mobileCss),
+  'Mobile policy links must remain visible below the desktop breakpoint.');
+const siteMap = fs.readFileSync(path.join(root, 'dist/sitemap.xml'), 'utf8');
+for (const [, route] of siteMap.matchAll(/<loc>https:\/\/perfusiontools\.com(.*?)<\/loc>/g)) {
+  const page = fs.readFileSync(path.join(root, 'dist', route, 'index.html'), 'utf8');
+  const footer = page.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
+  assert(page.includes('href="/mobile.css"'), route);
+  for (const slug of ['privacy', 'terms', 'contact']) {
+    assert(footer?.includes('href="/' + slug + '/"'), route + ' needs a ' + slug + ' link');
+  }
+}
