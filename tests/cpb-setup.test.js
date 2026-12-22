@@ -102,7 +102,9 @@ for (const id of ['cs-live-flow', 'cs-live-hb', 'cs-live-pao2']) {
 }
 assert(!html.includes('data-cs-step='), 'No +/− stepper buttons remain');
 assert(/id="cs-live-flow" type="range" min="0\.1"/.test(html), 'Flow slider reaches neonatal flows');
-assert(mainJs.includes('if (Number.isFinite(min) && value < min) input.min = String(value);'), 'Slider widens to fit an out-of-range value');
+assert(mainJs.includes("if (id !== 'cs-live-flow' && Number.isFinite(min) && value < min) input.min = String(value);"), 'Slider widens to fit an out-of-range value');
+assert(mainJs.includes('const flowRange = getCpbSetupFlowSliderRange(scale, liveFlow);'), 'Flow slider range is recomputed from its scale and the live flow, not carried over');
+assert(!mainJs.includes('flowScaleKey'), 'Flow slider range is not cached between renders');
 assert(mainJs.includes("liveResult.atTarget !== null"), 'No above/below label without a target');
 assert(mainJs.includes("mark.style.display = targetDo2i > 0 ? '' : 'none';"), 'Target mark hidden without a target');
 for (const match of html.matchAll(/data-cs-step="([^"]+)"/g)) assert(ids.has(match[1]) || html.includes(`id="${match[1]}"`));
@@ -582,15 +584,20 @@ assert(initSource.includes("['cs-hep-additional', 'Additional UFH', 'enter 0 if 
 // Patient type changes: start flow, slider scale, prime, live values and UFH review.
 const switchContext = {};
 vm.createContext(switchContext);
-vm.runInContext(`${['isCpbSetupPediatricType', 'getCpbSetupPatientGroup', 'computeCpbSetupStartFlow', 'getCpbSetupFlowScale', 'describeCpbSetupUfhGiven'].map(extract).join('\n')}
-this.api = { getCpbSetupPatientGroup, computeCpbSetupStartFlow, getCpbSetupFlowScale, describeCpbSetupUfhGiven };`, switchContext);
+vm.runInContext(`${['isCpbSetupPediatricType', 'getCpbSetupPatientGroup', 'computeCpbSetupStartFlow', 'getCpbSetupFlowScale', 'getCpbSetupFlowSliderRange', 'describeCpbSetupUfhGiven'].map(extract).join('\n')}
+this.api = { getCpbSetupPatientGroup, computeCpbSetupStartFlow, getCpbSetupFlowScale, getCpbSetupFlowSliderRange, describeCpbSetupUfhGiven };`, switchContext);
 const switchApi = switchContext.api;
 assert.strictEqual(switchApi.computeCpbSetupStartFlow(4.0716, 'adult_m'), 4.1, 'Adult start flow rounds up to 0.1');
 assert.strictEqual(switchApi.computeCpbSetupStartFlow(0.5098, 'neonate'), 0.51, 'Neonatal start flow rounds up to 0.01');
 assert.strictEqual(switchApi.computeCpbSetupStartFlow(0.55, 'infant'), 0.55, 'An exact step is not rounded up again');
 assert.strictEqual(switchApi.computeCpbSetupStartFlow(null, 'child'), null);
-assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(4, 'adult_f') }, { min: 0.1, max: 8, step: 0.05 });
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(4, 'adult_f') }, { min: 2, max: 6, step: 0.05 });
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(3.77, 'adult_m') }, { min: 1.5, max: 6, step: 0.05 }, 'Adult flow scale spans about half to 1.5 times the planned flow');
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(null, 'adult_m') }, { min: 0.1, max: 8, step: 0.05 }, 'Adult flow scale without a plan keeps the full range');
 assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowScale(0.51, 'neonate') }, { min: 0.1, max: 2, step: 0.01 });
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowSliderRange({ min: 1.5, max: 6, step: 0.05 }, 4) }, { min: 1.5, max: 6, step: 0.05 }, 'A live flow inside the scale leaves the range alone');
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowSliderRange({ min: 1.5, max: 6, step: 0.05 }, 8.2) }, { min: 1.5, max: 8.2, step: 0.05 }, 'A live flow above the scale widens the range only to that flow');
+assert.deepStrictEqual({ ...switchApi.getCpbSetupFlowSliderRange({ min: 1.5, max: 6, step: 0.05 }, null) }, { min: 1.5, max: 6, step: 0.05 });
 assert.strictEqual(switchApi.getCpbSetupPatientGroup('adult_m'), switchApi.getCpbSetupPatientGroup('adult_f'));
 assert.notStrictEqual(switchApi.getCpbSetupPatientGroup('infant'), switchApi.getCpbSetupPatientGroup('child'));
 assert.strictEqual(switchApi.describeCpbSetupUfhGiven({ initialGiven: 20000, additional: 5000, prime: 3000, initialIsPlan: false }),
