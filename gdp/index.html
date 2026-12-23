@@ -66,6 +66,12 @@
     input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none;
     }
+    /* The reset above removes the native track and thumb, so draw them here. */
+    #gdp-temp-slider { display: block; height: 28px; cursor: pointer; border-radius: 4px; background: linear-gradient(#7b8794, #7b8794) center / 100% 4px no-repeat; }
+    #gdp-temp-slider::-webkit-slider-thumb { width: 20px; height: 20px; border-radius: 50%; background: #216e9d; border: 2px solid #fff; box-shadow: 0 0 0 1px #216e9d; }
+    #gdp-temp-slider::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #216e9d; border: 2px solid #fff; box-shadow: 0 0 0 1px #216e9d; }
+    #gdp-temp-slider:focus-visible { outline: 2px solid #216e9d; outline-offset: 2px; }
+    .dark #gdp-temp-slider:focus-visible { outline-color: #fff; }
 
     /* Custom Scrollbar for desktop */
     ::-webkit-scrollbar { width: 6px; height: 6px; }

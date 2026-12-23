@@ -73,4 +73,12 @@ assert(gdpHtml.includes('Q10 = 2.2 is a fixed reference value, not a validated c
   gdpHtml.includes('https://doi.org/10.1051/ject/199123472') &&
   gdpHtml.includes('estimates below 25°C or in children go beyond that evidence'),
   'The fixed Q10 must disclose its source and evidence limits.');
+
+// The shared range reset hides native slider parts, so the temperature slider must draw its own.
+assert(/#gdp-temp-slider \{[^}]*height: 28px;[^}]*background: linear-gradient/.test(gdpHtml),
+  'The temperature slider needs a visible track and height.');
+for (const thumb of ['::-webkit-slider-thumb', '::-moz-range-thumb']) {
+  assert(new RegExp(`#gdp-temp-slider${thumb} \\{[^}]*width: \\d+px;[^}]*background: #`).test(gdpHtml),
+    `The temperature slider needs a visible ${thumb}.`);
+}
 console.log('All GDP temperature context UI tests passed.');
