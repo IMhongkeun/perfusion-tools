@@ -642,6 +642,11 @@ assert(
   pressureDropPageHtml.includes('"name":"Why can measured circuit pressure differ from the chart value?"'),
   'Cannula pressure-drop FAQPage JSON-LD should match the visible FAQ questions.'
 );
+assert.strictEqual(
+  pressureDropPageHtml.split('The only exception is a limited estimate marked “≈ Endpoint-adjusted”').length - 1,
+  2,
+  'The out-of-range FAQ and its JSON-LD should both disclose the endpoint-adjusted exception used by the calculator.'
+);
 assert(
   !/selects? the best cannula|defines? a universal safe pressure threshold|reliable estimate outside|does replace manufacturer instructions/i.test(pressureDropPageHtml),
   'Cannula pressure-drop copy should not claim to select the best cannula, define a universal safe pressure threshold, extrapolate reliably, or replace manufacturer instructions.'
