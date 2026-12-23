@@ -51,6 +51,7 @@ function run() {
   assert(html.includes('Detroit / Pettersen results are calculated for BSA ≤2.0 m²'), 'visible methodology should use the Detroit BSA ≤2.0 m² boundary');
   assert(html.includes('BSA &gt;2.0 m²'), 'visible FAQ should use the Detroit BSA >2.0 m² boundary');
   assert(html.includes('Detroit / Pettersen results are not calculated above BSA 2.0 m².'), 'visible warning should explain Detroit extrapolation is blocked');
+  assert(html.includes('The original paper does not state which BSA formula was used'), 'Detroit methodology should disclose that Pettersen 2008 names no BSA formula');
   assert(!html.includes('BSA &lt; 2.0 m²'), 'page should not use the old strict BSA <2.0 m² Detroit boundary');
   assert(!html.includes('BSA < 2.0 m²'), 'JSON-LD should not use the old strict BSA <2.0 m² Detroit boundary');
 
