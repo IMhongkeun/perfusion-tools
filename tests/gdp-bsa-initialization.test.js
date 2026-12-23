@@ -43,7 +43,7 @@ const requiredGdpIds = [
 ];
 
 const optionalGdpIds = [
-  'bsa-hint', 'cao2', 'gdp-temp-c', 'gdp-temp-slider', 'gdp-temp-display',
+  'bsa-hint', 'cao2', 'gdp-temp-c', 'gdp-temp-slider', 'gdp-temp-display', 'gdp-temp-range-warning',
   'gdp-vo2-fraction', 'corrected-flow-label', 'temp-reference-flow',
   'normothermia-flow', 'normothermia-do2-floor', 'corrected-row-label',
   'corrected-flow-table', 'corrected-do2-floor', 'gdp-adequacy-bar',
@@ -274,6 +274,14 @@ for (const [name, fixture] of [
       const difference = 261 - Math.round(target);
       assert.strictEqual(elements['gdp-target-difference'].innerHTML.split(' ')[0], `${difference > 0 ? '+' : ''}${difference}`);
     }
+  }
+
+  // Below the 25°C evidence limit the page warns, but the estimate is still calculated.
+  for (const [temperature, warns] of [[20, true], [24.5, true], [25, false], [28, false], [37, false]]) {
+    elements['gdp-temp-c'].value = String(temperature);
+    elements['gdp-temp-c'].dispatch('change');
+    assert.strictEqual(/25–37°C/.test(elements['gdp-temp-range-warning'].textContent), warns, `Temperature warning at ${temperature}°C`);
+    assert.notStrictEqual(elements['temp-reference-flow'].innerHTML, '—');
   }
 
   elements['target-280'].dispatch('click');

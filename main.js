@@ -3266,6 +3266,8 @@ function hasGdpCalculatorDom() {
   const gdpIds = ['h_cm', 'w_kg', 'bsa', 'bsa-method', 'flow', 'hb', 'sao2', 'pao2'];
   const GDP_Q10 = 2.2;
   const GDP_DEFAULT_TEMPERATURE_C = 37;
+  // The cited Q10 data (Baraka 1991) cover adult venous temperatures of 25–37°C.
+  const GDP_Q10_EVIDENCE_MIN_C = 25;
   let lastChangedId = null;
   let bsaManualOverride = false;
   // The BSA field shows two decimals, but DO2i and the required flow are computed from the unrounded
@@ -3414,6 +3416,9 @@ function updateGdpTemperatureDisplay(temperatureC, vo2Fraction) {
   if (slider && document.activeElement !== slider) slider.value = String(safeTemperature);
   if (input && document.activeElement !== input) input.value = safeTemperature.toFixed(1);
   setText('gdp-temp-display', temperatureLabel);
+  showInputWarning('gdp-temp-range-warning', safeTemperature < GDP_Q10_EVIDENCE_MIN_C
+    ? 'Below 25°C, the Q10 estimate goes beyond the cited adult CPB data (25–37°C). The result is still shown; do not use it alone to set flow.'
+    : '');
   setText('gdp-vo2-fraction', `${Math.round(fraction * 100)}%`);
   setText('corrected-flow-label', `Q10 reference flow (${temperatureLabel})`);
   setText('corrected-row-label', `${temperatureLabel} Q10 reference`);

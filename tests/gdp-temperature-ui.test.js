@@ -69,4 +69,8 @@ assert(gdpHtml.includes('adult 260 / 280 / 300; pediatric 360'), 'Preset context
 const ids = Array.from(gdpHtml.matchAll(/\bid="([^"]+)"/g), match => match[1]);
 assert.strictEqual(ids.length, new Set(ids).size, 'Rearranged result and temperature sections must preserve unique IDs.');
 
+assert(gdpHtml.includes('Q10 = 2.2 is a fixed reference value, not a validated constant.') &&
+  gdpHtml.includes('https://doi.org/10.1051/ject/199123472') &&
+  gdpHtml.includes('estimates below 25°C or in children go beyond that evidence'),
+  'The fixed Q10 must disclose its source and evidence limits.');
 console.log('All GDP temperature context UI tests passed.');
