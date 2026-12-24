@@ -327,7 +327,7 @@
     window.applyRouteMeta = applyRouteMeta;
     window.addEventListener('load', () => applyRouteMeta('/timecalc'));
   </script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com/","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"WebApplication","@id":"https://perfusiontools.com/timecalc/#app","name":"Perfusion Time Calculator","url":"https://perfusiontools.com/timecalc/","description":"Calculate perfusion case times and interval durations for workflow support.","applicationCategory":"MedicalApplication","operatingSystem":"Any","publisher":{"@id":"https://perfusiontools.com/#organization"}},{"@type":"BreadcrumbList","@id":"https://perfusiontools.com/timecalc/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://perfusiontools.com/"},{"@type":"ListItem","position":2,"name":"Time Calculator","item":"https://perfusiontools.com/timecalc/"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com/","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/timecalc/#webpage","url":"https://perfusiontools.com/timecalc/","name":"Perfusion Time Calculator for CPB Workflows","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass"},"description":"Track bypass time, cross-clamp time, and circulatory arrest intervals for accurate intraoperative perfusion time management.","dateModified":"2026-12-24"},{"@type":"WebApplication","@id":"https://perfusiontools.com/timecalc/#app","name":"Perfusion Time Calculator","url":"https://perfusiontools.com/timecalc/","description":"Calculate perfusion case times and interval durations for workflow support.","applicationCategory":"MedicalApplication","operatingSystem":"Any","publisher":{"@id":"https://perfusiontools.com/#organization"}},{"@type":"BreadcrumbList","@id":"https://perfusiontools.com/timecalc/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://perfusiontools.com/"},{"@type":"ListItem","position":2,"name":"Time Calculator","item":"https://perfusiontools.com/timecalc/"}]},{"@type":"FAQPage","@id":"https://perfusiontools.com/timecalc/#faq","mainEntity":[{"@type":"Question","name":"How is CPB time calculated?","acceptedAnswer":{"@type":"Answer","text":"Subtract the clock time at which bypass started from the time at which it stopped. If bypass was resumed, calculate each run in its own row and add the runs together. The calculator shows each row separately and does not add them for you."}},{"@type":"Question","name":"What counts as CPB, cross-clamp and circulatory arrest time?","acceptedAnswer":{"@type":"Answer","text":"Registries define them. In the STS Congenital Heart Surgery Database (2010 update), CPB time covers the minutes in which systemic return passes through the circuit, including cerebral perfusion, and leaves out circulatory arrest and modified ultrafiltration. Cross-clamp time covers the minutes in which the coronary circulation is isolated. Circulatory arrest time covers the minutes with no blood flow to the patient, so cerebral perfusion is not counted. Check the current definition used by your own registry."}},{"@type":"Question","name":"What happens when a case runs past midnight?","acceptedAnswer":{"@type":"Answer","text":"If the end time is earlier than the start time, the calculator assumes the interval crossed midnight and adds 24 hours. It does not store dates, so an interval longer than 24 hours must be split."}},{"@type":"Question","name":"Are my times saved if I reload the page?","acceptedAnswer":{"@type":"Answer","text":"Times typed in Record mode are not restored after a reload, so copy the case summary first. Live and Transplant timers are kept in this browser until you clear them."}},{"@type":"Question","name":"Does the calculator show how long bypass or circulatory arrest is safe?","acceptedAnswer":{"@type":"Answer","text":"No. It only measures elapsed time. A recorded duration does not establish a safe limit for bypass, ischemia or circulatory arrest."}}]}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
   <link rel="stylesheet" href="/tailwind.css" />
@@ -562,6 +562,71 @@
               </div>
             </div>
           </section>
+
+          <div class="mt-4 space-y-4">
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Worked example: CPB, cross-clamp and circulatory arrest time</h2>
+            <div class="calculator-lower-panel">
+            <p>An illustrative case has two bypass runs, one cross-clamp period and one period of circulatory arrest during the first run. Enter each interval in its own row.</p>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 1 — Each interval</h3>
+              <div class="calculator-formula-block">
+                <p>CPB run 1: 09:12 → 12:47 = 767 − 552 = 215 min (3hr 35min)</p>
+                <p>CPB run 2: 13:05 → 13:23 = 803 − 785 = 18 min</p>
+                <p>Cross-clamp: 09:31 → 11:58 = 718 − 571 = 147 min (2hr 27min)</p>
+                <p>Circulatory arrest: 10:40 → 11:02 = 662 − 640 = 22 min</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 2 — Add the bypass runs</h3>
+              <div class="calculator-formula-block">
+                <p>Total on the clock = 215 + 18 = 233 min (3hr 53min)</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 3 — Apply your registry definition</h3>
+              <div class="calculator-formula-block">
+                <p>CPB time without circulatory arrest = 233 − 22 = 211 min (3hr 31min)</p>
+              </div>
+            </div>
+            <p>Step 3 follows a definition that leaves circulatory arrest out of CPB time, as in the STS congenital database reference below. If your registry or chart counts it, report 233 min. State which definition was used when comparing cases.</p>
+            <p><strong class="text-primary-900 dark:text-white">Past midnight:</strong> 23:15 → 01:20 = (80 + 1440) − 1395 = 125 min (2hr 05min).</p>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">FAQ</h2>
+            <div class="calculator-lower-panel calculator-faq-list">
+              <div class="calculator-faq-item"><p class="calculator-faq-question">How is CPB time calculated?</p><p class="calculator-faq-answer">Subtract the clock time at which bypass started from the time at which it stopped. If bypass was resumed, calculate each run in its own row and add the runs together. The calculator shows each row separately and does not add them for you.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">What counts as CPB, cross-clamp and circulatory arrest time?</p><p class="calculator-faq-answer">Registries define them. In the STS Congenital Heart Surgery Database (2010 update), CPB time covers the minutes in which systemic return passes through the circuit, including cerebral perfusion, and leaves out circulatory arrest and modified ultrafiltration. Cross-clamp time covers the minutes in which the coronary circulation is isolated. Circulatory arrest time covers the minutes with no blood flow to the patient, so cerebral perfusion is not counted. Check the current definition used by your own registry.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">What happens when a case runs past midnight?</p><p class="calculator-faq-answer">If the end time is earlier than the start time, the calculator assumes the interval crossed midnight and adds 24 hours. It does not store dates, so an interval longer than 24 hours must be split.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Are my times saved if I reload the page?</p><p class="calculator-faq-answer">Times typed in Record mode are not restored after a reload, so copy the case summary first. Live and Transplant timers are kept in this browser until you clear them.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Does the calculator show how long bypass or circulatory arrest is safe?</p><p class="calculator-faq-answer">No. It only measures elapsed time. A recorded duration does not establish a safe limit for bypass, ischemia or circulatory arrest.</p></div>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Selected references</h2>
+            <div class="calculator-lower-panel">
+            <ul>
+              <li>Shann KG, for the International Consortium for Evidence-Based Perfusion and others. Perfusion variables in the 2010 update of the Society of Thoracic Surgeons Congenital Heart Surgery Database. J Extra Corpor Technol. 2010;42(3):177–182. Definitions of cardiopulmonary bypass, cross-clamp and circulatory arrest time. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4679956/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">Free full text</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/21114219/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a></li>
+            </ul>
+            <p>Sources checked <time datetime="2026-12-24">2026-12-24</time>.</p>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Related tools</h2>
+            <div class="calculator-lower-panel">
+            <p>Case times are usually read together with flow, oxygen delivery and circuit pressure.</p>
+            <div class="calculator-related-links">
+              <a href="/cpb-setup/" class="calculator-related-link">CPB Setup</a>
+              <a href="/gdp/" class="calculator-related-link">Assess indexed oxygen delivery (DO₂i)</a>
+              <a href="/circuit-pressure/" class="calculator-related-link">Circuit Pressure &amp; Drainage</a>
+            </div>
+            </div>
+          </section>
+          </div>
         </div>
       </section>
 

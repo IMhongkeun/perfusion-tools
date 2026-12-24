@@ -141,4 +141,65 @@ this.interpolatePressureDrop = interpolatePressureDrop;`, cannulaContext);
   assert(section.includes('href="/circuit-pressure/"'), 'The example links to Circuit Pressure & Drainage.');
 }
 
+
+// --- Time Calculator, Circuit Pressure and CPB Setup: examples, sources and FAQ data ---
+{
+  const examples = {};
+  vm.createContext(examples);
+  const pressureStart = mainSource.indexOf('function interpolatePressureDrop(');
+  assert(pressureStart >= 0);
+  const pressureConstants = mainSource.match(/const PRESSURE_DROP_[A-Z_]+ = [^;]+;/g).join('\n');
+  vm.runInContext(`${pressureConstants}
+${['formatDuration', 'getValidPressureDropPoints', 'findExactPressureDropPoint', 'interpolatePressureDrop'].map(functionSource).join('\n')}
+this.api = { formatDuration, interpolatePressureDrop };`, examples);
+  const { interpolatePressureDrop } = examples.api;
+
+  const minutes = clock => clock.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+  const elapsed = (start, end) => (minutes(end) - minutes(start) + 1440) % 1440;
+  const firstRun = elapsed('09:12', '12:47');
+  const secondRun = elapsed('13:05', '13:23');
+  const arrest = elapsed('10:40', '11:02');
+  const catalog = JSON.parse(read('data/cannula-pressure-drop.json'));
+  const entries = Array.isArray(catalog) ? catalog : Object.values(catalog).find(Array.isArray);
+  const eopa22 = entries.find(entry => entry.model === 'EOPA Arterial Cannulae' && entry.size === '22 Fr');
+
+  for (const prefix of ['', 'dist/']) {
+    const time = workedExampleSection(read(`${prefix}timecalc/index.html`), 'Worked example: CPB, cross-clamp and circulatory arrest time');
+    assertShows(time, `= ${firstRun} min`, 'First CPB run');
+    assertShows(time, `= ${secondRun} min`, 'Second CPB run');
+    assertShows(time, `= ${elapsed('09:31', '11:58')} min`, 'Cross-clamp');
+    assertShows(time, `= ${arrest} min`, 'Circulatory arrest');
+    assertShows(time, `= ${firstRun + secondRun} min`, 'Clock total');
+    assertShows(time, `= ${firstRun + secondRun - arrest} min`, 'Total without circulatory arrest');
+    assertShows(time, `= ${elapsed('23:15', '01:20')} min`, 'Past midnight');
+
+    const setup = workedExampleSection(read(`${prefix}cpb-setup/index.html`), 'Worked example: one adult from BSA to protamine');
+    const bsa = computeBSA(170, 70, 'Mosteller');
+    const hct = (70 * 70 * 38) / (70 * 70 + 1200);
+    const hb = hct / 3;
+    const oxygenContent = 1.34 * hb + 0.0031 * 250;
+    const drop = interpolatePressureDrop(eopa22.points, 3.6);
+    assert.equal(drop.state, 'interpolated');
+    assertShows(setup, `Displayed = ${bsa.toFixed(2)} m²`, 'BSA');
+    assertShows(setup, `= ${hct.toFixed(1)}%`, 'Predicted Hct');
+    assertShows(setup, `= ${hb.toFixed(1)} g/dL`, 'Hb');
+    assertShows(setup, `= ${oxygenContent.toFixed(2)} mL/dL`, 'CaO₂');
+    assertShows(setup, `= ${((280 * bsa) / (oxygenContent * 10)).toFixed(2)} L/min`, 'Planned flow');
+    assertShows(setup, `EOPA 22 Fr = ${drop.value.toFixed(1)} mmHg`, 'Cannula ΔP');
+    assertShows(setup, `= ${(70 * 300).toLocaleString('en-US')} U`, 'Heparin bolus');
+    assertShows(setup, `= ${((21000 / 100) * 0.8).toFixed(1)} mg`, 'Protamine');
+
+    // Structured FAQ data must match the questions and answers shown on the page.
+    for (const page of ['timecalc', 'circuit-pressure', 'cpb-setup']) {
+      const html = read(`${prefix}${page}/index.html`);
+      const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+      const structured = graph.find(node => node['@type'] === 'FAQPage').mainEntity.map(item => [item.name, item.acceptedAnswer.text]);
+      const shown = [...html.matchAll(/calculator-faq-question">([\s\S]*?)<\/p><p class="calculator-faq-answer">([\s\S]*?)<\/p>/g)]
+        .map(match => [match[1], match[2]].map(text => text.replace(/<[^>]+>/g, '')));
+      assert(shown.length >= 5, `${page} must show its FAQ`);
+      assert.deepEqual(structured, shown, `${page} FAQ data must match the visible FAQ`);
+    }
+  }
+}
+
 console.log('All worked-example tests passed.');
