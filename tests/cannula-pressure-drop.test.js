@@ -529,7 +529,7 @@ assert(
   'Pressure-drop combobox CSS should prevent horizontal overflow and wrap long options.'
 );
 assert(
-  pressureDropPageHtml.includes('<title>Cannula Flow Charts &amp; Pressure Drop | Medtronic, LivaNova, Getinge</title>') &&
+  pressureDropPageHtml.includes('<title>Cannula Flow &amp; Pressure Drop | Medtronic, LivaNova, Getinge</title>') &&
   pressureDropPageHtml.includes('<meta name="description" content="Manufacturer cannula flow charts for CPB and ECMO: Medtronic EOPA, DLP and Bio-Medicus, LivaNova, and Getinge HLS. Compare pressure drop (ΔP) at your target flow." />') &&
   pressureDropPageHtml.includes('<link rel="canonical" href="https://perfusiontools.com/cannula-pressure-drop/" />'),
   'Cannula pressure-drop page should expose unique title, description, and exact canonical URL metadata.'

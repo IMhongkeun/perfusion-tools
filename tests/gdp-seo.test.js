@@ -23,7 +23,7 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const title = 'Goal-Directed Perfusion DO2i Calculator | CPB Oxygen Delivery';
+const title = 'Goal-Directed Perfusion DO2i Calculator | CPB Flow';
 const description = 'Calculate indexed oxygen delivery during cardiopulmonary bypass using flow index, hemoglobin, SaO2, and PaO2. Includes DO2i formula notes and clinical limitations.';
 const headingDescription = 'Calculate indexed oxygen delivery during CPB using flow index, hemoglobin, arterial oxygen saturation (SaO2), and PaO2 in a goal-directed perfusion context.';
 
