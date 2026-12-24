@@ -194,7 +194,22 @@ for (const page of informationalPages) {
   assert(!indexHtml.includes(`id="view-${page}"`), `Home document should no longer carry the /${page}/ view.`);
 }
 assert(indexHtml.includes('<link rel="canonical" href="https://perfusiontools.com/" />'), 'Home canonical should remain unchanged.');
-assert(indexHtml.includes('<title>PerfusionTools – CPB &amp; ECMO Calculators and Clinical Resources</title>'), 'Home title should describe the current calculator and reference offering.');
+// Search results cut long titles, so keep every indexed page at 60 characters or fewer.
+for (const route of sitemapPaths) {
+  const file = `${route.slice(1)}index.html`;
+  const staticTitle = fs.readFileSync(path.join(repoRoot, file), 'utf8').match(/<title>([^<]*)<\/title>/)[1].replace(/&amp;/g, '&');
+  assert(staticTitle.length <= 60, `${file} title is ${staticTitle.length} characters: ${staticTitle}`);
+}
+
+// The shared-link image must exist in both the source and the deployed output.
+const shareImage = indexHtml.match(/<meta property="og:image" content="https:\/\/perfusiontools\.com\/([^"]+)"/)[1];
+for (const file of [shareImage, `dist/${shareImage}`]) {
+  const image = fs.readFileSync(path.join(repoRoot, file));
+  assert.strictEqual(image.toString('latin1', 1, 4), 'PNG', `${file} must be a PNG`);
+  assert.deepStrictEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [1200, 630], `${file} must match the declared size`);
+}
+
+assert(indexHtml.includes('<title>PerfusionTools – CPB &amp; ECMO Calculators and References</title>'), 'Home title should describe the current calculator and reference offering.');
 assert(indexHtml.includes('canonicalPath: "/"'), 'Home route metadata should keep canonical /.');
 assert(!getRouteMetaBlock(indexHtml, '/').includes('noindex'), 'Home route metadata should remain indexable.');
 assert(indexHtml.includes('"@type":"ItemList"'), 'Home ItemList JSON-LD should remain unchanged.');
