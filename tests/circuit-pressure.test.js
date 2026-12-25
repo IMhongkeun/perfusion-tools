@@ -54,6 +54,11 @@ const cited = new Set([...html.matchAll(/href="#(cp-ref-\d+)"/g)].map(m => m[1])
 refIds.forEach(id => assert(cited.has(id), `${id} is never cited`));
 cited.forEach(id => assert(refIds.includes(id), `${id} is cited but not listed`));
 assert(html.includes('<span class="cp-evidence">Expert perspective</span>[4]'), 'Ref 4 must be tagged as expert perspective');
+const ref5 = html.match(/<li id="cp-ref-5">[\s\S]*?<\/li>/)[0];
+assert(ref5.includes('In: Kaplan JA, ed. <em>Essentials of Cardiac Anesthesia.</em> Elsevier; 2008:513–545. Chapter 22.'), 'Ref 5 must identify the verified book, editor, year and chapter pages');
+assert(ref5.includes('https://www.sciencedirect.com/book/9781416037866'), 'Ref 5 must link the verified publisher edition');
+assert(ref5.includes('https://www.mcgill.ca/anesthesia/files/anesthesia/wk_6a_kaplan_22_cpb1.pdf'), 'Ref 5 must retain its chapter PDF');
+assert(!ref5.includes('edition not verified'), 'Verified edition must not retain the placeholder');
 
 // Content rules from the draft: no thresholds or normal ranges on screen.
 const visible = html.slice(html.indexOf('<section id="circuit-pressure-page"'), html.indexOf('</main>'));
