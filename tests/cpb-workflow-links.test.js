@@ -6,11 +6,11 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const expectedLinks = {
-  bsa: ['/priming-volume/', '/gdp/', '/predicted-hct/', '/heparin/', '/lbm/'],
+  bsa: ['/priming-volume/', '/gdp/', '/predicted-hct/', '/heparin/', '/lbm/', '/cpb-setup/'],
   lbm: ['/bsa/', '/gdp/'],
-  'priming-volume': ['/predicted-hct/', '/gdp/', '/unit-converter/'],
-  'predicted-hct': ['/priming-volume/', '/bsa/', '/gdp/'],
-  gdp: ['/bsa/', '/predicted-hct/']
+  'priming-volume': ['/predicted-hct/', '/gdp/', '/unit-converter/', '/cpb-setup/'],
+  'predicted-hct': ['/priming-volume/', '/bsa/', '/gdp/', '/cpb-setup/'],
+  gdp: ['/bsa/', '/predicted-hct/', '/cpb-setup/']
 };
 
 function getWorkflowHrefs(html, page) {
@@ -32,6 +32,11 @@ Object.entries(expectedLinks).forEach(([page, expected]) => {
   });
   assert.strictEqual(built, source, `${page} source and dist HTML should remain synchronized.`);
 });
+
+for (const page of ['heparin', 'cannula-pressure-drop']) {
+  const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+  assert(html.includes('<a href="/cpb-setup/" class="calculator-related-link">'), `${page} should link to CPB Setup from its content.`);
+}
 
 console.log('All CPB workflow internal-link tests passed.');
 

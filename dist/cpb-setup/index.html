@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-  <title>CPB Setup | One-Page Bypass Planning: BSA, Hct, Flow, Cannula ΔP, Heparin | Perfusion Tools</title>
+  <title>CPB Setup | Plan Hct, Flow, Cannula ΔP and Heparin</title>
   <meta name="description" content="Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="CPB Setup | One-Page Bypass Planning" />
@@ -481,7 +481,7 @@
   <script>
     const routeMeta = {
       '/cpb-setup': {
-        title: 'CPB Setup | One-Page Bypass Planning: BSA, Hct, Flow, Cannula ΔP, Heparin | Perfusion Tools',
+        title: 'CPB Setup | Plan Hct, Flow, Cannula ΔP and Heparin',
         h1: 'CPB Setup',
         description: 'Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.',
         headingDescription: 'Patient, Hct, flow, cannulation, heparin and protamine in one place.',
@@ -513,7 +513,7 @@
     window.applyRouteMeta = applyRouteMeta;
     window.addEventListener('load', () => applyRouteMeta());
   </script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com/","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/cpb-setup/#webpage","url":"https://perfusiontools.com/cpb-setup/","name":"CPB Setup | One-Page Bypass Planning","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass setup"},"description":"Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.","keywords":["CPB setup","cardiopulmonary bypass planning","pump flow DO2i","predicted hematocrit","cannula pressure drop","heparin dose","protamine dose"],"dateModified":"2026-12-14"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://perfusiontools.com/#organization","name":"Perfusion Tools","url":"https://perfusiontools.com/","logo":{"@type":"ImageObject","url":"https://perfusiontools.com/favicon.svg"}},{"@type":"MedicalWebPage","@id":"https://perfusiontools.com/cpb-setup/#webpage","url":"https://perfusiontools.com/cpb-setup/","name":"CPB Setup | One-Page Bypass Planning","isPartOf":{"@id":"https://perfusiontools.com/#website"},"about":{"@type":"MedicalProcedure","name":"Cardiopulmonary bypass setup"},"description":"Plan cardiopulmonary bypass on one page: BSA, predicted on-CPB hematocrit, flow for a target DO2i, cannula pressure drop, heparin and protamine, with your saved institution defaults.","keywords":["CPB setup","cardiopulmonary bypass planning","pump flow DO2i","predicted hematocrit","cannula pressure drop","heparin dose","protamine dose"],"dateModified":"2026-12-24"},{"@type":"FAQPage","@id":"https://perfusiontools.com/cpb-setup/#faq","mainEntity":[{"@type":"Question","name":"What does CPB Setup calculate?","acceptedAnswer":{"@type":"Answer","text":"From one set of patient values it estimates body surface area, hematocrit after the circuit prime, pump flow for a target DO₂i, cannula pressure drop at that flow, the initial heparin bolus and a protamine estimate."}},{"@type":"Question","name":"Why does the planned flow change when I change the hematocrit?","acceptedAnswer":{"@type":"Answer","text":"Oxygen content depends mainly on hemoglobin, which this page approximates as Hct ÷ 3. When predicted Hct falls, each liter carries less oxygen, so more flow is needed to reach the same DO₂i target."}},{"@type":"Question","name":"Which body weight is used for heparin in obesity?","acceptedAnswer":{"@type":"Answer","text":"With Auto, total body weight is used when BMI is under 30 and adjusted body weight (0.4) when it is 30 or more. No CPB guideline sets this rule, so confirm the effect with ACT under your local protocol."}},{"@type":"Question","name":"Is the protamine estimate based on the heparin actually given?","acceptedAnswer":{"@type":"Answer","text":"It starts from the planned bolus. Replace it with the amount actually given and add any further doses, otherwise the estimate reflects the plan and not the case."}},{"@type":"Question","name":"Is the cannula ΔP the pressure I will see on the arterial line?","acceptedAnswer":{"@type":"Answer","text":"No. It is the manufacturer’s bench value for the cannula alone. Arterial line pressure also includes the tubing and the patient’s arterial pressure."}},{"@type":"Question","name":"Are my entries kept if I leave the page?","acceptedAnswer":{"@type":"Answer","text":"They are stored only in this browser and can be restored for 24 hours after the last save. New case clears them. Do not enter names or identifiers."}}]}]}</script>
   <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/mobile.css" />
   <link rel="stylesheet" href="/tailwind.css" />
@@ -930,15 +930,12 @@
             <details class="calculator-lower-section">
               <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">Heparin dosing weight: TBW, IBW, ABW and Auto</summary>
               <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
-<li><strong>Why not just the scale weight?</strong> Heparin stays mostly in the blood; it does not spread into fat. Blood volume grows with lean tissue, but much less with extra fat, so an obese patient has less blood per kg. Dosing every kg of total weight can give more heparin than the blood volume needs.</li>
-<li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30, where most weight is lean tissue.</li>
-<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex (50 kg for men or 45.5 kg for women, plus 0.91 kg per cm above 152.4 cm). It ignores extra weight, so it gives the lowest dose in obesity.</li>
-<li><strong>ABW (adjusted body weight)</strong>: IBW + a share of the extra weight: IBW + 0.4 × (TBW − IBW), at every BMI of 30 or more. A middle ground, because an obese patient still has more blood than IBW alone suggests.</li>
+<li><strong>TBW (total body weight)</strong>: the weight on the scale. Used when BMI is under 30.</li>
+<li><strong>IBW (ideal body weight, Devine)</strong>: the expected weight for height and sex. It ignores extra weight, so it gives the lowest dose in obesity.</li>
+<li><strong>ABW (adjusted body weight)</strong>: IBW + 0.4 × (TBW − IBW), at every BMI of 30 or more.</li>
 <li><strong>Auto</strong>: BMI under 30 → TBW; BMI 30 or more → ABW (0.4).</li>
 <li><strong>Example</strong>: male, 170 cm, 110 kg (BMI 38), 300 U/kg → TBW 110 kg = 33,000 U; ABW 83.6 kg = 25,083 U (Auto); IBW 66.0 kg = 19,805 U.</li>
-<li><strong>Where the 0.4 factor comes from</strong>: a case report and literature review of heparin infusions for venous thromboembolism proposed IBW + 0.3 × (TBW − IBW) or IBW + 0.4 × (TBW − IBW) as the dosing weight in morbid obesity (Myzienski 2010). In obese patients on a heparin infusion, the 0.4 weight gave fewer supratherapeutic levels than total body weight (41.7% vs 64.7%, P = 0.022; class 3 obesity 38.5% vs 72.5%, P = 0.014), although only 24 of 477 patients were dosed that way (Nguyen 2025). Both are infusions for venous thromboembolism, not a CPB bolus.</li>
-<li><strong>CPB evidence for a lower dosing weight</strong>: obese patients given 300 IU/kg of total body weight reached a higher plasma heparin level than non-obese patients (5.91 vs 4.48 IU/mL three minutes after the bolus, P &lt; 0.0001) while ACT did not follow it, and the authors projected that 340 IU/kg of IBW would give about 4.5 IU/mL (Haas 2016). Their randomised trial of 60 obese patients, 300 IU/kg TBW against 340 IU/kg IBW, concluded that an IBW-adjusted regimen may avoid overdosing that ACT alone cannot detect (Vienne 2018). Dosing on lean body mass cut heparin and protamine by as much as 25% (Baker 2005), but in a randomised trial 26% of lean-weight patients needed extra heparin during CPB against 0% on actual body weight (Aykut 2018).</li>
-<li><strong>What is not established</strong>: no CPB guideline or trial sets a correction factor or a BMI cut-off. The heparin section of the 2024 EACTS/EACTAIC/EBCP CPB guideline does not address dosing weight in obesity, and a 2026 review recommends only starting from a lean or adjusted weight and then titrating to ACT. This page uses 0.4 at every BMI of 30 or more because that is the factor with direct comparative data. Until December 2026 it dropped to 0.3 above BMI 40, which no source supports and which made the dose fall as weight rose.</li>
+<li><strong>What is not established</strong>: no CPB guideline or trial sets a correction factor or a BMI cut-off. The 0.4 factor comes from heparin infusions for venous thromboembolism (Myzienski 2010, Nguyen 2025), and CPB studies of a lower dosing weight reached different conclusions (Haas 2016, Vienne 2018, Baker 2005, Aykut 2018). Study results, limits and references are under Methodology on the <a href="/heparin/" class="cs-link">Heparin Management</a> page.</li>
 <li>Whichever weight is used, it is only a starting estimate: confirm anticoagulation with ACT (and heparin concentration or anti-Xa where available) under your local protocol. Children are dosed on total body weight.</li>
               </ul>
             </details>
@@ -946,17 +943,111 @@
             <details class="calculator-lower-section">
               <summary class="cursor-pointer text-sm font-semibold text-primary-900 dark:text-white">How these numbers are made</summary>
               <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-300">
-                <li>BSA uses the selected formula, as on the BSA page.</li>
-                <li>Predicted on-CPB Hct uses the same dilution formula as the Predicted Hematocrit page: EBV × pre-CPB Hct (plus RBC in the prime) over EBV + prime.</li>
+                <li>BSA uses the selected formula, as on the <a href="/bsa/" class="cs-link">BSA</a> page.</li>
+                <li>Predicted on-CPB Hct uses the same dilution formula as the <a href="/predicted-hct/" class="cs-link">Predicted Hematocrit</a> page: EBV × pre-CPB Hct (plus RBC in the prime) over EBV + prime.</li>
                 <li>Hb ≈ Hct ÷ 3 is an approximation, used here only to plan flow.</li>
-                <li>Flow for a target DO₂i uses the GDP formula: flow = DO₂i × BSA ÷ (CaO₂ × 10), CaO₂ = 1.34 × Hb × SaO₂ + 0.0031 × PaO₂.</li>
+                <li>Flow for a target DO₂i uses the <a href="/gdp/" class="cs-link">GDP</a> formula: flow = DO₂i × BSA ÷ (CaO₂ × 10), CaO₂ = 1.34 × Hb × SaO₂ + 0.0031 × PaO₂.</li>
                 <li>"During CPB" uses the Predicted Hematocrit on-pump formula; UF/HF removal is treated as RBC-free fluid.</li>
                 <li>Cannula ΔP is read from the manufacturer pressure–flow curves used on the <a href="/cannula-pressure-drop/" class="cs-link">Cannula Pressure Drop</a> page, at the live flow from step 3 (each venous cannula at its share of that flow). Values between digitized points are linear; nothing is extrapolated beyond a curve. Curves were measured with water or an unstated medium, not blood.</li>
                 <li>Pediatric heparin starts at 400 U/kg (total body weight). Pediatric CPB studies commonly use 400 U/kg (Guzzetta et al., Anesth Analg 2005; JECT 2014;46:224–8), and heparin dose response rises as weight falls (JECT 1994: mean 3.9 mg/kg at ≤ 5 kg vs 3.0 mg/kg above 20 kg). Even 400 U/kg may not fully suppress thrombin generation in neonates, so confirm with ACT and heparin concentration.</li>
-                <li>Heparin bolus = dosing weight × U/kg, using the Heparin Management page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio. Initial UFH given starts as the step 5 planned bolus; change it to the amount actually given if it differs.</li>
+                <li>Heparin bolus = dosing weight × U/kg, using the <a href="/heparin/" class="cs-link">Heparin Management</a> page's dosing-weight rules (TBW, ABW, IBW). Protamine = UFH reference ÷ 100 × ratio. Initial UFH given starts as the step 5 planned bolus; change it to the amount actually given if it differs.</li>
                 <li>Graft and connector sizes are shown only as Fr equivalents of their diameter (mm × 3); their resistance is not calculated.</li>
               </ul>
             </details>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Worked example: one adult from BSA to protamine</h2>
+            <div class="calculator-lower-panel">
+            <p>An illustrative adult male is 170 cm tall, weighs 70 kg and has a pre-CPB Hct of 38%. The page defaults are used: 1,200 mL prime, EBV 70 mL/kg, target DO₂i 280 mL/min/m², SaO₂ 100%, PaO₂ 250 mmHg, heparin 300 U/kg and a protamine ratio of 0.8.</p>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 1 — Body surface area (Mosteller)</h3>
+              <div class="calculator-formula-block">
+                <p>BSA = √((170 × 70) ÷ 3600) = 1.8181... m²</p>
+                <p>Displayed = 1.82 m²</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 2 — Hct after the prime</h3>
+              <div class="calculator-formula-block">
+                <p>EBV = 70 × 70 = 4,900 mL</p>
+                <p>Hct = (4,900 × 38%) ÷ (4,900 + 1,200) = 30.5%</p>
+                <p>Hb ≈ 30.5 ÷ 3 = 10.2 g/dL</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 3 — Flow for the DO₂i target</h3>
+              <div class="calculator-formula-block">
+                <p>CaO₂ = (1.34 × 10.17 × 1.00) + (0.0031 × 250) = 14.41 mL/dL</p>
+                <p>Flow = (280 × 1.8181) ÷ (14.41 × 10) = 3.53 L/min</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 4 — Cannula pressure drop at 3.60 L/min</h3>
+              <div class="calculator-formula-block">
+                <p>Medtronic EOPA 22 Fr = 24.6 mmHg (water test, interpolated)</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 5 — Heparin</h3>
+              <div class="calculator-formula-block">
+                <p>BMI 24.2 → Auto uses total body weight</p>
+                <p>Bolus = 70 kg × 300 U/kg = 21,000 U</p>
+              </div>
+            </div>
+            <div>
+              <h3 class="calculator-lower-subheading">Step 6 — Protamine</h3>
+              <div class="calculator-formula-block">
+                <p>Protamine = 21,000 ÷ 100 × 0.8 = 168.0 mg</p>
+                <p>Rounded = 170 mg = 17 mL at 10 mg/mL</p>
+              </div>
+            </div>
+            <p>This example demonstrates the calculation only. It is not a recommended flow, cannula or drug dose. Use measured Hct, ACT and the heparin actually given during the case, and follow your institutional protocol.</p>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">FAQ</h2>
+            <div class="calculator-lower-panel calculator-faq-list">
+              <div class="calculator-faq-item"><p class="calculator-faq-question">What does CPB Setup calculate?</p><p class="calculator-faq-answer">From one set of patient values it estimates body surface area, hematocrit after the circuit prime, pump flow for a target DO₂i, cannula pressure drop at that flow, the initial heparin bolus and a protamine estimate.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Why does the planned flow change when I change the hematocrit?</p><p class="calculator-faq-answer">Oxygen content depends mainly on hemoglobin, which this page approximates as Hct ÷ 3. When predicted Hct falls, each liter carries less oxygen, so more flow is needed to reach the same DO₂i target.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Which body weight is used for heparin in obesity?</p><p class="calculator-faq-answer">With Auto, total body weight is used when BMI is under 30 and adjusted body weight (0.4) when it is 30 or more. No CPB guideline sets this rule, so confirm the effect with ACT under your local protocol.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Is the protamine estimate based on the heparin actually given?</p><p class="calculator-faq-answer">It starts from the planned bolus. Replace it with the amount actually given and add any further doses, otherwise the estimate reflects the plan and not the case.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Is the cannula ΔP the pressure I will see on the arterial line?</p><p class="calculator-faq-answer">No. It is the manufacturer’s bench value for the cannula alone. Arterial line pressure also includes the tubing and the patient’s arterial pressure.</p></div>
+              <div class="calculator-faq-item"><p class="calculator-faq-question">Are my entries kept if I leave the page?</p><p class="calculator-faq-answer">They are stored only in this browser and can be restored for 24 hours after the last save. New case clears them. Do not enter names or identifiers.</p></div>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Selected references</h2>
+            <div class="calculator-lower-panel">
+            <ul>
+              <li>Mosteller RD. Simplified calculation of body-surface area. N Engl J Med. 1987;317:1098. <a href="https://pubmed.ncbi.nlm.nih.gov/3657876/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a></li>
+              <li>Wahba A, Kunst G, De Somer F, et al. 2024 EACTS/EACTAIC/EBCP Guidelines on cardiopulmonary bypass in adult cardiac surgery. Eur J Cardiothorac Surg. 2025;67(2):ezae354. <a href="https://doi.org/10.1093/ejcts/ezae354" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+              <li>Ranucci M, Johnson I, Willcox T, et al. Goal-directed perfusion to reduce acute kidney injury: a randomized trial. J Thorac Cardiovasc Surg. 2018;156(5):1918–1927.e2. <a href="https://doi.org/10.1016/j.jtcvs.2018.04.045" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+              <li>Guzzetta NA, Miller BE, Todd K, et al. An evaluation of the effects of a standard heparin dose on thrombin inhibition during cardiopulmonary bypass in neonates. Anesth Analg. 2005;100(5):1276–1282. <a href="https://pubmed.ncbi.nlm.nih.gov/15845669/" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">PubMed</a></li>
+              <li>Thompson K, Allred J, Deyo A, Sievert AN, Sistino JJ. Effect of new heparin potency on activated clotting time during pediatric cardiac surgery. J Extra Corpor Technol. 2014;46(3):224–228. <a href="https://doi.org/10.1051/ject/201446224" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+              <li>Heparin dose response in pediatric cardiopulmonary bypass. J Extra Corpor Technol. 1994;26(3):126–128. <a href="https://doi.org/10.1051/ject/1994263126" target="_blank" rel="noopener noreferrer" class="text-accent-600 dark:text-accent-400 underline">DOI</a></li>
+            </ul>
+            <p>Sources checked <time datetime="2026-12-24">2026-12-24</time>.</p>
+            </div>
+          </section>
+
+          <section class="calculator-lower-section">
+            <h2 class="calculator-lower-title">Related tools</h2>
+            <div class="calculator-lower-panel">
+            <p>Open a single calculator for its full formula, assumptions and references.</p>
+            <div class="calculator-related-links">
+              <a href="/bsa/" class="calculator-related-link">BSA</a>
+              <a href="/predicted-hct/" class="calculator-related-link">Predicted Hct</a>
+              <a href="/gdp/" class="calculator-related-link">GDP / DO₂i</a>
+              <a href="/cannula-pressure-drop/" class="calculator-related-link">Cannula Pressure Drop</a>
+              <a href="/heparin/" class="calculator-related-link">Heparin &amp; Protamine</a>
+              <a href="/priming-volume/" class="calculator-related-link">Priming Volume</a>
+              <a href="/circuit-pressure/" class="calculator-related-link">Circuit Pressure &amp; Drainage</a>
+              <a href="/timecalc/" class="calculator-related-link">Time Calculator</a>
+            </div>
+            </div>
+          </section>
           </div>
         </div>
       </section>

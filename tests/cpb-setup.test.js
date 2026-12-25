@@ -506,6 +506,14 @@ for (const page of [html, read('heparin/index.html')]) {
   assert.strictEqual(heavy('auto', 130).strategyLabel, 'ABW (0.4 correction)');
   assert.strictEqual(heavy('auto', 130).alertLevel, 'high', 'The stronger cue still fires above BMI 40');
   assert(!mainJs.includes('abwSuper') && !mainJs.includes('super-obese') && !mainJs.includes("'ABW (0.3)'"), 'No 0.3 factor remains in the code');
+  // A hidden copy of the old Heparin view stayed in /timecalc/ after the 0.3 factor was removed.
+  // Hidden markup is still served, so check every published page and not only the visible calculator.
+  const publishedPages = require('child_process').execSync('git ls-files "*.html"', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+  for (const file of publishedPages) {
+    const pageHtml = read(file);
+    assert(!/ABW \(0\.3\)|0\.3 correction|0\.4 \/ 0\.3 rules/.test(pageHtml), `${file} must not carry the retired ABW 0.3 rule`);
+    if (!/^(dist\/)?heparin\/index\.html$/.test(file)) assert(!pageHtml.includes('id="hep2-dosing-weight"'), `${file} must not carry a copy of the Heparin calculator`);
+  }
   assert.strictEqual(example('ibw').initialBolus, 19805, 'Explainer example: IBW');
   assert.strictEqual(example('abw').dosingWeight.toFixed(1), '83.6');
 }

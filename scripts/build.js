@@ -26,7 +26,7 @@ const pages = ['bsa', 'gdp', 'oxygen-extraction-ratio', 'heparin', 'predicted-hc
 const appIcons = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 for (const directory of ['', 'data', 'icons', ...pages]) fs.mkdirSync(path.join(output, directory), { recursive: true });
 for (const file of ['index.html', '404.html', 'main.js', 'oxygen-extraction-ratio/calculator.js', 'tool-workspace.js', 'analytics.js', 'pwa.js', 'mobile.css', 'tailwind.css', '_redirects',
-  'favicon.svg', 'manifest.webmanifest', 'ads.txt', 'data/cannula-pressure-drop.json', ...appIcons,
+  'favicon.svg', 'og-image.png', 'manifest.webmanifest', 'ads.txt', 'data/cannula-pressure-drop.json', ...appIcons,
   ...pages.map(page => `${page}/index.html`)]) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));
 }

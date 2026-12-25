@@ -60,7 +60,6 @@ assert(ref5.includes('https://www.sciencedirect.com/book/9781416037866'), 'Ref 5
 assert(ref5.includes('https://www.mcgill.ca/anesthesia/files/anesthesia/wk_6a_kaplan_22_cpb1.pdf'), 'Ref 5 must retain its chapter PDF');
 assert(!ref5.includes('edition not verified'), 'Verified edition must not retain the placeholder');
 
-
 // Content rules from the draft: no thresholds or normal ranges on screen.
 const visible = html.slice(html.indexOf('<section id="circuit-pressure-page"'), html.indexOf('</main>'));
 assert(!/not yet clinically reviewed/i.test(visible));
